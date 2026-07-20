@@ -16,7 +16,7 @@ struct MethodLocationSheet: View {
         NavigationStack {
             Form {
                 locationSection(settings: settings)
-                methodSection(settings: settings)
+                methodSection()
 
                 Section {
                     Label(
@@ -97,7 +97,8 @@ struct MethodLocationSheet: View {
     }
 
     @ViewBuilder
-    private func methodSection(settings: SettingsStore) -> some View {
+    private func methodSection() -> some View {
+        @Bindable var settings = model.settings
         Section("Calculation method") {
             Picker("Method", selection: $settings.prayerPreferences.method) {
                 ForEach(CalculationMethod.allCases) { method in

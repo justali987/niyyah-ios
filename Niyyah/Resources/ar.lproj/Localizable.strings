@@ -106,6 +106,8 @@
 "English" = "الإنجليزية";
 "When" = "متى";
 "At prayer time" = "عند وقت الصلاة";
+"On" = "مُفعّل";
+"Off" = "مُعطّل";
 
 /* Prayer Focus */
 "A quiet moment" = "لحظة هدوء";

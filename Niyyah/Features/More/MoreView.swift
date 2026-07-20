@@ -29,7 +29,7 @@ struct MoreView: View {
                         Label("Show the Prepare card", systemImage: "sparkles")
                     }
                     NavigationLink { NotificationSettingsView() } label: {
-                        settingRow("bell", "Reminders", value: settings.notificationPreferences.isEnabled ? "On" : "Off")
+                        settingRow("bell", "Reminders", value: settings.notificationPreferences.isEnabled ? String(localized: "On") : String(localized: "Off"))
                     }
                 }
 
@@ -104,7 +104,7 @@ struct MoreView: View {
         }
     }
 
-    private func settingRow(_ symbol: String, _ title: LocalizedStringKey, value: LocalizedStringKey) -> some View {
+    private func settingRow(_ symbol: String, _ title: LocalizedStringKey, value: String) -> some View {
         HStack {
             Label(title, systemImage: symbol)
             Spacer()
