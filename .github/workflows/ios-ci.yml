@@ -39,7 +39,9 @@ jobs:
         run: xcodegen generate
 
       - name: Boot an iPhone simulator and capture its UDID
-        run: ./scripts/boot-simulator.sh
+        # Invoked via `bash` (not `./`) so it runs regardless of the file's executable bit — the
+        # script is authored on Windows, which can't set the Unix +x mode.
+        run: bash scripts/boot-simulator.sh
 
       - name: Build (Niyyah app + embedded widget extension)
         run: |
