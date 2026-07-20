@@ -1,0 +1,87 @@
+import Foundation
+import CoreLocation
+import CoreMotion
+
+/// Drives the Qibla compass. Heading (true north) comes from Core Location; a coarse device-tilt
+/// signal comes from Core Motion so the UI can nudge the user to "lay the phone flat" for a steadier
+/// reading. Publishes an accuracy value the view turns into the confidence states ("Good accuracy",
+/// "Move away from metal", "Calibrate").
+///
+/// Same Swift 6 pattern as `LocationService`: `@MainActor` class, `nonisolated` delegate methods that
+/// extract only `Sendable` doubles before hopping to the main actor.
+@MainActor
+@Observable
+final class HeadingService: NSObject, CLLocationManagerDelegate {
+
+    private let manager = CLLocationManager()
+    private let motion = CMMotionManager()
+
+    /// Degrees clockwise from **true** north (0…360), or nil until a valid reading arrives.
+    private(set) var heading: Double?
+    /// Reading accuracy in degrees; negative means invalid/uncalibrated.
+    private(set) var headingAccuracy: Double = -1
+    /// Approximate tilt from flat, in degrees (0 = lying flat). From Core Motion gravity.
+    private(set) var deviceTilt: Double = 0
+    private(set) var isRunning = false
+
+    let isSupported: Bool
+
+    override init() {
+        isSupported = CLLocationManager.headingAvailable()
+        super.init()
+        manager.delegate = self
+        manager.headingFilter = 1 // degrees between updates
+    }
+
+    func start() {
+        guard isSupported, !isRunning else { return }
+        isRunning = true
+        manager.startUpdatingHeading()
+        startMotion()
+    }
+
+    func stop() {
+        guard isRunning else { return }
+        isRunning = false
+        manager.stopUpdatingHeading()
+        motion.stopDeviceMotionUpdates()
+    }
+
+    // MARK: - Heading delegate (nonisolated)
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        let trueHeading = newHeading.trueHeading
+        let magneticHeading = newHeading.magneticHeading
+        let accuracy = newHeading.headingAccuracy
+        Task { @MainActor in
+            self.headingAccuracy = accuracy
+            // Prefer true north (needed for a Qibla bearing measured from true north); fall back to
+            // magnetic if true isn't available (e.g. location services off).
+            if trueHeading >= 0 {
+                self.heading = trueHeading
+            } else if magneticHeading >= 0 {
+                self.heading = magneticHeading
+            }
+        }
+    }
+
+    /// Let the system present its figure-8 calibration overlay when it decides it's needed.
+    nonisolated func locationManagerShouldDisplayHeadingCalibration(_ manager: CLLocationManager) -> Bool {
+        true
+    }
+
+    // MARK: - Core Motion tilt
+
+    private func startMotion() {
+        guard motion.isDeviceMotionAvailable else { return }
+        motion.deviceMotionUpdateInterval = 0.1
+        motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+            guard let self, let data else { return }
+            // Angle between the phone's screen-normal and vertical: 0° when lying perfectly flat.
+            let gravityZ = data.gravity.z
+            let clamped = min(1, max(-1, -gravityZ))
+            let tilt = acos(clamped) * 180 / .pi
+            Task { @MainActor in self.deviceTilt = tilt }
+        }
+    }
+}

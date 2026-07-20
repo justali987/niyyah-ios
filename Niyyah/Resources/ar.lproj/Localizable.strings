@@ -1,0 +1,121 @@
+/* Arabic (العربية) localization. Covers the high-frequency, non-interpolated UI strings; any key not
+   listed falls back to its English literal. RTL layout is handled automatically by SwiftUI plus the
+   app's forced layout direction. See README §Localization. */
+
+/* Tabs */
+"Today" = "اليوم";
+"Qibla" = "القبلة";
+"Journey" = "الرحلة";
+"More" = "المزيد";
+
+/* Prayer names */
+"Fajr" = "الفجر";
+"Sunrise" = "الشروق";
+"Dhuhr" = "الظهر";
+"Asr" = "العصر";
+"Maghrib" = "المغرب";
+"Isha" = "العشاء";
+"Jumuʻah" = "الجمعة";
+
+/* Hero & timeline */
+"Next prayer" = "الصلاة القادمة";
+"Now" = "الآن";
+"Today's prayers" = "صلوات اليوم";
+"On time" = "في وقتها";
+"Late" = "متأخرة";
+"Logged" = "مُسجّلة";
+
+/* Log sheet */
+"I prayed" = "صلّيت";
+"Update" = "تحديث";
+"How did it go?" = "كيف كانت؟";
+"Anything to note? (optional)" = "أي ملاحظة؟ (اختياري)";
+"In congregation" = "في جماعة";
+"At the mosque" = "في المسجد";
+"Travelling" = "مسافر";
+"Remove this log" = "حذف هذا السجل";
+"Only you can see this. It stays on your device." = "أنت وحدك من يراه. يبقى على جهازك.";
+
+/* Common actions */
+"Close" = "إغلاق";
+"Cancel" = "إلغاء";
+"Save" = "حفظ";
+"Done" = "تم";
+"Continue" = "متابعة";
+"Begin" = "ابدأ";
+"Skip for now" = "تخطٍّ الآن";
+"Not now" = "ليس الآن";
+"Set" = "تعيين";
+
+/* Times & location */
+"Times & location" = "الأوقات والموقع";
+"Location" = "الموقع";
+"Calculation method" = "طريقة الحساب";
+"Method" = "الطريقة";
+"Asr (madhhab)" = "العصر (المذهب)";
+"Use my current location" = "استخدام موقعي الحالي";
+"Use my location" = "استخدام موقعي";
+"Turn on location" = "تشغيل الموقع";
+"Search for a city" = "ابحث عن مدينة";
+"Choose a city instead" = "اختر مدينة بدلاً من ذلك";
+"Return home" = "العودة إلى الديار";
+"City or town" = "مدينة أو بلدة";
+
+/* Onboarding */
+"A calm, private companion for your five daily prayers." = "رفيق هادئ وخاص لصلواتك الخمس.";
+"Private by default" = "خصوصية افتراضية";
+"No ads, no noise" = "بلا إعلانات، بلا ضجيج";
+"Transparent times" = "أوقات شفافة";
+"Where are you?" = "أين أنت؟";
+"Your calculation method" = "طريقة الحساب لديك";
+"Gentle reminders" = "تذكيرات لطيفة";
+"Enable reminders" = "تفعيل التذكيرات";
+
+/* Qibla */
+"Good accuracy" = "دقة جيدة";
+"Move away from metal or electronics" = "ابتعد عن المعادن والإلكترونيات";
+"Calibrate your compass" = "عايِر البوصلة";
+"From north" = "من الشمال";
+"To Makkah" = "إلى مكة";
+
+/* Journey */
+"This week" = "هذا الأسبوع";
+"Your rhythm" = "إيقاعك";
+"Ramadan" = "رمضان";
+"Travel" = "السفر";
+"Past reflections" = "تأملات سابقة";
+"Reflections" = "التأملات";
+"A private note to yourself" = "ملاحظة خاصة لنفسك";
+"Write a short reflection" = "اكتب تأملاً قصيراً";
+"Your words" = "كلماتك";
+
+/* Settings */
+"Times" = "الأوقات";
+"Appearance" = "المظهر";
+"Language" = "اللغة";
+"Theme" = "السمة";
+"Haptics" = "الاهتزاز";
+"Privacy" = "الخصوصية";
+"About" = "حول";
+"Reminders" = "التذكيرات";
+"Calculation" = "الحساب";
+"Start Prayer Focus" = "ابدأ تركيز الصلاة";
+"System" = "النظام";
+"Light" = "فاتح";
+"Dark" = "داكن";
+"English" = "الإنجليزية";
+"When" = "متى";
+"At prayer time" = "عند وقت الصلاة";
+
+/* Prayer Focus */
+"A quiet moment" = "لحظة هدوء";
+"remaining" = "متبقٍّ";
+"End early" = "إنهاء مبكر";
+"A moment well spent" = "لحظة في محلها";
+"May it be accepted." = "تقبّل الله.";
+
+/* Ramadan */
+"Ramadan Mubarak" = "رمضان مبارك";
+"Today's fast" = "صيام اليوم";
+"Intention to fast" = "نية الصيام";
+"A moment today" = "لحظة اليوم";

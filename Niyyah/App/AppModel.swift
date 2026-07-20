@@ -1,0 +1,136 @@
+import SwiftUI
+import SwiftData
+
+/// The four primary destinations.
+enum AppTab: String, Hashable {
+    case today, qibla, journey, more
+}
+
+/// Composition root: owns the stores and services and wires them together. Injected into the SwiftUI
+/// environment once, at the top of the app. `@MainActor` observable so views react to it.
+@MainActor
+@Observable
+final class AppModel {
+    let settings = SettingsStore()
+    let location = LocationService()
+    let heading = HeadingService()
+    let notifications = NotificationScheduler()
+    let citySearch = CitySearchService()
+    let prayerTimes: PrayerTimesProvider
+
+    /// Set once the SwiftData context exists (in `bootstrap`).
+    private(set) var journal: JournalStore?
+
+    // Navigation / cross-surface intents (from widgets & App Intents).
+    var selectedTab: AppTab = .today
+    var pendingLogPrayer: Prayer?
+    var shouldStartFocus = false
+
+    @ObservationIgnored private var didBootstrap = false
+
+    init() {
+        prayerTimes = PrayerTimesProvider(settings: settings)
+
+        // When a fresh GPS fix resolves, adopt it as home (unless travelling) and refresh everything.
+        location.onResolvedSnapshot = { [weak self] snapshot in
+            guard let self else { return }
+            if self.settings.travel == nil {
+                self.settings.setHome(snapshot)
+                self.prayerTimes.refresh()
+                Task { await self.rescheduleNotifications() }
+            }
+        }
+    }
+
+    /// Called once from the root view's `.task`, after the model container is available.
+    func bootstrap(context: ModelContext) async {
+        guard !didBootstrap else { return }
+        didBootstrap = true
+
+        journal = JournalStore(context: context, timeZone: settings.effectiveLocation.timeZone)
+        Haptics.isEnabled = settings.hapticsEnabled
+
+        location.startIfAuthorized()
+        prayerTimes.refresh()
+        await rescheduleNotifications()
+        consumePendingCommand()
+    }
+
+    /// Refresh derived state when the app returns to the foreground (times roll over, a travel
+    /// window may have started/ended, permissions may have changed in Settings).
+    func onForeground() async {
+        location.startIfAuthorized()
+        prayerTimes.refresh()
+        consumePendingCommand()
+        await rescheduleNotifications()
+    }
+
+    func rescheduleNotifications() async {
+        await notifications.reschedule(context: settings.context)
+    }
+
+    /// Called whenever a setting that affects times/notifications changes (observed via
+    /// `settings.revision`): recompute today's timetable and re-plan notifications.
+    func settingsDidChange() async {
+        prayerTimes.refresh()
+        await rescheduleNotifications()
+    }
+
+    // MARK: - Deep links (widgets)
+
+    func handleURL(_ url: URL) {
+        guard url.scheme == "niyyah" else { return }
+        switch url.host {
+        case "today": selectedTab = .today
+        case "qibla": selectedTab = .qibla
+        case "journey": selectedTab = .journey
+        case "focus": shouldStartFocus = true
+        case "log":
+            selectedTab = .today
+            if let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "prayer" })?.value,
+               let prayer = Prayer(rawValue: value) {
+                pendingLogPrayer = prayer
+            }
+        default:
+            break
+        }
+    }
+
+    // MARK: - Pending commands (App Intents that opened the app)
+
+    private func consumePendingCommand() {
+        let defaults = UserDefaults(suiteName: AppGroup.identifier) ?? .standard
+        guard let command = defaults.string(forKey: PendingCommand.key) else { return }
+        defaults.removeObject(forKey: PendingCommand.key)
+        switch command {
+        case PendingCommand.startFocus:
+            shouldStartFocus = true
+        default:
+            if command.hasPrefix(PendingCommand.logPrefix),
+               let prayer = Prayer(rawValue: String(command.dropFirst(PendingCommand.logPrefix.count))) {
+                selectedTab = .today
+                pendingLogPrayer = prayer
+            }
+        }
+    }
+}
+
+/// Keys App Intents use to hand a command to the app across the process boundary.
+enum PendingCommand {
+    static let key = "niyyah.pendingCommand"
+    static let startFocus = "startFocus"
+    static let logPrefix = "log."
+}
+
+extension AppModel {
+    /// A fully-populated model for previews (Dubai home, onboarding complete).
+    @MainActor
+    static var preview: AppModel {
+        let model = AppModel()
+        model.settings.home = .placeholder
+        model.settings.onboardingCompleted = true
+        model.prayerTimes.refresh()
+        return model
+    }
+}

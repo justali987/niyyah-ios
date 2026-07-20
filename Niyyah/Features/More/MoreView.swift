@@ -1,0 +1,124 @@
+import SwiftUI
+import SwiftData
+
+/// Tab 4. Settings and the app's quieter surfaces, as a calm grouped list. Prayer-time transparency
+/// (Calculation), reminders, appearance/language, privacy (the tracking master switch + data
+/// deletion), Prayer Focus, and About.
+struct MoreView: View {
+    @Environment(AppModel.self) private var model
+    @State private var showDeleteConfirm = false
+    @State private var showMethodSheet = false
+
+    var body: some View {
+        @Bindable var settings = model.settings
+
+        NavigationStack {
+            List {
+                Section("Times") {
+                    NavigationLink { CalculationSettingsView() } label: {
+                        settingRow("slider.horizontal.3", "Calculation", value: settings.prayerPreferences.method.displayName)
+                    }
+                    Button { showMethodSheet = true } label: {
+                        settingRow("location", "Location", value: settings.effectiveLocation.placeName)
+                    }
+                    .tint(NiyyahColor.textPrimary)
+                }
+
+                Section("Today") {
+                    Toggle(isOn: $settings.prepareCardEnabled) {
+                        Label("Show the Prepare card", systemImage: "sparkles")
+                    }
+                    NavigationLink { NotificationSettingsView() } label: {
+                        settingRow("bell", "Reminders", value: settings.notificationPreferences.isEnabled ? "On" : "Off")
+                    }
+                }
+
+                Section("Appearance") {
+                    Picker(selection: $settings.language) {
+                        ForEach(AppLanguage.allCases) { Text($0.displayName).tag($0) }
+                    } label: {
+                        Label("Language", systemImage: "globe")
+                    }
+                    Picker(selection: $settings.colorSchemePreference) {
+                        ForEach(ColorSchemePreference.allCases) { Text($0.displayName).tag($0) }
+                    } label: {
+                        Label("Theme", systemImage: "circle.lefthalf.filled")
+                    }
+                    Toggle(isOn: $settings.hapticsEnabled) {
+                        Label("Haptics", systemImage: "hand.tap")
+                    }
+                }
+
+                Section {
+                    Button {
+                        model.shouldStartFocus = true
+                    } label: {
+                        Label("Start Prayer Focus", systemImage: "moon.circle")
+                    }
+                    .tint(NiyyahColor.accent)
+                }
+
+                Section("Privacy") {
+                    Toggle(isOn: $settings.trackingEnabled) {
+                        Label("Prayer logging & patterns", systemImage: "checkmark.seal")
+                    }
+                    Button(role: .destructive) {
+                        showDeleteConfirm = true
+                    } label: {
+                        Label("Delete prayer history", systemImage: "trash")
+                    }
+                    NavigationLink { PrivacyView() } label: {
+                        Label("How Niyyah handles your data", systemImage: "lock.shield")
+                    }
+                }
+
+                Section("About") {
+                    NavigationLink { AboutView() } label: {
+                        Label("About Niyyah", systemImage: "info.circle")
+                    }
+                }
+
+                Section {
+                    Text("Niyyah \(appVersion) · Made with care")
+                        .font(NiyyahFont.caption)
+                        .foregroundStyle(NiyyahColor.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .listRowBackground(Color.clear)
+                }
+            }
+            .navigationTitle("More")
+            .scrollContentBackground(.hidden)
+            .background(NiyyahColor.canvas.ignoresSafeArea())
+            .confirmationDialog("Delete all prayer logs?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
+                Button("Delete history", role: .destructive) {
+                    model.journal?.deleteAllLogs()
+                    Haptics.warning()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This permanently removes your logged prayers from this device. Your reflections are kept.")
+            }
+            .sheet(isPresented: $showMethodSheet) {
+                MethodLocationSheet()
+            }
+        }
+    }
+
+    private func settingRow(_ symbol: String, _ title: LocalizedStringKey, value: LocalizedStringKey) -> some View {
+        HStack {
+            Label(title, systemImage: symbol)
+            Spacer()
+            Text(value).foregroundStyle(NiyyahColor.textSecondary).font(NiyyahFont.callout)
+        }
+    }
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+    }
+}
+
+#Preview {
+    MoreView()
+        .environment(AppModel.preview)
+        .modelContainer(for: [PrayerLog.self, ReflectionEntry.self], inMemory: true)
+}

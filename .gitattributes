@@ -1,0 +1,4 @@
+# Store all text with LF in the repository so the macOS CI runner is never handed CRLF (which would
+# break scripts/boot-simulator.sh and can confuse xcodebuild). Binary assets are left untouched.
+* text=auto eol=lf
+*.png binary

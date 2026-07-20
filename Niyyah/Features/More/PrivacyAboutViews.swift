@@ -1,0 +1,79 @@
+import SwiftUI
+
+/// Plain-language account of how Niyyah handles data — the "privacy first" principle, stated where a
+/// user can actually read it.
+struct PrivacyView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.lg) {
+                privacyPoint("iphone", "Everything stays on your device",
+                             "Your prayer logs, reflections and settings are stored locally with SwiftData. There is no Niyyah account and no server — nothing is uploaded.")
+                privacyPoint("location", "Location is used, not stored elsewhere",
+                             "Your location powers prayer times and the Qibla. It's used on-device and never sent anywhere. You can use a searched city instead of GPS.")
+                privacyPoint("rectangle.stack", "Widgets read a shared copy",
+                             "Home and Lock Screen widgets read your location and settings from a private App Group container on your device, so they can show the same times.")
+                privacyPoint("checkmark.seal", "Tracking is yours to switch off",
+                             "Turn off prayer logging any time. Times, Qibla and reminders keep working — only the pattern insights pause.")
+                privacyPoint("hand.raised", "No ads, no analytics SDKs, no tracking",
+                             "Niyyah has no advertising, no third-party trackers, and no attention-grabbing feed.")
+            }
+            .padding(Spacing.screenMargin)
+        }
+        .background(NiyyahColor.canvas.ignoresSafeArea())
+        .navigationTitle("Your data")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func privacyPoint(_ symbol: String, _ title: LocalizedStringKey, _ body: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: Spacing.sm) {
+            Image(systemName: symbol).foregroundStyle(NiyyahColor.emerald).frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(NiyyahFont.cardTitle).foregroundStyle(NiyyahColor.textPrimary)
+                Text(body).font(NiyyahFont.callout).foregroundStyle(NiyyahColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+/// About: what the app is, how times are computed (transparently), and an honest note on Islamic
+/// content and accuracy.
+struct AboutView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.lg) {
+                VStack(spacing: Spacing.xs) {
+                    EightPointStar().stroke(NiyyahColor.accent, lineWidth: 1.5).frame(width: 64, height: 64)
+                    Text("Niyyah").font(.system(.title, design: .serif).weight(.medium)).foregroundStyle(NiyyahColor.textPrimary)
+                    Text("A calm, private daily prayer companion.").font(NiyyahFont.callout).foregroundStyle(NiyyahColor.textSecondary)
+                }
+                .frame(maxWidth: .infinity)
+
+                aboutSection("How times are calculated",
+                             "Niyyah computes prayer times on your device from the sun's position for your exact location, using standard astronomical formulas and your chosen calculation method and madhhab. You can see and adjust every input — method, angles, high-latitude rule and per-prayer offsets — under Calculation.")
+
+                aboutSection("A note on accuracy",
+                             "Calculated times can differ slightly from a local mosque's published timetable, which may use specific conventions or rounding. If they differ, adjust the method or add a small offset. For religiously significant timing, follow your local authority.")
+
+                aboutSection("Hijri dates & Ramadan",
+                             "Hijri dates use the calculated Umm al-Qura calendar and are labelled as such. The real start of a month — and of Ramadan and the Eids — is confirmed locally by moon sighting and can differ by a day.")
+
+                aboutSection("Islamic content",
+                             "Reflection prompts and Ramadan cards are original, gentle, and avoid claims that require scholarly interpretation. The fasting-intention wording is offered as an optional aid; the intention is fundamentally of the heart.")
+            }
+            .padding(Spacing.screenMargin)
+        }
+        .background(NiyyahColor.canvas.ignoresSafeArea())
+        .navigationTitle("About")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func aboutSection(_ title: LocalizedStringKey, _ body: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text(title).font(NiyyahFont.sectionTitle).foregroundStyle(NiyyahColor.textPrimary)
+            Text(body).font(NiyyahFont.callout).foregroundStyle(NiyyahColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+#Preview("Privacy") { NavigationStack { PrivacyView() } }
+#Preview("About") { NavigationStack { AboutView() } }

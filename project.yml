@@ -1,0 +1,123 @@
+# Niyyah — XcodeGen spec. The .xcodeproj is generated from this file (never checked in), exactly
+# like the Relay project: `brew install xcodegen && xcodegen generate`. See README "Setup".
+#
+# Three targets:
+#   - Niyyah          the app
+#   - NiyyahWidgets   a WidgetKit app-extension (Lock Screen + Home Screen widgets)
+#   - NiyyahTests     unit tests for the prayer engine, timeline, notifications, journey analytics
+#
+# Shared code lives in NiyyahKit/ and is compiled into BOTH the app and the widget (they are
+# separate binaries, so this is not a duplicate-symbol problem). The app and widget communicate at
+# runtime through an App Group (group.app.niyyah.shared), never by passing types across the process
+# boundary — see NiyyahKit/Settings/SharedStore.swift.
+name: Niyyah
+
+options:
+  bundleIdPrefix: app.niyyah
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  # Keep generated Info.plists / entitlements out of the source tree (gitignored, like Relay).
+  generateEmptyDirectories: false
+
+configs:
+  Debug: debug
+  Release: release
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # iPhone-only for the first release (calmer scope; layouts are adaptive so iPad is a later flip).
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  Niyyah:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Niyyah
+      - path: NiyyahKit
+    dependencies:
+      - target: NiyyahWidgets
+        embed: true
+    info:
+      path: Generated/Niyyah-Info.plist
+      properties:
+        CFBundleDisplayName: Niyyah
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, ar]
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        # Location powers prayer-time accuracy and the Qibla bearing. Plain-language string, per
+        # App Review guidance — no jargon, states the user benefit.
+        NSLocationWhenInUseUsageDescription: "Niyyah uses your location to calculate accurate prayer times and the direction of the Qibla. Your location stays on your device."
+        # Core Motion (device attitude) drives the calibration / level hint on the Qibla screen.
+        NSMotionUsageDescription: "Niyyah reads device motion to steady the compass and guide Qibla calibration. This never leaves your device."
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Generated/Niyyah.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.niyyah.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.niyyah.Niyyah
+        INFOPLIST_KEY_CFBundleDisplayName: Niyyah
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+  NiyyahWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: NiyyahWidgets
+      - path: NiyyahKit
+    info:
+      path: Generated/NiyyahWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: Niyyah
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Generated/NiyyahWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.niyyah.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.niyyah.Niyyah.Widgets
+        # Widget extensions inherit their icon from the host app — no AppIcon asset needed here.
+
+  NiyyahTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: NiyyahTests
+    dependencies:
+      - target: Niyyah
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.niyyah.NiyyahTests
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+
+schemes:
+  Niyyah:
+    build:
+      targets:
+        Niyyah: [run, test, analyze, archive]
+        NiyyahWidgets: [run]
+        NiyyahTests: [test]
+    test:
+      targets:
+        - NiyyahTests
+      gatherCoverageData: true

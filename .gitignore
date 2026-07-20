@@ -1,0 +1,29 @@
+### Xcode / iOS ###
+# Niyyah.xcodeproj and everything under Generated/ (Info.plists, entitlements) are produced by
+# `xcodegen generate` from project.yml — see README and the CI workflow. Not checked in, so there is
+# nothing to drift when project.yml changes.
+Niyyah.xcodeproj/
+Generated/
+
+build/
+DerivedData/
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+## User settings
+xcuserdata/
+
+## Obj-C/Swift specific
+*.moved-aside
+
+## Swift Package Manager
+.swiftpm/
+.build/
+
+## CocoaPods (not used)
+Pods/
+
+## Misc
+.DS_Store

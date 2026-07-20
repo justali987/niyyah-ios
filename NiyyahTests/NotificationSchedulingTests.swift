@@ -1,0 +1,98 @@
+import XCTest
+@testable import Niyyah
+
+/// Tests for `NotificationPlanner.plan` — the pure decision of *what* to schedule. No system calls.
+final class NotificationSchedulingTests: XCTestCase {
+
+    private let engine = NiyyahEngine()
+    private let context = SharedPrayerContext(location: .placeholder)
+    private var tz: TimeZone { context.location.timeZone }
+
+    private func instant(_ hour: Int) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = tz
+        return calendar.date(from: DateComponents(year: 2026, month: 7, day: 20, hour: hour))!
+    }
+
+    private func timetables(days: Int, from now: Date) -> [PrayerTimetable] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = tz
+        return (0..<days).compactMap { offset in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: now) else { return nil }
+            return engine.timetable(for: date, context: context)
+        }
+    }
+
+    func testDisabledProducesNothing() {
+        let plan = NotificationPlanner.plan(
+            timetables: timetables(days: 3, from: instant(0)),
+            preferences: NotificationPreferences(isEnabled: false),
+            timeZone: tz,
+            now: instant(0)
+        )
+        XCTAssertTrue(plan.isEmpty)
+    }
+
+    func testAllPlannedAreInTheFutureAndSorted() {
+        let now = instant(9)
+        let plan = NotificationPlanner.plan(
+            timetables: timetables(days: 2, from: now),
+            preferences: NotificationPreferences(isEnabled: true, notifyAtTime: true, preReminderMinutes: 0),
+            timeZone: tz,
+            now: now
+        )
+        XCTAssertFalse(plan.isEmpty)
+        XCTAssertTrue(plan.allSatisfy { $0.fireDate > now })
+        XCTAssertEqual(plan, plan.sorted { $0.fireDate < $1.fireDate })
+        XCTAssertTrue(plan.allSatisfy { $0.kind == .atTime })
+    }
+
+    func testPreReminderCreatesPairedEarlierNotifications() {
+        let now = instant(0)
+        let plan = NotificationPlanner.plan(
+            timetables: timetables(days: 1, from: now),
+            preferences: NotificationPreferences(isEnabled: true, enabledPrayers: [.fajr], notifyAtTime: true, preReminderMinutes: 15),
+            timeZone: tz,
+            now: now
+        )
+        let atTime = plan.first { $0.kind == .atTime && $0.prayer == .fajr }
+        let pre = plan.first { $0.kind == .preReminder && $0.prayer == .fajr }
+        XCTAssertNotNil(atTime)
+        XCTAssertNotNil(pre)
+        XCTAssertEqual(atTime!.fireDate.timeIntervalSince(pre!.fireDate), 15 * 60, accuracy: 1)
+    }
+
+    func testOnlyEnabledPrayersAreScheduled() {
+        let now = instant(0)
+        let plan = NotificationPlanner.plan(
+            timetables: timetables(days: 2, from: now),
+            preferences: NotificationPreferences(isEnabled: true, enabledPrayers: [.maghrib], notifyAtTime: true, preReminderMinutes: 0),
+            timeZone: tz,
+            now: now
+        )
+        XCTAssertFalse(plan.isEmpty)
+        XCTAssertTrue(plan.allSatisfy { $0.prayer == .maghrib })
+    }
+
+    func testSunriseIsNeverScheduled() {
+        let now = instant(0)
+        let plan = NotificationPlanner.plan(
+            timetables: timetables(days: 3, from: now),
+            preferences: NotificationPreferences(isEnabled: true, enabledPrayers: Set(Prayer.allCases), notifyAtTime: true, preReminderMinutes: 10),
+            timeZone: tz,
+            now: now
+        )
+        XCTAssertFalse(plan.contains { $0.prayer == .sunrise })
+    }
+
+    func testLimitIsRespectedAndIdsStable() {
+        let now = instant(0)
+        let tt = timetables(days: 5, from: now)
+        let prefs = NotificationPreferences(isEnabled: true, notifyAtTime: true, preReminderMinutes: 10)
+        let plan = NotificationPlanner.plan(timetables: tt, preferences: prefs, timeZone: tz, now: now, limit: 4)
+        XCTAssertLessThanOrEqual(plan.count, 4)
+
+        let planAgain = NotificationPlanner.plan(timetables: tt, preferences: prefs, timeZone: tz, now: now, limit: 4)
+        XCTAssertEqual(plan.map(\.id), planAgain.map(\.id))
+    }
+}

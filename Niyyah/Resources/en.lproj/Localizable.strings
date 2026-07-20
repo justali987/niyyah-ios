@@ -1,0 +1,5 @@
+/* Base (English) strings. Most user-facing text uses natural English as the key, so unlisted keys
+   resolve to themselves — this file exists so the in-app "English" language override has a bundle to
+   load. Add entries here only when a key should read differently from its literal. */
+
+"Niyyah" = "Niyyah";

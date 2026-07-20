@@ -1,0 +1,61 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    # A macOS runner is the only requirement — everything targets the iOS Simulator, which never
+    # needs code signing (see project.yml's CODE_SIGNING_ALLOWED=NO on the test target and the
+    # CODE_SIGNING_ALLOWED=NO flag passed on the xcodebuild command line below). No Apple Developer
+    # account, certificates, or provisioning profiles are needed for CI. Note: the App Group only
+    # actually shares data on a signed device build; on the simulator each target reads its own
+    # UserDefaults suite, which is fine for building and for the unit tests.
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode version
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Show Xcode/Swift versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project from project.yml
+        run: xcodegen generate
+
+      - name: Boot an iPhone simulator and capture its UDID
+        run: ./scripts/boot-simulator.sh
+
+      - name: Build (Niyyah app + embedded widget extension)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Niyyah.xcodeproj \
+            -scheme Niyyah \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Run unit tests (NiyyahTests)
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Niyyah.xcodeproj \
+            -scheme Niyyah \
+            -only-testing:NiyyahTests \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            CODE_SIGNING_ALLOWED=NO
