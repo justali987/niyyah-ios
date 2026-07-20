@@ -49,7 +49,7 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
         case .ummAlQura: "Fajr 18.5°, Isha 90 min after Maghrib (120 in Ramadan). Used in Saudi Arabia."
         case .egyptian: "Fajr 19.5°, Isha 17.5°. Egypt, Syria and parts of Africa."
         case .karachi: "Fajr 18°, Isha 18°. South Asia."
-        case .dubai: "Fajr 18.2°, Isha 18.2°. Common across the UAE."
+        case .dubai: "Fajr 18.2°, Isha 18.2°, plus small published adjustments (Sunrise −3, Dhuhr/Asr/Maghrib +3 min). Matches the convention widely used by UAE prayer-time apps."
         case .qatar: "Fajr 18°, Isha 90 min after Maghrib."
         case .kuwait: "Fajr 18°, Isha 17.5°."
         case .singapore: "Fajr 20°, Isha 18°. Singapore and parts of SE Asia."
@@ -74,7 +74,17 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
         case .karachi:
             CalculationParameters(fajrAngle: 18, ishaAngle: 18)
         case .dubai:
-            CalculationParameters(fajrAngle: 18.2, ishaAngle: 18.2)
+            // Same 18.2°/18.2° angles as a bare custom configuration, plus the small fixed minute
+            // adjustments (Sunrise −3, Dhuhr/Asr/Maghrib +3) that the widely-used open-source Adhan
+            // library ships under its "Dubai" preset — the convention many UAE-market prayer apps are
+            // built on. This is a documented, public algorithmic convention, not any one competitor's
+            // proprietary data. See README §"Prayer time assumptions" for the residual caveat: spot-
+            // check a few dates against Dubai's Awqaf-published calendar before shipping.
+            CalculationParameters(
+                fajrAngle: 18.2,
+                ishaAngle: 18.2,
+                methodAdjustments: [.sunrise: -3, .dhuhr: 3, .asr: 3, .maghrib: 3]
+            )
         case .qatar:
             CalculationParameters(fajrAngle: 18, ishaInterval: 90)
         case .kuwait:
@@ -159,18 +169,25 @@ public struct CalculationParameters: Equatable, Sendable {
     /// Optional Maghrib depression angle (Shia methods); nil means Maghrib == sunset.
     public var maghribAngle: Double?
     public var midnight: MidnightMethod
+    /// Fixed per-prayer minute adjustments that are part of the *method's own* published definition
+    /// (e.g. Dubai's UAE-market tuning) — distinct from `PrayerCalculationConfiguration.manualOffsets`,
+    /// which is the user's own personal correction. Switching methods changes this value automatically;
+    /// it is not something "reset offsets" in Settings clears, because it isn't a user override.
+    public var methodAdjustments: [Prayer: Int]
 
     public init(
         fajrAngle: Double,
         ishaAngle: Double = 0,
         ishaInterval: Int = 0,
         maghribAngle: Double? = nil,
-        midnight: MidnightMethod = .standard
+        midnight: MidnightMethod = .standard,
+        methodAdjustments: [Prayer: Int] = [:]
     ) {
         self.fajrAngle = fajrAngle
         self.ishaAngle = ishaAngle
         self.ishaInterval = ishaInterval
         self.maghribAngle = maghribAngle
         self.midnight = midnight
+        self.methodAdjustments = methodAdjustments
     }
 }

@@ -6,12 +6,14 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
 
 ---
 
-## 1. Prayer-time accuracy — 🔴 **must validate**
+## 1. Prayer-time accuracy — 🟡 **de-risked for UAE (Dubai); still validate before release**
 
 - ✅ Reference-grade astronomical engine (PrayTimes-equivalent), abstracted behind a protocol.
 - ✅ Property-based tests: ordering, madhhab/method effects, offsets, determinism, DST, high-latitude finiteness.
-- 🔴 **Exact-minute accuracy is not asserted and not verified.** Before release, validate output against an authoritative source **per method and region** (e.g. UAE Awqaf / GAIAE for Dubai, Umm al-Qura for KSA, local mosque timetables). Pay special attention to:
-  - Umm al-Qura Ramadan Isha (120 min vs 90 min) — currently 90 min year-round.
+- ✅ **UAE (Dubai) method now includes the published minute adjustments** (Sunrise −3, Dhuhr/Asr/Maghrib +3) that the widely-used Adhan library's "Dubai" preset applies — the same convention many UAE-market prayer apps are built on — rather than bare 18.2°/18.2° angles alone. See `CalculationMethod.dubai` and `testDubaiMethodAppliesPublishedMinuteAdjustments`.
+- 🔴 **This is still "matches a known public convention," not "verified against the primary authority."** Before release, spot-check a handful of dates (including a Ramadan date, and a DST-transition-adjacent date if applicable) against Dubai's Awqaf/GAIAE-published calendar. Other methods (MWL, ISNA, Karachi, etc.) remain bare angle-based presets with no method-level adjustments — validate those per region if you ship them as defaults elsewhere.
+- 🔴 Pay special attention to:
+  - Umm al-Qura Ramadan Isha (120 min vs 90 min) — currently 90 min year-round. (Not fixed in this pass — the user's request was scoped to the UAE/Dubai preset specifically.)
   - Any per-method Dhuhr rounding conventions.
   - Moonsighting Committee seasonal *shafaq* adjustments (approximated by a fixed angle here).
 - 🟡 Consider validating high-latitude output with a scholar/community for the chosen default rule.

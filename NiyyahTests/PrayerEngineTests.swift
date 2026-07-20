@@ -63,6 +63,30 @@ final class PrayerEngineTests: XCTestCase {
         XCTAssertLessThan(egyptian.fajr, isna.fajr)
     }
 
+    func testDubaiMethodAppliesPublishedMinuteAdjustments() {
+        // The Dubai preset matches the widely-used Adhan library / UAE-market convention: the same
+        // 18.2°/18.2° angles as a bare custom configuration, plus small published minute adjustments
+        // (Sunrise −3, Dhuhr/Asr/Maghrib +3) with no adjustment to Fajr or Isha. Isolate the
+        // adjustment's effect by comparing against an unadjusted configuration with identical angles.
+        let bareConfig = PrayerCalculationConfiguration(
+            method: .custom,
+            parameters: CalculationParameters(fajrAngle: 18.2, ishaAngle: 18.2)
+        )
+        let dubaiConfig = PrayerCalculationConfiguration(method: .dubai)
+        let zone = dubaiTZ
+        let date = day(2026, 7, 20, tz: zone)
+
+        let bare = calculator.timetable(for: date, coordinates: .dubai, configuration: bareConfig, timeZone: zone)
+        let dubai = calculator.timetable(for: date, coordinates: .dubai, configuration: dubaiConfig, timeZone: zone)
+
+        XCTAssertEqual(dubai.fajr, bare.fajr, "Fajr has no published adjustment.")
+        XCTAssertEqual(dubai.isha, bare.isha, "Isha has no published adjustment.")
+        XCTAssertEqual(dubai.sunrise.timeIntervalSince(bare.sunrise), -3 * 60, accuracy: 1)
+        XCTAssertEqual(dubai.dhuhr.timeIntervalSince(bare.dhuhr), 3 * 60, accuracy: 1)
+        XCTAssertEqual(dubai.asr.timeIntervalSince(bare.asr), 3 * 60, accuracy: 1)
+        XCTAssertEqual(dubai.maghrib.timeIntervalSince(bare.maghrib), 3 * 60, accuracy: 1)
+    }
+
     func testManualOffsetShiftsExactlyByMinutes() {
         let base = timetable()
         let shifted = timetable(offsets: [.dhuhr: 7])

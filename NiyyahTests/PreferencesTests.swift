@@ -18,6 +18,19 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(PrayerPreferences(method: .ummAlQura).configuration.parameters.ishaInterval, 90)
     }
 
+    func testDubaiMethodCarriesUAEPublishedAdjustments() {
+        // The UAE-market convention (matching the widely-used Adhan library's "Dubai" preset): a fixed
+        // Sunrise −3 / Dhuhr +3 / Asr +3 / Maghrib +3 minute adjustment, no adjustment to Fajr/Isha.
+        let adjustments = PrayerPreferences(method: .dubai).configuration.parameters.methodAdjustments
+        XCTAssertEqual(adjustments, [.sunrise: -3, .dhuhr: 3, .asr: 3, .maghrib: 3])
+    }
+
+    func testOtherMethodsCarryNoMethodAdjustmentsByDefault() {
+        // Only Dubai has a published method-level tuning today; other presets must stay untouched.
+        XCTAssertTrue(PrayerPreferences(method: .muslimWorldLeague).configuration.parameters.methodAdjustments.isEmpty)
+        XCTAssertTrue(PrayerPreferences(method: .ummAlQura).configuration.parameters.methodAdjustments.isEmpty)
+    }
+
     func testMadhhabFeedsIntoConfiguration() {
         let hanafi = PrayerPreferences(madhhab: .hanafi).configuration
         XCTAssertEqual(hanafi.madhhab.asrShadowFactor, 2)

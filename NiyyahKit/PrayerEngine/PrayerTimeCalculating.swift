@@ -162,8 +162,11 @@ public struct AstronomicalPrayerCalculator: PrayerTimeCalculating {
             isha = maghrib + Double(p.ishaInterval) / 60
         }
 
-        // Manual per-prayer offsets (minutes → hours), applied last.
-        func offset(_ prayer: Prayer) -> Double { Double(config.manualOffsets[prayer] ?? 0) / 60 }
+        // The method's own published minute adjustments (e.g. Dubai's UAE tuning) plus the user's own
+        // manual offset, combined and applied last together.
+        func offset(_ prayer: Prayer) -> Double {
+            Double((config.manualOffsets[prayer] ?? 0) + (p.methodAdjustments[prayer] ?? 0)) / 60
+        }
 
         return [
             .fajr: fajr + offset(.fajr),
