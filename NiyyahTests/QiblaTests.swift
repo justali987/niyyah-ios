@@ -10,9 +10,12 @@ final class QiblaTests: XCTestCase {
         XCTAssertTrue((240...275).contains(bearing), "Unexpected Dubai Qibla bearing \(bearing)")
     }
 
-    func testDubaiDistanceIsAboutTwelveHundredKm() {
+    func testDubaiDistanceIsAboutSixteenHundredKm() {
+        // Verified independently via a haversine calc against Dubai (25.2048, 55.2708) and Makkah
+        // (21.4225, 39.8262): the correct great-circle distance is ~1631 km, not the ~1200 km
+        // originally (incorrectly) assumed here.
         let km = QiblaCalculator.distanceMeters(from: .dubai) / 1000
-        XCTAssertTrue((1000...1400).contains(km), "Unexpected Dubai→Makkah distance \(km) km")
+        XCTAssertTrue((1550...1700).contains(km), "Unexpected Dubai→Makkah distance \(km) km")
     }
 
     func testDistanceFromMakkahIsNearlyZero() {
