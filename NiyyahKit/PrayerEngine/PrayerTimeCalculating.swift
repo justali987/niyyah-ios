@@ -32,8 +32,10 @@ public struct PrayerCalculationConfiguration: Equatable, Sendable {
         self.elevation = elevation
     }
 
-    /// A sensible default for previews/first-launch: UAE (Dubai) — the primary launch market.
-    public static let `default` = PrayerCalculationConfiguration(method: .dubai)
+    /// A sensible default for previews/first-launch: UAE / Gulf Region (Awqaf) — the primary launch
+    /// market. Unused by the live app today (`PrayerPreferences.init`'s own default is what's actually
+    /// wired through `SettingsStore`), kept in sync for anyone consuming NiyyahKit directly.
+    public static let `default` = PrayerCalculationConfiguration(method: .gulfRegion)
 }
 
 /// The seam the whole app is built around. Anything that can turn (date, location, configuration,

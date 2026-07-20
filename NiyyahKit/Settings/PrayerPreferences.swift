@@ -15,7 +15,7 @@ public struct PrayerPreferences: Codable, Equatable, Sendable {
     public var elevation: Double
 
     public init(
-        method: CalculationMethod = .dubai,
+        method: CalculationMethod = .gulfRegion,
         customFajrAngle: Double = 18,
         customIshaAngle: Double = 17,
         madhhab: Madhhab = .standard,

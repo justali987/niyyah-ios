@@ -17,7 +17,7 @@ final class PrayerEngineTests: XCTestCase {
     }
 
     private func timetable(
-        method: CalculationMethod = .dubai,
+        method: CalculationMethod = .gulfRegion,
         madhhab: Madhhab = .standard,
         highLat: HighLatitudeRule = .middleOfNight,
         offsets: [Prayer: Int] = [:],
@@ -104,6 +104,22 @@ final class PrayerEngineTests: XCTestCase {
         let t = timetable(method: .ummAlQura)
         let interval = t.isha.timeIntervalSince(t.maghrib)
         XCTAssertEqual(interval, 90 * 60, accuracy: 60, "Umm al-Qura sets Isha 90 minutes after Maghrib.")
+    }
+
+    func testGulfRegionIshaIsNinetyMinutesAfterMaghrib() {
+        // The app's default UAE/Awqaf-aligned method: Isha is a fixed 90 min after Maghrib, same
+        // interval convention as Umm al-Qura but a different (19.5°) Fajr angle.
+        let t = timetable(method: .gulfRegion)
+        let interval = t.isha.timeIntervalSince(t.maghrib)
+        XCTAssertEqual(interval, 90 * 60, accuracy: 60)
+    }
+
+    func testGulfRegionFajrIsEarlierThanDubaiMethod() {
+        // Gulf Region's 19.5° Fajr angle is higher (steeper depression) than the separate "Dubai"
+        // preset's 18.2°, so Gulf Region's Fajr must fall earlier.
+        let gulfRegion = timetable(method: .gulfRegion)
+        let dubai = timetable(method: .dubai)
+        XCTAssertLessThan(gulfRegion.fajr, dubai.fajr)
     }
 
     func testDeterministicForSameInputs() {
