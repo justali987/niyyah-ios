@@ -20,23 +20,24 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(PrayerPreferences(method: .ummAlQura).configuration.parameters.ishaInterval, 90)
     }
 
-    func testDefaultMethodIsGulfRegion() {
+    func testDefaultMethodIsDubai() {
         // Locks in the app's actual out-of-the-box behaviour: a fresh install (no args) must compute
-        // times with the UAE/Awqaf-aligned method, not the separate unofficial "Dubai" 18.2° preset.
-        XCTAssertEqual(PrayerPreferences().method, .gulfRegion)
+        // times with `.dubai` — the method empirically verified (2026-07-20) against real published
+        // Dubai timings, not `.gulfRegion` (which secondary sources describe as "Awqaf's method" but
+        // which computed noticeably further from the real data on the date checked).
+        XCTAssertEqual(PrayerPreferences().method, .dubai)
     }
 
     func testDubaiMethodCarriesUAEPublishedAdjustments() {
-        // The (separate, non-default) "Dubai" preset matching the Adhan library's research
-        // approximation: a fixed Sunrise −3 / Dhuhr +3 / Asr +3 / Maghrib +3 minute adjustment, no
-        // adjustment to Fajr/Isha.
+        // The default "Dubai" preset: a fixed Sunrise −3 / Dhuhr +3 / Asr +3 / Maghrib +3 minute
+        // adjustment, no adjustment to Fajr/Isha.
         let adjustments = PrayerPreferences(method: .dubai).configuration.parameters.methodAdjustments
         XCTAssertEqual(adjustments, [.sunrise: -3, .dhuhr: 3, .asr: 3, .maghrib: 3])
     }
 
     func testOtherMethodsCarryNoMethodAdjustmentsByDefault() {
-        // Only the "Dubai" preset has a published method-level tuning today; the default Gulf Region
-        // method and other presets must stay untouched (no fabricated adjustment numbers).
+        // Only the default "Dubai" preset has a published method-level tuning today; `.gulfRegion` and
+        // other presets must stay untouched (no fabricated adjustment numbers).
         XCTAssertTrue(PrayerPreferences(method: .gulfRegion).configuration.parameters.methodAdjustments.isEmpty)
         XCTAssertTrue(PrayerPreferences(method: .muslimWorldLeague).configuration.parameters.methodAdjustments.isEmpty)
         XCTAssertTrue(PrayerPreferences(method: .ummAlQura).configuration.parameters.methodAdjustments.isEmpty)

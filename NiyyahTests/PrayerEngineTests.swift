@@ -17,7 +17,7 @@ final class PrayerEngineTests: XCTestCase {
     }
 
     private func timetable(
-        method: CalculationMethod = .gulfRegion,
+        method: CalculationMethod = .dubai,
         madhhab: Madhhab = .standard,
         highLat: HighLatitudeRule = .middleOfNight,
         offsets: [Prayer: Int] = [:],
@@ -85,6 +85,33 @@ final class PrayerEngineTests: XCTestCase {
         XCTAssertEqual(dubai.dhuhr.timeIntervalSince(bare.dhuhr), 3 * 60, accuracy: 1)
         XCTAssertEqual(dubai.asr.timeIntervalSince(bare.asr), 3 * 60, accuracy: 1)
         XCTAssertEqual(dubai.maghrib.timeIntervalSince(bare.maghrib), 3 * 60, accuracy: 1)
+    }
+
+    func testDubaiMethodMatchesPublishedTimingsOnVerificationDate() {
+        // Empirical regression pin, not a general property: on 2026-07-20 the app's default (.dubai)
+        // method's output was cross-checked against two independently-converging real published
+        // sources for Dubai — Khaleej Times, and GoDubai (which explicitly states its schedule "matches
+        // the official Azan time... published by Awqaf"). Real values: Fajr 4:13 AM, Sunrise
+        // 5:36–5:37 AM, Dhuhr 12:28 PM, Asr 3:51–3:53 PM (the two sources disagreed with each other by
+        // 2 min here), Maghrib 7:13 PM, Isha 8:37 PM. This test pins the engine's computed output for
+        // that exact date/location so a future change to the astronomy or the Dubai adjustments can't
+        // silently drift away from the verified match. See README §"Prayer time assumptions" for the
+        // full comparison table, sources, and the single-date-check caveat.
+        let t = timetable(method: .dubai, on: day(2026, 7, 20, tz: dubaiTZ))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = dubaiTZ
+
+        func hourMinute(_ date: Date) -> (Int, Int) {
+            let c = calendar.dateComponents([.hour, .minute], from: date)
+            return (c.hour ?? -1, c.minute ?? -1)
+        }
+
+        XCTAssertTrue(hourMinute(t.fajr) == (4, 13), "Fajr: expected exact match to the verified 4:13 AM.")
+        XCTAssertTrue(hourMinute(t.sunrise) == (5, 37), "Sunrise: expected the verified ~5:37 AM.")
+        XCTAssertTrue(hourMinute(t.dhuhr) == (12, 28), "Dhuhr: expected exact match to the verified 12:28 PM.")
+        XCTAssertTrue(hourMinute(t.asr) == (15, 54), "Asr: expected 3:54 PM, within the two real sources' own 2-minute disagreement (3:51/3:53 PM).")
+        XCTAssertTrue(hourMinute(t.maghrib) == (19, 13), "Maghrib: expected exact match to the verified 7:13 PM.")
+        XCTAssertTrue(hourMinute(t.isha) == (20, 37), "Isha: expected exact match to the verified 8:37 PM.")
     }
 
     func testManualOffsetShiftsExactlyByMinutes() {

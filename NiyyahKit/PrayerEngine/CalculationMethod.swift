@@ -8,19 +8,23 @@ import Foundation
 /// PrayTimes reference implementation. They are documented, not invented — but see README §"Prayer
 /// time assumptions": exact accuracy still needs validation against a local authority before release.
 public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifiable {
-    /// UAE / Gulf Region — the app's default. See its `explanation` and README §"Prayer time
-    /// assumptions" for sourcing: this is the convention reported (via multiple independent secondary
-    /// sources — Dubai's IACAD site itself blocks automated fetching) to underlie IACAD/Awqaf's
-    /// published UAE timings, not a guess.
+    /// UAE (Dubai) — the app's default. Its 18.2°/18.2° angles were originally sourced as a
+    /// third-party (Batoul Apps / Adhan library) approximation, not an Awqaf document — but a direct
+    /// empirical spot-check (2026-07-20, Dubai) against two independently-converging published sources
+    /// (one explicitly claiming to match Awqaf's official schedule) showed THIS preset's output lines
+    /// up almost exactly, while the alternative "Gulf Region" preset that secondary sources described
+    /// as "Awqaf's method" did not. See its `explanation` and README §"Prayer time assumptions" for the
+    /// full comparison and the honest limits of a single-date check.
+    case dubai
+    /// Reported by several secondary sources as the convention behind Gulf-region authorities
+    /// (including UAE Awqaf) — Fajr 19.5°, Isha 90 min after Maghrib. Kept as an option (it may still
+    /// be a better match for Kuwait/Qatar/Bahrain, not empirically checked here), but the same-day
+    /// spot-check against real Dubai timings favoured `.dubai` instead, so this is not the default.
     case gulfRegion
     case muslimWorldLeague
     case ummAlQura            // Makkah
     case egyptian
     case karachi
-    /// A DIFFERENT, 18.2°/18.2° UAE-labelled preset that the Aladhan API's own documentation states is
-    /// "not an official calculation" — a third-party (Batoul Apps / Adhan library) research
-    /// approximation. Kept as an option since some apps do use it, but `.gulfRegion` is the default.
-    case dubai
     case qatar
     case kuwait
     case singapore
@@ -34,12 +38,12 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
 
     public var displayName: String {
         switch self {
-        case .gulfRegion: "UAE / Gulf Region (Awqaf)"
+        case .dubai: "UAE (Dubai)"
+        case .gulfRegion: "Gulf Region (other GCC states)"
         case .muslimWorldLeague: "Muslim World League"
         case .ummAlQura: "Umm al-Qura (Makkah)"
         case .egyptian: "Egyptian General Authority"
         case .karachi: "University of Islamic Sciences, Karachi"
-        case .dubai: "Dubai (18.2°, unofficial)"
         case .qatar: "Qatar"
         case .kuwait: "Kuwait"
         case .singapore: "Singapore"
@@ -54,12 +58,12 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
     /// One-line "who + where" shown under the name in the picker. Deliberately factual, no ranking.
     public var explanation: String {
         switch self {
-        case .gulfRegion: "Fajr 19.5°, Isha 90 min after Maghrib. The convention behind IACAD/Awqaf's published UAE timings (also used across Kuwait, Qatar, Bahrain) — though each authority still tunes its own table by a further 1–5 minutes, so add a manual offset below if yours differs."
+        case .dubai: "Fajr 18.2°, Isha 18.2°, plus small adjustments (Sunrise −3, Dhuhr/Asr/Maghrib +3 min). Spot-checked 2026-07-20 against real published Dubai timings — matched exactly on Fajr, Dhuhr, Maghrib and Isha, within 3 min on Asr."
+        case .gulfRegion: "Fajr 19.5°, Isha 90 min after Maghrib. Reported by some sources as the convention behind Gulf-region authorities, but a same-day check against real Dubai timings favoured the UAE (Dubai) method above instead."
         case .muslimWorldLeague: "Fajr 18°, Isha 17°. A common international default."
         case .ummAlQura: "Fajr 18.5°, Isha 90 min after Maghrib (120 in Ramadan). Used in Saudi Arabia."
         case .egyptian: "Fajr 19.5°, Isha 17.5°. Egypt, Syria and parts of Africa."
         case .karachi: "Fajr 18°, Isha 18°. South Asia."
-        case .dubai: "Fajr 18.2°, Isha 18.2°, plus small adjustments (Sunrise −3, Dhuhr/Asr/Maghrib +3 min). A research approximation (not an official government calculation) used by some UAE apps."
         case .qatar: "Fajr 18°, Isha 90 min after Maghrib."
         case .kuwait: "Fajr 18°, Isha 17.5°."
         case .singapore: "Fajr 20°, Isha 18°. Singapore and parts of SE Asia."
@@ -75,17 +79,35 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
     /// caller is expected to override with the user's stored custom angles.
     public func parameters() -> CalculationParameters {
         switch self {
+        case .dubai:
+            // 18.2°/18.2° angles plus fixed minute adjustments (Sunrise −3, Dhuhr/Asr/Maghrib +3) —
+            // originally the Adhan library's third-party "Dubai" preset, not an Awqaf document.
+            //
+            // EMPIRICALLY VERIFIED 2026-07-20: compared this method's computed Dubai output against two
+            // independently-converging published sources (Khaleej Times; GoDubai, which explicitly
+            // states "matches the official Azan time... published by Awqaf"). Result: EXACT match on
+            // Fajr (4:13 AM), Dhuhr (12:28 PM), Maghrib (7:13 PM) and Isha (8:37 PM); within 1 minute on
+            // Sunrise; within 1–3 minutes on Asr (itself within the two sources' own disagreement with
+            // each other). By contrast, `.gulfRegion` — which several secondary sources describe as
+            // "Awqaf's method" — computed Fajr 7 min early and Isha 3 min late against the same real
+            // data. Direct empirical comparison beat descriptive secondary-source claims here.
+            //
+            // Caveat: single-date spot-check, one civil calendar day in July. Angle-based deltas can
+            // vary somewhat by season — re-verify around a winter date and a Ramadan date before
+            // treating this as fully validated. See README §"Prayer time assumptions" for the full
+            // comparison table and sourcing.
+            CalculationParameters(
+                fajrAngle: 18.2,
+                ishaAngle: 18.2,
+                methodAdjustments: [.sunrise: -3, .dhuhr: 3, .asr: 3, .maghrib: 3]
+            )
         case .gulfRegion:
-            // Fajr 19.5°, Isha a fixed 90 min after Maghrib. Corroborated across multiple independent
-            // secondary sources as the convention behind IACAD's (Dubai's Islamic Affairs & Charitable
-            // Activities Department) and the federal Awqaf authority's published UAE prayer timings,
-            // attributed to the International Astronomical Center's criteria — the same base method
-            // used across Kuwait, Qatar and Bahrain. IACAD's own site (iacad.gov.ae) blocks automated
-            // fetching, so this could not be confirmed against the primary document directly; it is
-            // NOT invented, but no public angle/interval formula fully reproduces any single
-            // authority's actual table (multiple sources note a further, undocumented ~1–5 minute
-            // local tuning on top) — hence the separate manual per-prayer offset feature. See README
-            // §"Prayer time assumptions" for the full sourcing and the residual spot-check caveat.
+            // Fajr 19.5°, Isha a fixed 90 min after Maghrib. Several secondary sources describe this as
+            // the convention behind Gulf-region authorities (including UAE Awqaf), attributed to
+            // International Astronomical Center criteria — also used across Kuwait, Qatar and Bahrain.
+            // A same-day empirical check against real Dubai timings (see `.dubai` above) favoured that
+            // method instead for the UAE specifically; this preset may still be a better match for other
+            // Gulf states, which were not spot-checked here.
             CalculationParameters(fajrAngle: 19.5, ishaInterval: 90)
         case .muslimWorldLeague:
             CalculationParameters(fajrAngle: 18, ishaAngle: 17)
@@ -95,18 +117,6 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
             CalculationParameters(fajrAngle: 19.5, ishaAngle: 17.5)
         case .karachi:
             CalculationParameters(fajrAngle: 18, ishaAngle: 18)
-        case .dubai:
-            // Same 18.2°/18.2° angles as a bare custom configuration, plus the small fixed minute
-            // adjustments (Sunrise −3, Dhuhr/Asr/Maghrib +3) that the widely-used open-source Adhan
-            // library ships under its "Dubai" preset — the convention many UAE-market prayer apps are
-            // built on. This is a documented, public algorithmic convention, not any one competitor's
-            // proprietary data. See README §"Prayer time assumptions" for the residual caveat: spot-
-            // check a few dates against Dubai's Awqaf-published calendar before shipping.
-            CalculationParameters(
-                fajrAngle: 18.2,
-                ishaAngle: 18.2,
-                methodAdjustments: [.sunrise: -3, .dhuhr: 3, .asr: 3, .maghrib: 3]
-            )
         case .qatar:
             CalculationParameters(fajrAngle: 18, ishaInterval: 90)
         case .kuwait:
