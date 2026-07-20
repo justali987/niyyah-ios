@@ -4,10 +4,14 @@ import SwiftUI
 /// gentle and avoids theological claims that require scholarly interpretation (see README §Islamic
 /// content). This is sample content shipped with v1 — the production checklist flags it for review by
 /// a qualified reviewer before release.
+///
+/// Uses `LocalizedStringResource` (not `LocalizedStringKey`) because these values live in `Sendable`
+/// types and `static let`s: `LocalizedStringResource` is `Sendable` and still localizes, whereas
+/// `LocalizedStringKey` is not `Sendable` under Swift 6. `Text(_:)` renders both.
 enum SampleContent {
 
     /// Rotating prompts for the weekly reflection. Open questions, never judgments.
-    static let reflectionPrompts: [LocalizedStringKey] = [
+    static let reflectionPrompts: [LocalizedStringResource] = [
         "When did prayer feel like a pause rather than a task this week?",
         "Which prayer felt easiest to reach? Which asked more of you?",
         "Was there a moment you felt genuinely present?",
@@ -18,8 +22,8 @@ enum SampleContent {
     /// Short daily cards for Ramadan mode. Themes of mercy, patience, gratitude, community.
     struct RamadanCard: Identifiable, Sendable {
         let id: Int
-        let title: LocalizedStringKey
-        let body: LocalizedStringKey
+        let title: LocalizedStringResource
+        let body: LocalizedStringResource
     }
 
     static let ramadanCards: [RamadanCard] = [
@@ -37,10 +41,10 @@ enum SampleContent {
 
     /// A commonly-recited wording for the intention to fast. The intention itself is fundamentally of
     /// the heart; this spoken form is offered as an optional aid, not a requirement.
-    static let fastingIntention = (
+    static let fastingIntention: (arabic: String, transliteration: String, translation: LocalizedStringResource) = (
         arabic: "وَبِصَوْمِ غَدٍ نَوَيْتُ مِنْ شَهْرِ رَمَضَان",
         transliteration: "Wa bi-sawmi ghadin nawaytu min shahri Ramadan",
-        translation: LocalizedStringKey("I intend to fast tomorrow in the month of Ramadan.")
+        translation: "I intend to fast tomorrow in the month of Ramadan."
     )
 
     /// Deterministic pick for a given day so the card is stable across a day's redraws.
@@ -49,7 +53,7 @@ enum SampleContent {
         return ramadanCards[day % ramadanCards.count]
     }
 
-    static func reflectionPrompt(for date: Date, calendar: Calendar = .current) -> LocalizedStringKey {
+    static func reflectionPrompt(for date: Date, calendar: Calendar = .current) -> LocalizedStringResource {
         let week = calendar.component(.weekOfYear, from: date)
         return reflectionPrompts[week % reflectionPrompts.count]
     }

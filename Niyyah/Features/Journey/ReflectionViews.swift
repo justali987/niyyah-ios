@@ -10,7 +10,7 @@ struct WeeklyReflectionView: View {
     @State private var note = ""
     @State private var presence: Int?
 
-    private var prompt: LocalizedStringKey {
+    private var prompt: LocalizedStringResource {
         SampleContent.reflectionPrompt(for: Date())
     }
 
