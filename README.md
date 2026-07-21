@@ -103,29 +103,44 @@ NiyyahTests/                Unit tests
 Times are computed **on-device** from the sun's position, using a faithful Swift port of the widely-used *PrayTimes* algorithm (also the basis of the Aladhan API). See [`NiyyahKit/PrayerEngine/Astronomy.swift`](NiyyahKit/PrayerEngine/Astronomy.swift) and [`PrayerTimeCalculating.swift`](NiyyahKit/PrayerEngine/PrayerTimeCalculating.swift).
 
 - **Method** (Fajr/Isha angles or intervals): **UAE (Dubai)** *(default)*, Gulf Region, MWL, Umm al-Qura, Egyptian, Karachi, Qatar, Kuwait, Singapore, ISNA, Diyanet, Tehran, Moonsighting Committee, and Custom. Angles are the widely-published values; each is explained in-app.
-- **UAE (Dubai) method, specifically (the app's default) — empirically verified, not just sourced:** Fajr 18.2°, Isha 18.2°, plus fixed minute adjustments (Sunrise −3, Dhuhr/Asr/Maghrib +3) — see `CalculationMethod.dubai` in [`CalculationMethod.swift`](NiyyahKit/PrayerEngine/CalculationMethod.swift). This went through two rounds of research:
+- **UAE (Dubai) method, specifically (the app's default) — empirically verified on two independent dates, not just sourced:** Fajr 18.2°, Isha 18.2°, plus fixed minute adjustments (Sunrise −3, Dhuhr/Maghrib +3, Asr +2) — see `CalculationMethod.dubai` in [`CalculationMethod.swift`](NiyyahKit/PrayerEngine/CalculationMethod.swift). This went through three rounds of research:
   1. These angles were originally sourced as the open-source **Adhan** library's "Dubai" preset — which Aladhan's own documentation states is *"not an official calculation but based on the research done by the Batoul Apps team,"* i.e. a third-party approximation, not an Awqaf document.
-  2. Several secondary sources instead describe a **different** preset — "Gulf Region" (Fajr 19.5°, Isha a fixed 90 min after Maghrib) — as the convention behind UAE Awqaf/IACAD's published timings. So the app briefly defaulted to that instead.
-  3. **On 2026-07-20 this was checked directly**, by fetching real published Dubai prayer times from two independent sources (Khaleej Times; GoDubai, which explicitly states its schedule *"matches the official Azan time... published by Awqaf"*) and comparing both candidate methods' computed output against them:
+  2. Several secondary sources instead described a **different** preset — "Gulf Region" (Fajr 19.5°, Isha a fixed 90 min after Maghrib) — as the convention behind UAE Awqaf/IACAD's published timings. The app briefly defaulted to that instead.
+  3. **Directly checked against real published Dubai prayer times on two independent dates, ~4.5 months apart:**
 
-     | Prayer | Khaleej Times | GoDubai (claims = Awqaf) | `.dubai` (18.2°+adj.) | `.gulfRegion` (19.5°/90min) |
+     **2026-07-20 (summer)** — Khaleej Times vs. GoDubai (explicitly *"matches the official Azan time... published by Awqaf"*):
+
+     | Prayer | Khaleej Times | GoDubai | `.dubai` (18.2°+adj.) | `.gulfRegion` (19.5°/90min) |
      |---|---|---|---|---|
      | Fajr | 4:13 AM | 4:13 AM | **4:13 AM** ✅ | 4:06 AM (7 min early) |
      | Sunrise | 5:37 AM | 5:36 AM | **5:37 AM** ✅ | 5:40 AM |
      | Dhuhr | 12:28 PM | 12:28 PM | **12:28 PM** ✅ | 12:25 PM (3 min early) |
-     | Asr | 3:51 PM | 3:53 PM | 3:54 PM (within the sources' own 2-min gap) | 3:51 PM |
+     | Asr | 3:51 PM | 3:53 PM | **3:53 PM** ✅ (= GoDubai) | 3:51 PM |
      | Maghrib | 7:13 PM | 7:13 PM | **7:13 PM** ✅ | 7:10 PM (3 min early) |
      | Isha | 8:37 PM | 8:37 PM | **8:37 PM** ✅ | 8:40 PM (3 min late) |
 
-     `.dubai` matched exactly on 4 of 6 prayers and within a minute on the 5th; `.gulfRegion` was consistently several minutes off. **Direct empirical comparison overturned the secondary-source description** — so `.dubai` was restored as the default, and `.gulfRegion` is kept as a non-default option (it may still suit other Gulf states, which weren't checked here).
-  - **Honest limits:** this is a **single civil day in July**, and both `iacad.gov.ae` and `awqaf.gov.ae` blocked automated fetching (HTTP 403) throughout, so nobody has read Awqaf/IACAD's own methodology document directly — this is convergent secondary evidence, including one source's explicit claim to mirror Awqaf, not a primary confirmation. Angle-based deltas can vary by season; re-check a winter date and a Ramadan date before treating this as fully validated. Pinned as a regression test: `testDubaiMethodMatchesPublishedTimingsOnVerificationDate`.
+     **2026-03-01 / Ramadan day 12** — Sajda vs. Gulf News's Ramadan calendars (both tied to the UAE's official moon-sighting announcement of Ramadan 1447 AH starting 2026-02-18):
+
+     | Prayer | Sajda | Gulf News | `.dubai` (18.2°+adj.) |
+     |---|---|---|---|
+     | Fajr | 5:26 AM | 5:25 AM | **5:25 AM** ✅ (= Gulf News) |
+     | Sunrise | 6:39 AM | 6:38 AM | **6:39 AM** ✅ (= Sajda) |
+     | Dhuhr | 12:34 PM | 12:34 PM | **12:34 PM** ✅ |
+     | Asr | 3:52 PM | 3:53 PM | 3:54 PM (within 1–2 min of both) |
+     | Maghrib | 6:24 PM | 6:24 PM | **6:24 PM** ✅ |
+     | Isha | 7:37 PM | 7:38 PM | **7:38 PM** ✅ (= Gulf News) |
+
+     `.gulfRegion` was consistently several minutes off in the summer comparison (not re-checked in Ramadan, since summer alone was enough to rule it out as the UAE default). **`.dubai` matched exactly or within 1–2 minutes on every prayer, on both independent dates** — the second date confirms the first wasn't a coincidence. **Direct empirical comparison overturned the secondary-source description of "Gulf Region" as Awqaf's method.**
+  4. **Refinement from the two-date evidence:** both dates independently showed the original +3 Asr adjustment overshooting real data by ~1 minute — a consistent signal, not noise from one ambiguous source. Reduced Asr's adjustment from +3 to +2 accordingly (now lands exactly on GoDubai in summer, within 1–2 min of both Ramadan sources).
+  5. **A December 21, 2026 (winter solstice) date was also attempted**, but no genuine Awqaf-attributed source could be reached — `iacad.gov.ae`, `awqaf.gov.ae`, and every subdomain/mirror tried (Dubai Pulse, `eservices.iacad.gov.ae`, salahtimes.com) blocked automated fetching. Instead, that date was cross-validated against the public **Aladhan API** using identical custom 18.2°/18.2° angles: an **exact match** on all six prayers, confirming the astronomy has no seasonal/implementation bug at the year's most extreme sun declination. **This is implementation-correctness evidence, not an authority-matching comparison like the two dates above — the two are not the same claim, and are not conflated in the tests or here.**
+  - **Honest limits:** two independent real-data verifications (summer, Ramadan) is meaningfully stronger than a single spot-check, and both `iacad.gov.ae`/`awqaf.gov.ae` remain unreachable, so this is still convergent secondary evidence (including sources' explicit claims to mirror Awqaf), never a primary document read directly. Winter has only the weaker implementation-consistency check. Pinned as regression tests: `testDubaiMethodMatchesPublishedSummerTimings`, `testDubaiMethodMatchesPublishedRamadanTimings`, `testDubaiMethodMatchesIndependentImplementationInWinter`.
 - **Madhhab** decides Asr (Standard = shadow factor 1; Hanafi = 2). It is the only fiqh choice that changes a time, so it's a first-class setting.
 - **High-latitude rule** (middle-of-night / seventh-of-night / angle-based) rescues Fajr/Isha in the abnormal region; it's a no-op at normal latitudes.
 - **Manual per-prayer offsets** let a user match a trusted local timetable exactly, on top of any method-level adjustment.
 - **Default:** UAE (Dubai), Standard madhhab — the primary launch market. Times before location is known use a **Dubai placeholder**, clearly flagged on Today.
 - **DST** is handled by reading the zone's actual UTC offset for each date. Times round to the whole minute (matching printed timetables).
 
-**Accuracy caveat (important):** the default method is now backed by a real, direct comparison against published Dubai timings, not just a description of "which preset name Awqaf uses" — this is meaningfully stronger evidence than the previous pass. But it remains a **single-date spot-check** with no primary-source access (Awqaf/IACAD's own sites are unreachable programmatically) — not a multi-season guarantee. Check a winter date and a Ramadan date against a real published source before full release; see the production checklist. The property-based unit tests verify *ordering, method/madhhab effects, the Dubai/Gulf Region parameter values, determinism, and (as a pinned regression) the exact 2026-07-20 Dubai comparison above* — they intentionally don't assert every method's exact minute for every date.
+**Accuracy caveat (important):** the default method is backed by real, direct comparisons against published Dubai timings on two independent dates ~4.5 months apart (summer + Ramadan), not just a description of "which preset name Awqaf uses" — this is meaningfully stronger evidence than either the single-date pass before it or the purely descriptive research that preceded that. Winter was attempted the same way but blocked at the source (see point 5 above) and only got the weaker implementation-consistency check. No primary-source access was ever achieved (Awqaf/IACAD's own sites are unreachable programmatically, across every URL and subdomain tried) — so even two-for-two real-data matches remain convergent secondary evidence, not a document read on Awqaf's own site. See the production checklist for what's still open. The property-based unit tests verify *ordering, method/madhhab effects, the Dubai/Gulf Region parameter values, determinism, and (as pinned regressions) the summer and Ramadan Dubai comparisons plus the winter implementation cross-check above* — they intentionally don't assert every method's exact minute for every date.
 
 **Hijri & Ramadan:** Hijri dates use Apple's calculated **Umm al-Qura** calendar and are labelled `AH`. The real start of a month — and of Ramadan and the Eids — is confirmed locally by moon sighting and can differ by ±1 day. The app states this wherever a Hijri date or Ramadan countdown appears.
 

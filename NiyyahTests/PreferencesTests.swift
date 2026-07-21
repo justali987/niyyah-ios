@@ -29,10 +29,11 @@ final class PreferencesTests: XCTestCase {
     }
 
     func testDubaiMethodCarriesUAEPublishedAdjustments() {
-        // The default "Dubai" preset: a fixed Sunrise −3 / Dhuhr +3 / Asr +3 / Maghrib +3 minute
-        // adjustment, no adjustment to Fajr/Isha.
+        // The default "Dubai" preset: a fixed Sunrise −3 / Dhuhr +3 / Asr +2 / Maghrib +3 minute
+        // adjustment, no adjustment to Fajr/Isha. Asr refined from +3 to +2 after two independent
+        // verification dates (summer + Ramadan) both showed +3 consistently overshooting real data.
         let adjustments = PrayerPreferences(method: .dubai).configuration.parameters.methodAdjustments
-        XCTAssertEqual(adjustments, [.sunrise: -3, .dhuhr: 3, .asr: 3, .maghrib: 3])
+        XCTAssertEqual(adjustments, [.sunrise: -3, .dhuhr: 3, .asr: 2, .maghrib: 3])
     }
 
     func testOtherMethodsCarryNoMethodAdjustmentsByDefault() {
