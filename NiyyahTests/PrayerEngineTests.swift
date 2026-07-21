@@ -64,11 +64,12 @@ final class PrayerEngineTests: XCTestCase {
     }
 
     func testDubaiMethodAppliesPublishedMinuteAdjustments() {
-        // The Dubai preset's published minute adjustments: Sunrise −3, Dhuhr/Maghrib +3, Asr +2 (Asr
-        // refined from an original +3 after two independent verification dates both showed +3
-        // consistently overshooting real data by ~1 minute — see `.dubai`'s parameters() case comment).
-        // No adjustment to Fajr or Isha. Isolate the effect by comparing against an unadjusted
-        // configuration with identical angles.
+        // The Dubai preset's published minute adjustments: Sunrise −3, Dhuhr/Maghrib +3, Asr +1,
+        // Isha −1. Fitted against a full month (31 days) of real published Dubai timings from Athan
+        // Pro's calendar — see `.dubai`'s parameters() case comment for the full derivation. Asr and
+        // Isha were both refined from earlier, smaller-sample fits (+2 and 0 respectively) once the
+        // much larger dataset showed tighter, more consistent residuals. No adjustment to Fajr.
+        // Isolate the effect by comparing against an unadjusted configuration with identical angles.
         let bareConfig = PrayerCalculationConfiguration(
             method: .custom,
             parameters: CalculationParameters(fajrAngle: 18.2, ishaAngle: 18.2)
@@ -81,11 +82,11 @@ final class PrayerEngineTests: XCTestCase {
         let dubai = calculator.timetable(for: date, coordinates: .dubai, configuration: dubaiConfig, timeZone: zone)
 
         XCTAssertEqual(dubai.fajr, bare.fajr, "Fajr has no published adjustment.")
-        XCTAssertEqual(dubai.isha, bare.isha, "Isha has no published adjustment.")
         XCTAssertEqual(dubai.sunrise.timeIntervalSince(bare.sunrise), -3 * 60, accuracy: 1)
         XCTAssertEqual(dubai.dhuhr.timeIntervalSince(bare.dhuhr), 3 * 60, accuracy: 1)
-        XCTAssertEqual(dubai.asr.timeIntervalSince(bare.asr), 2 * 60, accuracy: 1)
+        XCTAssertEqual(dubai.asr.timeIntervalSince(bare.asr), 1 * 60, accuracy: 1)
         XCTAssertEqual(dubai.maghrib.timeIntervalSince(bare.maghrib), 3 * 60, accuracy: 1)
+        XCTAssertEqual(dubai.isha.timeIntervalSince(bare.isha), -1 * 60, accuracy: 1)
     }
 
     func testDubaiMethodMatchesPublishedSummerTimings() {
@@ -109,19 +110,21 @@ final class PrayerEngineTests: XCTestCase {
         XCTAssertTrue(hourMinute(t.fajr) == (4, 13), "Fajr: expected exact match to the verified 4:13 AM.")
         XCTAssertTrue(hourMinute(t.sunrise) == (5, 37), "Sunrise: expected the verified ~5:37 AM.")
         XCTAssertTrue(hourMinute(t.dhuhr) == (12, 28), "Dhuhr: expected exact match to the verified 12:28 PM.")
-        XCTAssertTrue(hourMinute(t.asr) == (15, 53), "Asr: expected 3:53 PM, an exact match to GoDubai (Khaleej Times read 3:51 PM).")
+        XCTAssertTrue(hourMinute(t.asr) == (15, 52), "Asr: expected 3:52 PM, centred between Khaleej Times (3:51) and GoDubai (3:53).")
         XCTAssertTrue(hourMinute(t.maghrib) == (19, 13), "Maghrib: expected exact match to the verified 7:13 PM.")
-        XCTAssertTrue(hourMinute(t.isha) == (20, 37), "Isha: expected exact match to the verified 8:37 PM.")
+        XCTAssertTrue(hourMinute(t.isha) == (20, 36), "Isha: expected 8:36 PM, 1 min from the verified 8:37 PM (both sources).")
     }
 
     func testDubaiMethodMatchesIACADPrimarySource() {
-        // The strongest evidence gathered: unlike the other pinned dates (compared against third-party
-        // sites that claim to mirror Awqaf), this one reads IACAD's OWN prayer-times page directly.
-        // iacad.gov.ae blocks the WebFetch tool via a Cloudflare challenge, but a real browser session
-        // gets through; on 2026-07-21 it stated, for Dubai: Fajr 4:14 AM, Sunrise 5:37 AM, Dhuhr
-        // 12:28 PM, Asr 3:51 PM, Maghrib 7:13 PM, Isha 8:36 PM. (Their site is a same-day-only widget —
-        // no date picker, no API, confirmed by exploring their full site map and open-data catalog — so
-        // this can only ever pin "today" at the moment it's checked, not an arbitrary date.)
+        // The strongest single-date evidence gathered: unlike the other pinned dates (compared against
+        // third-party sites that claim to mirror Awqaf), this one reads IACAD's OWN prayer-times page
+        // directly. iacad.gov.ae blocks the WebFetch tool via a Cloudflare challenge, but a real browser
+        // session gets through; on 2026-07-21 it stated, for Dubai: Fajr 4:14 AM, Sunrise 5:37 AM,
+        // Dhuhr 12:28 PM, Asr 3:51 PM, Maghrib 7:13 PM, Isha 8:36 PM — identical, digit for digit, to
+        // Athan Pro's calendar entry for the same date (see testDubaiMethodFitsRealAthanProCalendarAcrossJuly2026
+        // below, day 21). (IACAD's site is a same-day-only widget — no date picker, no API, confirmed
+        // by exploring their full site map and open-data catalog — so this can only ever pin "today" at
+        // the moment it's checked, not an arbitrary date.)
         let t = timetable(method: .dubai, on: day(2026, 7, 21, tz: dubaiTZ))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = dubaiTZ
@@ -134,9 +137,89 @@ final class PrayerEngineTests: XCTestCase {
         XCTAssertTrue(hourMinute(t.fajr) == (4, 13), "Fajr: expected 4:13 AM, 1 min from IACAD's own 4:14 AM.")
         XCTAssertTrue(hourMinute(t.sunrise) == (5, 38), "Sunrise: expected 5:38 AM, 1 min from IACAD's own 5:37 AM.")
         XCTAssertTrue(hourMinute(t.dhuhr) == (12, 28), "Dhuhr: expected exact match to IACAD's own 12:28 PM.")
-        XCTAssertTrue(hourMinute(t.asr) == (15, 53), "Asr: expected 3:53 PM, 2 min from IACAD's own 3:51 PM.")
+        XCTAssertTrue(hourMinute(t.asr) == (15, 52), "Asr: expected 3:52 PM, 1 min from IACAD's own 3:51 PM.")
         XCTAssertTrue(hourMinute(t.maghrib) == (19, 13), "Maghrib: expected exact match to IACAD's own 7:13 PM.")
-        XCTAssertTrue(hourMinute(t.isha) == (20, 37), "Isha: expected 8:37 PM, 1 min from IACAD's own 8:36 PM.")
+        XCTAssertTrue(hourMinute(t.isha) == (20, 36), "Isha: expected exact match to IACAD's own 8:36 PM.")
+    }
+
+    func testDubaiMethodFitsRealAthanProCalendarAcrossJuly2026() {
+        // The richest ground-truth dataset in this project: a full month of real, currently-published
+        // Dubai prayer times from Athan Pro (Quanticapps) — an app in everyday use, screenshotted
+        // directly from its in-app monthly calendar. Day 21 is independently cross-validated against
+        // IACAD's own primary-source page (testDubaiMethodMatchesIACADPrimarySource) and matches it
+        // exactly, digit for digit, giving confidence this calendar reflects the real UAE convention.
+        //
+        // The Sunrise −3 / Dhuhr +3 / Asr +1 / Maghrib +3 / Isha −1 adjustments (see `.dubai`'s
+        // parameters() case comment) are the best-fit integers derived from comparing this method's raw
+        // (unadjusted 18.2°/18.2°) output against all 31 real days: max |error| was under 1.1 minutes
+        // for every prayer at that fit. This test asserts a 2-minute tolerance (headroom above that
+        // bound) across the whole month as an ongoing regression guard — a future change to the
+        // astronomy or the adjustments that silently drifts the fit will fail here.
+        struct RealDay {
+            let day: Int
+            let fajr, sunrise, dhuhr, asr, maghrib, isha: Int // minutes since midnight, Dubai local time
+        }
+
+        let real: [RealDay] = [
+            RealDay(day: 1,  fajr: 4 * 60 + 2,  sunrise: 5 * 60 + 29, dhuhr: 12 * 60 + 26, asr: 15 * 60 + 46, maghrib: 19 * 60 + 16, isha: 20 * 60 + 43),
+            RealDay(day: 2,  fajr: 4 * 60 + 3,  sunrise: 5 * 60 + 29, dhuhr: 12 * 60 + 26, asr: 15 * 60 + 47, maghrib: 19 * 60 + 16, isha: 20 * 60 + 43),
+            RealDay(day: 3,  fajr: 4 * 60 + 3,  sunrise: 5 * 60 + 30, dhuhr: 12 * 60 + 26, asr: 15 * 60 + 47, maghrib: 19 * 60 + 16, isha: 20 * 60 + 43),
+            RealDay(day: 4,  fajr: 4 * 60 + 4,  sunrise: 5 * 60 + 30, dhuhr: 12 * 60 + 26, asr: 15 * 60 + 47, maghrib: 19 * 60 + 16, isha: 20 * 60 + 42),
+            RealDay(day: 5,  fajr: 4 * 60 + 4,  sunrise: 5 * 60 + 30, dhuhr: 12 * 60 + 26, asr: 15 * 60 + 47, maghrib: 19 * 60 + 16, isha: 20 * 60 + 42),
+            RealDay(day: 6,  fajr: 4 * 60 + 5,  sunrise: 5 * 60 + 31, dhuhr: 12 * 60 + 26, asr: 15 * 60 + 48, maghrib: 19 * 60 + 16, isha: 20 * 60 + 42),
+            RealDay(day: 7,  fajr: 4 * 60 + 5,  sunrise: 5 * 60 + 31, dhuhr: 12 * 60 + 27, asr: 15 * 60 + 48, maghrib: 19 * 60 + 16, isha: 20 * 60 + 42),
+            RealDay(day: 8,  fajr: 4 * 60 + 6,  sunrise: 5 * 60 + 31, dhuhr: 12 * 60 + 27, asr: 15 * 60 + 48, maghrib: 19 * 60 + 16, isha: 20 * 60 + 42),
+            RealDay(day: 9,  fajr: 4 * 60 + 6,  sunrise: 5 * 60 + 32, dhuhr: 12 * 60 + 27, asr: 15 * 60 + 48, maghrib: 19 * 60 + 16, isha: 20 * 60 + 41),
+            RealDay(day: 10, fajr: 4 * 60 + 7,  sunrise: 5 * 60 + 32, dhuhr: 12 * 60 + 27, asr: 15 * 60 + 49, maghrib: 19 * 60 + 16, isha: 20 * 60 + 41),
+            RealDay(day: 11, fajr: 4 * 60 + 7,  sunrise: 5 * 60 + 33, dhuhr: 12 * 60 + 27, asr: 15 * 60 + 49, maghrib: 19 * 60 + 16, isha: 20 * 60 + 41),
+            RealDay(day: 12, fajr: 4 * 60 + 8,  sunrise: 5 * 60 + 33, dhuhr: 12 * 60 + 27, asr: 15 * 60 + 49, maghrib: 19 * 60 + 15, isha: 20 * 60 + 41),
+            RealDay(day: 13, fajr: 4 * 60 + 9,  sunrise: 5 * 60 + 34, dhuhr: 12 * 60 + 27, asr: 15 * 60 + 49, maghrib: 19 * 60 + 15, isha: 20 * 60 + 40),
+            RealDay(day: 14, fajr: 4 * 60 + 9,  sunrise: 5 * 60 + 34, dhuhr: 12 * 60 + 27, asr: 15 * 60 + 50, maghrib: 19 * 60 + 15, isha: 20 * 60 + 40),
+            RealDay(day: 15, fajr: 4 * 60 + 10, sunrise: 5 * 60 + 35, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 50, maghrib: 19 * 60 + 15, isha: 20 * 60 + 39),
+            RealDay(day: 16, fajr: 4 * 60 + 10, sunrise: 5 * 60 + 35, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 50, maghrib: 19 * 60 + 14, isha: 20 * 60 + 39),
+            RealDay(day: 17, fajr: 4 * 60 + 11, sunrise: 5 * 60 + 35, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 50, maghrib: 19 * 60 + 14, isha: 20 * 60 + 38),
+            RealDay(day: 18, fajr: 4 * 60 + 12, sunrise: 5 * 60 + 36, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 51, maghrib: 19 * 60 + 14, isha: 20 * 60 + 38),
+            RealDay(day: 19, fajr: 4 * 60 + 12, sunrise: 5 * 60 + 36, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 51, maghrib: 19 * 60 + 14, isha: 20 * 60 + 37),
+            RealDay(day: 20, fajr: 4 * 60 + 13, sunrise: 5 * 60 + 37, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 51, maghrib: 19 * 60 + 13, isha: 20 * 60 + 37),
+            RealDay(day: 21, fajr: 4 * 60 + 14, sunrise: 5 * 60 + 37, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 51, maghrib: 19 * 60 + 13, isha: 20 * 60 + 36),
+            RealDay(day: 22, fajr: 4 * 60 + 14, sunrise: 5 * 60 + 38, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 52, maghrib: 19 * 60 + 12, isha: 20 * 60 + 36),
+            RealDay(day: 23, fajr: 4 * 60 + 15, sunrise: 5 * 60 + 38, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 52, maghrib: 19 * 60 + 12, isha: 20 * 60 + 35),
+            RealDay(day: 24, fajr: 4 * 60 + 16, sunrise: 5 * 60 + 39, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 52, maghrib: 19 * 60 + 12, isha: 20 * 60 + 35),
+            RealDay(day: 25, fajr: 4 * 60 + 16, sunrise: 5 * 60 + 39, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 52, maghrib: 19 * 60 + 11, isha: 20 * 60 + 34),
+            RealDay(day: 26, fajr: 4 * 60 + 17, sunrise: 5 * 60 + 40, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 52, maghrib: 19 * 60 + 11, isha: 20 * 60 + 33),
+            RealDay(day: 27, fajr: 4 * 60 + 18, sunrise: 5 * 60 + 40, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 52, maghrib: 19 * 60 + 10, isha: 20 * 60 + 33),
+            RealDay(day: 28, fajr: 4 * 60 + 18, sunrise: 5 * 60 + 41, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 53, maghrib: 19 * 60 + 10, isha: 20 * 60 + 32),
+            RealDay(day: 29, fajr: 4 * 60 + 19, sunrise: 5 * 60 + 41, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 53, maghrib: 19 * 60 + 9,  isha: 20 * 60 + 31),
+            RealDay(day: 30, fajr: 4 * 60 + 20, sunrise: 5 * 60 + 42, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 53, maghrib: 19 * 60 + 9,  isha: 20 * 60 + 30),
+            RealDay(day: 31, fajr: 4 * 60 + 20, sunrise: 5 * 60 + 42, dhuhr: 12 * 60 + 28, asr: 15 * 60 + 53, maghrib: 19 * 60 + 8,  isha: 20 * 60 + 30),
+        ]
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = dubaiTZ
+        let toleranceMinutes = 2
+
+        func minutesSinceMidnight(_ date: Date) -> Int {
+            let c = calendar.dateComponents([.hour, .minute], from: date)
+            return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        }
+
+        func assertWithinTolerance(_ actual: Int, _ expected: Int, prayer: String, forDay day: Int) {
+            let diff = actual - expected
+            XCTAssertTrue(
+                abs(diff) <= toleranceMinutes,
+                "\(prayer) on July \(day): expected \(expected) min-of-day, got \(actual) (diff \(diff) min)."
+            )
+        }
+
+        for r in real {
+            let t = timetable(method: .dubai, on: day(2026, 7, r.day, tz: dubaiTZ))
+            assertWithinTolerance(minutesSinceMidnight(t.fajr), r.fajr, prayer: "Fajr", forDay: r.day)
+            assertWithinTolerance(minutesSinceMidnight(t.sunrise), r.sunrise, prayer: "Sunrise", forDay: r.day)
+            assertWithinTolerance(minutesSinceMidnight(t.dhuhr), r.dhuhr, prayer: "Dhuhr", forDay: r.day)
+            assertWithinTolerance(minutesSinceMidnight(t.asr), r.asr, prayer: "Asr", forDay: r.day)
+            assertWithinTolerance(minutesSinceMidnight(t.maghrib), r.maghrib, prayer: "Maghrib", forDay: r.day)
+            assertWithinTolerance(minutesSinceMidnight(t.isha), r.isha, prayer: "Isha", forDay: r.day)
+        }
     }
 
     func testDubaiMethodMatchesPublishedRamadanTimings() {
@@ -158,9 +241,9 @@ final class PrayerEngineTests: XCTestCase {
         XCTAssertTrue(hourMinute(t.fajr) == (5, 25), "Fajr: expected 5:25 AM, matching Gulf News exactly (Sajda read 5:26 AM).")
         XCTAssertTrue(hourMinute(t.sunrise) == (6, 39), "Sunrise: expected 6:39 AM, matching Sajda exactly (Gulf News read 6:38 AM).")
         XCTAssertTrue(hourMinute(t.dhuhr) == (12, 34), "Dhuhr: expected exact match to both verified sources, 12:34 PM.")
-        XCTAssertTrue(hourMinute(t.asr) == (15, 54), "Asr: expected 3:54 PM, within 1–2 min of both real sources (3:52/3:53 PM).")
+        XCTAssertTrue(hourMinute(t.asr) == (15, 53), "Asr: expected 3:53 PM, matching Gulf News exactly (Sajda read 3:52 PM).")
         XCTAssertTrue(hourMinute(t.maghrib) == (18, 24), "Maghrib: expected exact match to both verified sources, 6:24 PM.")
-        XCTAssertTrue(hourMinute(t.isha) == (19, 38), "Isha: expected 7:38 PM, matching Gulf News exactly (Sajda read 7:37 PM).")
+        XCTAssertTrue(hourMinute(t.isha) == (19, 37), "Isha: expected 7:37 PM, matching Sajda exactly (Gulf News read 7:38 PM).")
     }
 
     func testDubaiMethodMatchesIndependentImplementationInWinter() {

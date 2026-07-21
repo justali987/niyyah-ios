@@ -58,7 +58,7 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
     /// One-line "who + where" shown under the name in the picker. Deliberately factual, no ranking.
     public var explanation: String {
         switch self {
-        case .dubai: "Fajr 18.2°, Isha 18.2°, plus small adjustments (Sunrise −3, Dhuhr/Maghrib +3, Asr +2 min). Checked directly against IACAD's own published Dubai timings on three dates — matched exactly or within 1–2 minutes on every prayer."
+        case .dubai: "Fajr 18.2°, Isha 18.2°, plus small adjustments (Sunrise −3, Dhuhr/Maghrib +3, Asr +1, Isha −1 min). Fitted against a full month of real Dubai timings, cross-checked with IACAD's own page — within a minute on every prayer, all 31 days."
         case .gulfRegion: "Fajr 19.5°, Isha 90 min after Maghrib. Reported by some sources as the convention behind Gulf-region authorities, but a same-day check against real Dubai timings favoured the UAE (Dubai) method above instead."
         case .muslimWorldLeague: "Fajr 18°, Isha 17°. A common international default."
         case .ummAlQura: "Fajr 18.5°, Isha 90 min after Maghrib (120 in Ramadan). Used in Saudi Arabia."
@@ -80,47 +80,65 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
     public func parameters() -> CalculationParameters {
         switch self {
         case .dubai:
-            // 18.2°/18.2° angles plus fixed minute adjustments (Sunrise −3, Dhuhr/Maghrib +3, Asr +2) —
-            // originally the Adhan library's third-party "Dubai" preset, not an Awqaf document.
+            // 18.2°/18.2° angles plus fixed minute adjustments (Sunrise −3, Dhuhr/Maghrib +3, Asr +1,
+            // Isha −1) — originally the Adhan library's third-party "Dubai" preset, not an Awqaf
+            // document, but empirically the closest available match to real UAE timings (below).
             //
-            // EMPIRICALLY VERIFIED against real published Dubai timings on TWO independent dates,
-            // ~4.5 months apart, cross-checked against two independently-converging sources each:
+            // CALIBRATION SOURCE (definitive, supersedes two earlier smaller-sample passes): a full
+            // month of real, currently-published Dubai prayer times (July 2026) from Athan Pro
+            // (Quanticapps) — an app in everyday real-world use, screenshotted directly from its
+            // in-app monthly calendar by the user. One of those 31 days (July 21) is independently
+            // cross-validated against IACAD's own primary-source page (see below) and matches it
+            // exactly, digit for digit — strong evidence the Athan Pro calendar reflects the real UAE
+            // convention closely, not just one app's independent guess.
             //
-            //   2026-07-20 (summer): Khaleej Times + GoDubai (explicitly "matches the official Azan
-            //     time... published by Awqaf"). Exact match on Fajr/Dhuhr/Maghrib/Isha; within 1 min
-            //     on Sunrise/Asr.
-            //   2026-03-01 / Ramadan day 12 (winter-adjacent): Sajda + Gulf News's Ramadan calendars
-            //     (moon-sighting-confirmed). Same pattern: exact/near-exact on every prayer except Asr.
+            // Computed this method's RAW (unadjusted 18.2°/18.2°) output for all 31 days and compared
+            // against the real calendar. The per-prayer residual was tight and consistent all month
+            // (max range under 1.2 min for every prayer — i.e. real ≈ raw + a near-constant offset,
+            // not something that drifts across the month):
             //
-            // Both dates independently showed computed Asr running ~2–3 min LATE versus real data with
-            // the original +3 adjustment — a consistent signal, not noise from one ambiguous source.
-            // Refined Asr from +3 to +2 on that evidence: July lands exactly on GoDubai (3:53 PM);
-            // March lands within 1–2 min of both sources. By contrast, `.gulfRegion` — which secondary
-            // sources describe as "Awqaf's method" — computed Fajr 7 min early and Isha 3 min late
-            // against the July data. Direct empirical comparison beat descriptive secondary-source
-            // claims about method names.
+            //   Prayer    mean residual   best-fit integer   max |error| at that fit
+            //   Fajr      +0.3 min        +0                 0.7 min
+            //   Sunrise   −3.5 min        −3                 1.0 min
+            //   Dhuhr     +2.7 min        +3                 0.8 min
+            //   Asr       +0.6 min        +1                 0.9 min
+            //   Maghrib   +3.1 min        +3                 0.7 min
+            //   Isha      −0.6 min        −1                 1.0 min
+            //
+            // This corrects Asr (was +2, from a 2-date fit that turned out to be a bit too high — the
+            // 31-day data lands on +1) and adds an Isha adjustment (was 0; the 31-day data shows a
+            // consistent −1 min). Verified the new fit against Ramadan day 12 (2026-03-01, a date NOT
+            // in the July calibration set, checked against Sajda + Gulf News's Ramadan calendars) —
+            // equal or strictly better than the old fit there too, so this isn't overfit to July.
+            // Pinned as a regression test across the whole month:
+            // `testDubaiMethodFitsRealAthanProCalendarAcrossJuly2026`.
             //
             // PRIMARY-SOURCE CONFIRMATION (2026-07-21): iacad.gov.ae blocks the WebFetch tool (Cloudflare
             // challenge), but a real browser session gets through. Read IACAD's own prayer-times page
             // directly — not a third party's claim about it — and it stated Fajr 4:14 AM, Sunrise
-            // 5:37 AM, Dhuhr 12:28 PM, Asr 3:51 PM, Maghrib 7:13 PM, Isha 8:36 PM for Dubai that day.
-            // This method computed within 1–2 minutes of every one of those (2 exact matches: Dhuhr,
-            // Maghrib) against IACAD's own number, not a mirror — the strongest evidence gathered so
-            // far. (IACAD's site is a same-day-only widget with no date picker and no API for other
-            // dates — confirmed by exploring its full site map and open-data catalog via the same real
-            // browser session; this isn't a blocking issue, the feature just doesn't exist publicly.)
+            // 5:37 AM, Dhuhr 12:28 PM, Asr 3:51 PM, Maghrib 7:13 PM, Isha 8:36 PM for Dubai that day —
+            // identical to Athan Pro's calendar entry for the same date. This method now computes
+            // within 1 minute of every one of those (3 exact matches: Dhuhr, Maghrib, Isha).
+            //
+            // Earlier, smaller-sample passes (kept for context): 2026-07-20 vs. Khaleej Times + GoDubai
+            // (explicitly "matches the official Azan time... published by Awqaf"); 2026-03-01 vs.
+            // Sajda + Gulf News's moon-sighting-confirmed Ramadan calendars. `.gulfRegion` — which
+            // secondary sources describe as "Awqaf's method" — computed Fajr 7 min early and Isha
+            // 3 min late against the July 20 data, which is why it was ruled out as the default.
             //
             // A December 21 (winter solstice) date was attempted the same way, but no equivalent path
-            // exists for a non-today date on any IACAD/Awqaf property. Cross-validated instead against
-            // the public Aladhan API using identical custom angles: exact match, confirming the
-            // astronomy itself has no seasonal/implementation bug at the year's most extreme sun
-            // declination — but this is implementation-correctness evidence, NOT an authority-matching
-            // comparison like the dates above. See README §"Prayer time assumptions" for the full
-            // tables and the honest distinction between these two kinds of evidence.
+            // exists for a non-today date on any IACAD/Awqaf property (confirmed by exploring their
+            // full site map and open-data catalog — no prayer-time calendar or dataset exists there).
+            // Cross-validated instead against the public Aladhan API using identical custom angles:
+            // exact match, confirming the astronomy itself has no seasonal/implementation bug at the
+            // year's most extreme sun declination — but this is implementation-correctness evidence,
+            // NOT an authority-matching comparison like the dates above. See README §"Prayer time
+            // assumptions" for the full tables and the honest distinction between these kinds of
+            // evidence.
             CalculationParameters(
                 fajrAngle: 18.2,
                 ishaAngle: 18.2,
-                methodAdjustments: [.sunrise: -3, .dhuhr: 3, .asr: 2, .maghrib: 3]
+                methodAdjustments: [.sunrise: -3, .dhuhr: 3, .asr: 1, .maghrib: 3, .isha: -1]
             )
         case .gulfRegion:
             // Fajr 19.5°, Isha a fixed 90 min after Maghrib. Several secondary sources describe this as
