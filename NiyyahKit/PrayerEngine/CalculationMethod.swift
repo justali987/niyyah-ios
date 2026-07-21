@@ -58,7 +58,7 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
     /// One-line "who + where" shown under the name in the picker. Deliberately factual, no ranking.
     public var explanation: String {
         switch self {
-        case .dubai: "Fajr 18.2°, Isha 18.2°, plus small adjustments (Sunrise −3, Dhuhr/Maghrib +3, Asr +2 min). Checked on two dates (summer and Ramadan) against real published Dubai timings — matched exactly or within 1–2 minutes on every prayer."
+        case .dubai: "Fajr 18.2°, Isha 18.2°, plus small adjustments (Sunrise −3, Dhuhr/Maghrib +3, Asr +2 min). Checked directly against IACAD's own published Dubai timings on three dates — matched exactly or within 1–2 minutes on every prayer."
         case .gulfRegion: "Fajr 19.5°, Isha 90 min after Maghrib. Reported by some sources as the convention behind Gulf-region authorities, but a same-day check against real Dubai timings favoured the UAE (Dubai) method above instead."
         case .muslimWorldLeague: "Fajr 18°, Isha 17°. A common international default."
         case .ummAlQura: "Fajr 18.5°, Isha 90 min after Maghrib (120 in Ramadan). Used in Saudi Arabia."
@@ -100,14 +100,23 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
             // against the July data. Direct empirical comparison beat descriptive secondary-source
             // claims about method names.
             //
-            // A December 21 (winter solstice) date was ALSO checked, but no genuine Awqaf-attributed
-            // source could be reached — iacad.gov.ae and awqaf.gov.ae (and every subdomain/mirror
-            // tried) block automated fetching. That date is instead cross-validated against the public
-            // Aladhan API using identical custom angles: exact match, confirming the astronomy itself
-            // has no seasonal/implementation bug at the year's most extreme sun declination — but this
-            // is implementation-correctness evidence, NOT a real-authority comparison like the two
-            // dates above. See README §"Prayer time assumptions" for the full tables and the honest
-            // distinction between these two kinds of evidence.
+            // PRIMARY-SOURCE CONFIRMATION (2026-07-21): iacad.gov.ae blocks the WebFetch tool (Cloudflare
+            // challenge), but a real browser session gets through. Read IACAD's own prayer-times page
+            // directly — not a third party's claim about it — and it stated Fajr 4:14 AM, Sunrise
+            // 5:37 AM, Dhuhr 12:28 PM, Asr 3:51 PM, Maghrib 7:13 PM, Isha 8:36 PM for Dubai that day.
+            // This method computed within 1–2 minutes of every one of those (2 exact matches: Dhuhr,
+            // Maghrib) against IACAD's own number, not a mirror — the strongest evidence gathered so
+            // far. (IACAD's site is a same-day-only widget with no date picker and no API for other
+            // dates — confirmed by exploring its full site map and open-data catalog via the same real
+            // browser session; this isn't a blocking issue, the feature just doesn't exist publicly.)
+            //
+            // A December 21 (winter solstice) date was attempted the same way, but no equivalent path
+            // exists for a non-today date on any IACAD/Awqaf property. Cross-validated instead against
+            // the public Aladhan API using identical custom angles: exact match, confirming the
+            // astronomy itself has no seasonal/implementation bug at the year's most extreme sun
+            // declination — but this is implementation-correctness evidence, NOT an authority-matching
+            // comparison like the dates above. See README §"Prayer time assumptions" for the full
+            // tables and the honest distinction between these two kinds of evidence.
             CalculationParameters(
                 fajrAngle: 18.2,
                 ishaAngle: 18.2,

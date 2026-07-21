@@ -114,6 +114,31 @@ final class PrayerEngineTests: XCTestCase {
         XCTAssertTrue(hourMinute(t.isha) == (20, 37), "Isha: expected exact match to the verified 8:37 PM.")
     }
 
+    func testDubaiMethodMatchesIACADPrimarySource() {
+        // The strongest evidence gathered: unlike the other pinned dates (compared against third-party
+        // sites that claim to mirror Awqaf), this one reads IACAD's OWN prayer-times page directly.
+        // iacad.gov.ae blocks the WebFetch tool via a Cloudflare challenge, but a real browser session
+        // gets through; on 2026-07-21 it stated, for Dubai: Fajr 4:14 AM, Sunrise 5:37 AM, Dhuhr
+        // 12:28 PM, Asr 3:51 PM, Maghrib 7:13 PM, Isha 8:36 PM. (Their site is a same-day-only widget —
+        // no date picker, no API, confirmed by exploring their full site map and open-data catalog — so
+        // this can only ever pin "today" at the moment it's checked, not an arbitrary date.)
+        let t = timetable(method: .dubai, on: day(2026, 7, 21, tz: dubaiTZ))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = dubaiTZ
+
+        func hourMinute(_ date: Date) -> (Int, Int) {
+            let c = calendar.dateComponents([.hour, .minute], from: date)
+            return (c.hour ?? -1, c.minute ?? -1)
+        }
+
+        XCTAssertTrue(hourMinute(t.fajr) == (4, 13), "Fajr: expected 4:13 AM, 1 min from IACAD's own 4:14 AM.")
+        XCTAssertTrue(hourMinute(t.sunrise) == (5, 38), "Sunrise: expected 5:38 AM, 1 min from IACAD's own 5:37 AM.")
+        XCTAssertTrue(hourMinute(t.dhuhr) == (12, 28), "Dhuhr: expected exact match to IACAD's own 12:28 PM.")
+        XCTAssertTrue(hourMinute(t.asr) == (15, 53), "Asr: expected 3:53 PM, 2 min from IACAD's own 3:51 PM.")
+        XCTAssertTrue(hourMinute(t.maghrib) == (19, 13), "Maghrib: expected exact match to IACAD's own 7:13 PM.")
+        XCTAssertTrue(hourMinute(t.isha) == (20, 37), "Isha: expected 8:37 PM, 1 min from IACAD's own 8:36 PM.")
+    }
+
     func testDubaiMethodMatchesPublishedRamadanTimings() {
         // Second empirical regression pin, ~4.5 months from the summer date above: 2026-03-01 was
         // Ramadan day 12 (1447 AH began 2026-02-18). Cross-checked against Sajda's and Gulf News's
