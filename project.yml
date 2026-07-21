@@ -60,6 +60,9 @@ targets:
         NSLocationWhenInUseUsageDescription: "Niyyah uses your location to calculate accurate prayer times and the direction of the Qibla. Your location stays on your device."
         # Core Motion (device attitude) drives the calibration / level hint on the Qibla screen.
         NSMotionUsageDescription: "Niyyah reads device motion to steady the compass and guide Qibla calibration. This never leaves your device."
+        # Required for the app to start Live Activities at all (Settings > Live Activity toggle,
+        # off by default). Without this key, Activity.request throws even with the toggle on.
+        NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: Generated/Niyyah.entitlements

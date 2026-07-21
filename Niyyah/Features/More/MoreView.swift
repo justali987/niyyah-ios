@@ -24,13 +24,20 @@ struct MoreView: View {
                     .tint(NiyyahColor.textPrimary)
                 }
 
-                Section("Today") {
+                Section {
                     Toggle(isOn: $settings.prepareCardEnabled) {
                         Label("Show the Prepare card", systemImage: "sparkles")
                     }
                     NavigationLink { NotificationSettingsView() } label: {
                         settingRow("bell", "Reminders", value: settings.notificationPreferences.isEnabled ? String(localized: "On") : String(localized: "Off"))
                     }
+                    Toggle(isOn: $settings.liveActivityEnabled) {
+                        Label("Live Activity", systemImage: "clock.badge")
+                    }
+                } header: {
+                    Text("Today")
+                } footer: {
+                    Text("Shows the next prayer's countdown on the Lock Screen and Dynamic Island. It only refreshes when you open Niyyah, so it may lag behind after several hours away.")
                 }
 
                 Section("Appearance") {

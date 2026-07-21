@@ -15,6 +15,7 @@ final class AppModel {
     let location = LocationService()
     let heading = HeadingService()
     let notifications = NotificationScheduler()
+    let liveActivity = PrayerLiveActivityController()
     let citySearch = CitySearchService()
     let prayerTimes: PrayerTimesProvider
 
@@ -37,7 +38,10 @@ final class AppModel {
             if self.settings.travel == nil {
                 self.settings.setHome(snapshot)
                 self.prayerTimes.refresh()
-                Task { await self.rescheduleNotifications() }
+                Task {
+                    await self.rescheduleNotifications()
+                    await self.refreshLiveActivity()
+                }
             }
         }
     }
@@ -53,20 +57,28 @@ final class AppModel {
         location.startIfAuthorized()
         prayerTimes.refresh()
         await rescheduleNotifications()
+        await refreshLiveActivity()
         consumePendingCommand()
     }
 
     /// Refresh derived state when the app returns to the foreground (times roll over, a travel
-    /// window may have started/ended, permissions may have changed in Settings).
+    /// window may have started/ended, permissions may have changed in Settings). This is also the
+    /// only point at which the Live Activity can flip to the *following* prayer once the current one's
+    /// time has passed — see `PrayerLiveActivityController`'s doc comment for why (no push server).
     func onForeground() async {
         location.startIfAuthorized()
         prayerTimes.refresh()
         consumePendingCommand()
         await rescheduleNotifications()
+        await refreshLiveActivity()
     }
 
     func rescheduleNotifications() async {
         await notifications.reschedule(context: settings.context)
+    }
+
+    func refreshLiveActivity() async {
+        await liveActivity.refresh(context: settings.context, enabled: settings.liveActivityEnabled)
     }
 
     /// Called whenever a setting that affects times/notifications changes (observed via
@@ -74,6 +86,7 @@ final class AppModel {
     func settingsDidChange() async {
         prayerTimes.refresh()
         await rescheduleNotifications()
+        await refreshLiveActivity()
     }
 
     // MARK: - Deep links (widgets)

@@ -91,6 +91,7 @@ struct PersistedSettings: Codable, Equatable {
     var trackingEnabled: Bool
     var hapticsEnabled: Bool
     var prepareCardEnabled: Bool
+    var liveActivityEnabled: Bool
     var onboardingCompleted: Bool
 
     static let `default` = PersistedSettings(
@@ -103,6 +104,7 @@ struct PersistedSettings: Codable, Equatable {
         trackingEnabled: true,
         hapticsEnabled: true,
         prepareCardEnabled: true,
+        liveActivityEnabled: false,
         onboardingCompleted: false
     )
 }

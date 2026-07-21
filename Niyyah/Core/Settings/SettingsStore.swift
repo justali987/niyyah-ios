@@ -24,6 +24,9 @@ final class SettingsStore {
     var trackingEnabled: Bool { didSet { commit() } }
     var hapticsEnabled: Bool { didSet { Haptics.isEnabled = hapticsEnabled; commit() } }
     var prepareCardEnabled: Bool { didSet { commit() } }
+    /// Master switch for the Lock Screen / Dynamic Island Live Activity. Off by default changes
+    /// nothing else — times, Qibla, notifications, and the Home/Lock Screen widgets keep working.
+    var liveActivityEnabled: Bool { didSet { commit() } }
     var onboardingCompleted: Bool { didSet { commit() } }
 
     /// Bumped on every committed change. Views observe this (instead of the ever-changing `context`,
@@ -52,6 +55,7 @@ final class SettingsStore {
         trackingEnabled = loaded.trackingEnabled
         hapticsEnabled = loaded.hapticsEnabled
         prepareCardEnabled = loaded.prepareCardEnabled
+        liveActivityEnabled = loaded.liveActivityEnabled
         onboardingCompleted = loaded.onboardingCompleted
 
         isLoaded = true
@@ -138,6 +142,7 @@ final class SettingsStore {
             trackingEnabled: trackingEnabled,
             hapticsEnabled: hapticsEnabled,
             prepareCardEnabled: prepareCardEnabled,
+            liveActivityEnabled: liveActivityEnabled,
             onboardingCompleted: onboardingCompleted
         )
         if let data = try? JSONEncoder().encode(snapshot) {
