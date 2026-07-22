@@ -44,9 +44,9 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
 
 - ✅ 1024 App Icon (original eight-point-star mark) in the asset catalog.
 - ✅ App Group declared in entitlements (`group.app.niyyah.shared`) for app ↔ widget.
-- 🟡 Set a real `DEVELOPMENT_TEAM` and bundle IDs (`app.niyyah.*` are placeholders), register the App Group and App IDs in the developer portal, and enable the App Group capability on both the app and widget App IDs.
+- ✅ **Cloud-Mac release pipeline written**: `codemagic.yaml` (mirroring the Relay project's, adapted for Niyyah's extra widget-extension target — both bundle ids get signed in one pass) + `docs/CLOUD-BUILD-SETUP.md` walking through the one-time account setup. `VERSIONING_SYSTEM: apple-generic` added to both the app and widget targets so the pipeline's build-number bump has something to act on.
+- 🟡 **The pipeline is written but not yet run** — it has nothing to authenticate with until the one-time setup in `docs/CLOUD-BUILD-SETUP.md` is done: buy/reuse an Apple Developer account, register both App IDs + the App Group in the Developer Portal, create/reuse an App Store Connect API key, connect the repo to Codemagic. All of this is payment/identity/secrets — cannot be scripted from here, and is called out step-by-step in that doc (`app.niyyah.*` bundle ids are otherwise ready to register as-is, not placeholders needing to change).
 - 🟡 Add a **Privacy Manifest** (`PrivacyInfo.xcprivacy`) — Niyyah collects no data, but the manifest and any "required reason" API declarations (e.g. `UserDefaults`) should be present for App Review.
-- 🟡 Provide a cloud-Mac release path (the developer has no local Xcode). The Relay project uses Codemagic → TestFlight with an App Store Connect API key; mirror that here.
 - 🟡 App Store metadata: screenshots (light/dark, en/ar), description, keywords, privacy "nutrition label" (No Data Collected), age rating.
 
 ## 6. Notifications — 🟡

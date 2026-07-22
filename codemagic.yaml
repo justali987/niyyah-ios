@@ -1,0 +1,113 @@
+# Cloud-Mac build + TestFlight pipeline for Niyyah (Codemagic) — mirrors the Relay project's
+# pipeline (see relay-ios/codemagic.yaml and relay-ios/docs/09-cloud-build-setup.md), adapted for
+# Niyyah's extra target: the app AND the NiyyahWidgets extension both need signing, since the
+# extension is embedded in the archive Apple validates.
+#
+# Why Codemagic: it's configured by this file plus a web UI, so no local Mac is needed to set it up
+# — the right fit when you're on Windows. It rents a macOS VM, generates the Xcode project from
+# project.yml, signs both targets with your App Store Connect API key, and uploads to TestFlight.
+#
+# BEFORE the first build works, you must do the one-time setup in docs/CLOUD-BUILD-SETUP.md:
+#   1. Buy the Apple Developer Program membership (skip if you already have one, e.g. from Relay).
+#   2. Register the app.niyyah.Niyyah and app.niyyah.Niyyah.Widgets identifiers, and the
+#      group.app.niyyah.shared App Group, in the Developer Portal — then create the app record in
+#      App Store Connect for app.niyyah.Niyyah.
+#   3. Create an App Store Connect API key and add it to Codemagic (Team settings → Integrations).
+#   4. Connect this GitHub repo (niyyah-ios) to Codemagic.
+# Until those exist, this file is correct but has nothing to authenticate with.
+
+workflows:
+  ios-testflight:
+    name: Niyyah iOS · TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    integrations:
+      # Name of the App Store Connect API key exactly as you saved it in Codemagic
+      # (Team settings → Integrations → Apple → App Store Connect). Rename here if you used another
+      # — e.g. reuse Relay's `RelayASCKey` if it's a team-wide key rather than creating a new one.
+      app_store_connect: NiyyahASCKey
+
+    environment:
+      xcode: latest
+      # No `ios_signing:` block here on purpose — see the long comment in Relay's codemagic.yaml for
+      # why: it only *fetches* an existing profile and fails on a bundle id that's never been built
+      # before. The explicit `app-store-connect fetch-signing-files --create` step below creates the
+      # certificate/profile for BOTH bundle ids (app + widget extension) when missing, so the first
+      # build bootstraps itself.
+      groups:
+        # Codemagic environment variable group supplying CERTIFICATE_PRIVATE_KEY: the RSA private
+        # key the App Store distribution certificate is issued against. Add it in the Codemagic app's
+        # Environment variables tab, marked Secure, in a group named exactly `signing`. If Relay
+        # already has this group/key on the same Codemagic team, Niyyah can reuse it directly — one
+        # distribution certificate can sign apps under different bundle ids on the same team.
+        - signing
+      vars:
+        APP_BUNDLE_ID: "app.niyyah.Niyyah"
+        WIDGET_BUNDLE_ID: "app.niyyah.Niyyah.Widgets"
+        XCODE_PROJECT: "Niyyah.xcodeproj"
+        XCODE_SCHEME: "Niyyah"
+
+    triggering:
+      # Manual by default so you control when a TestFlight build is cut. Flip to a push/tag trigger
+      # once you're comfortable (uncomment the events block).
+      # events:
+      #   - push
+      # branch_patterns:
+      #   - pattern: main
+      #     include: true
+      cancel_previous_builds: true
+
+    scripts:
+      - name: Install XcodeGen and generate the project
+        script: |
+          set -e
+          brew install xcodegen
+          xcodegen generate
+      - name: Set build number to the Codemagic build counter
+        script: |
+          # Gives every upload a unique, increasing CFBundleVersion (TestFlight rejects duplicates).
+          # Requires VERSIONING_SYSTEM=apple-generic on both the Niyyah and NiyyahWidgets targets
+          # (set in project.yml) — without it agvtool has nothing to act on.
+          set -e
+          agvtool new-version -all "$BUILD_NUMBER"
+      - name: Fetch or create signing files for the app and widget extension
+        script: |
+          # --create makes this self-bootstrapping: if a bundle id isn't registered in the Developer
+          # Portal, or there's no App Store distribution certificate/profile yet, they get created
+          # via the App Store Connect API key. Requires that key to have the App Manager (or Admin)
+          # role — a Developer-role key can read but not create and will fail here. Both bundle ids
+          # are passed together so one invocation provisions the app and the widget extension.
+          set -e
+          # --certificate-key is required whenever --create might actually create a certificate:
+          # Apple issues the certificate against a CSR generated from this private key, and without
+          # it the CLI fails with "Cannot save Signing Certificates without certificate private key".
+          app-store-connect fetch-signing-files "$APP_BUNDLE_ID" "$WIDGET_BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY \
+            --create
+          # Put the fetched certificate into a keychain xcodebuild can see, then point both targets'
+          # profiles at what was just fetched (matched automatically by bundle id).
+          keychain initialize
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: Build a signed IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/xcarchive/*.xcarchive/dSYMs/*.dSYM
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Uploads to TestFlight. It does NOT auto-submit to the App Store — you promote a build to
+        # external testers / submit for review yourself from App Store Connect.
+        submit_to_testflight: true
+        # Optional: auto-add the new build to a named external tester group once beta review clears.
+        # beta_groups:
+        #   - Public Beta

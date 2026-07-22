@@ -75,6 +75,10 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Niyyah
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: YES
+        # Required for `agvtool` (codemagic.yaml's build-number bump) to have anything to act on —
+        # without this, agvtool silently fails to bump CFBundleVersion and every TestFlight upload
+        # after the first is rejected as a duplicate build number.
+        VERSIONING_SYSTEM: "apple-generic"
 
   NiyyahWidgets:
     type: app-extension
@@ -98,6 +102,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.niyyah.Niyyah.Widgets
         # Widget extensions inherit their icon from the host app — no AppIcon asset needed here.
+        # Keeps the extension's build number bumped in step with the host app during archive/upload.
+        VERSIONING_SYSTEM: "apple-generic"
 
   NiyyahTests:
     type: bundle.unit-test
