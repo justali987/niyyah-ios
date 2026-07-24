@@ -55,6 +55,16 @@ targets:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        # App Store Connect rejects the upload without this (error 90474: "Invalid bundle... you
+        # need to include all... orientations to support iPad multitasking") even for an iPhone-only
+        # (TARGETED_DEVICE_FAMILY=1) app, because the widget extension can still appear on an iPad's
+        # Home Screen. The iPhone key above stays portrait-only — this iPad-suffixed key is what
+        # satisfies the validator without changing how the app itself behaves at runtime.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         # Location powers prayer-time accuracy and the Qibla bearing. Plain-language string, per
         # App Review guidance — no jargon, states the user benefit.
         NSLocationWhenInUseUsageDescription: "Niyyah uses your location to calculate accurate prayer times and the direction of the Qibla. Your location stays on your device."
