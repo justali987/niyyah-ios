@@ -44,8 +44,10 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
 
 - ✅ 1024 App Icon (original eight-point-star mark) in the asset catalog.
 - ✅ App Group declared in entitlements (`group.app.niyyah.shared`) for app ↔ widget.
-- ✅ **Cloud-Mac release pipeline written**: `codemagic.yaml` (mirroring the Relay project's, adapted for Niyyah's extra widget-extension target — both bundle ids get signed in one pass) + `docs/CLOUD-BUILD-SETUP.md` walking through the one-time account setup. `VERSIONING_SYSTEM: apple-generic` added to both the app and widget targets so the pipeline's build-number bump has something to act on.
-- 🟡 **The pipeline is written but not yet run** — it has nothing to authenticate with until the one-time setup in `docs/CLOUD-BUILD-SETUP.md` is done: buy/reuse an Apple Developer account, register both App IDs + the App Group in the Developer Portal, create/reuse an App Store Connect API key, connect the repo to Codemagic. All of this is payment/identity/secrets — cannot be scripted from here, and is called out step-by-step in that doc (`app.niyyah.*` bundle ids are otherwise ready to register as-is, not placeholders needing to change).
+- ✅ **Cloud-Mac release pipeline written and run successfully.** One-time account setup done (2026-07-24): both App IDs + `group.app.niyyah.shared` registered and assigned in the Developer Portal, app record created in App Store Connect as **"Niyyah : Prayer Times & Qibla"** (plain "Niyyah" was already taken), repo connected to Codemagic reusing Relay's existing `RelayASCKey` integration. Two real bugs found and fixed via actual CI failures, not guessed in advance:
+  - `fetch-signing-files` only accepts one bundle id per call, not both at once (`codemagic.yaml`).
+  - App Store Connect rejected the upload with error 90474 ("must support all orientations for iPad multitasking") even though Niyyah is iPhone-only — caused by the widget extension being iPad-Home-Screen-eligible regardless of `TARGETED_DEVICE_FAMILY`. Fixed with an iPad-only `UISupportedInterfaceOrientations~ipad` key (all 4 orientations) that doesn't touch the iPhone runtime's portrait lock.
+  - **First signed build uploaded to TestFlight successfully.** This is the first time Niyyah has run as a real compiled app anywhere, on any hardware.
 - 🟡 Add a **Privacy Manifest** (`PrivacyInfo.xcprivacy`) — Niyyah collects no data, but the manifest and any "required reason" API declarations (e.g. `UserDefaults`) should be present for App Review.
 - 🟡 App Store metadata: screenshots (light/dark, en/ar), description, keywords, privacy "nutrition label" (No Data Collected), age rating.
 
@@ -58,7 +60,7 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
 ## 7. Widgets & App Intents — 🟡
 
 - ✅ Next-prayer (live `.timer`), timetable, Qibla shortcut; Show-next-prayer / Focus / Log intents.
-- 🟡 Verify on a **signed device build** that the App Group actually shares the context (simulator uses per-process suites).
+- 🟡 **A signed build now exists on TestFlight (first one, 2026-07-24) — this is checkable for real now.** Install it and confirm the App Group actually shares context between the app and widget (simulator/CI could only ever use per-process suites, never the real shared container). Same for the Live Activity.
 - 🟡 Consider a `LogPrayerIntent` that writes directly to a shared SwiftData store (currently opens the app via a pending command) if silent logging is desired.
 
 ## 8. Accessibility & polish — 🟡
