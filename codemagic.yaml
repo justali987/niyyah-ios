@@ -23,10 +23,10 @@ workflows:
     instance_type: mac_mini_m2
 
     integrations:
-      # Name of the App Store Connect API key exactly as you saved it in Codemagic
-      # (Team settings → Integrations → Apple → App Store Connect). Rename here if you used another
-      # — e.g. reuse Relay's `RelayASCKey` if it's a team-wide key rather than creating a new one.
-      app_store_connect: NiyyahASCKey
+      # Reusing Relay's existing team-wide key (App Manager role, already active in App Store
+      # Connect and already added to Codemagic under this name) rather than creating a new one --
+      # one key with App Manager role works across every app on the same Apple Developer team.
+      app_store_connect: RelayASCKey
 
     environment:
       xcode: latest

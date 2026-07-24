@@ -26,28 +26,27 @@ plus an App Group so they can share data.
   entitlement will fail to resolve at runtime the same way it does in the unsigned CI build (see the
   `SwiftData` crash fix in `NiyyahApp.swift` — that fallback exists for exactly this kind of gap).
 - **App Store Connect → Apps → +** → New App. Platform **iOS**, bundle ID **`app.niyyah.Niyyah`**
-  (must match `project.yml` and the identifier above). App name "Niyyah", primary language English.
+  (must match `project.yml` and the identifier above). App name had to be something other than plain
+  "Niyyah" (already taken on the Store) — went with **"Niyyah : Prayer Times & Qibla"**.
+
+✅ **Done** (2026-07-24) — both App IDs registered, App Group assigned to each, app record created.
 
 ## 3. Create an App Store Connect API key — **[you]**
-Skip if you already have one from Relay with the **App Manager** role — it works across every app
-under the same team, so `NiyyahASCKey` in `codemagic.yaml` can just point at the same key (rename the
-`integrations.app_store_connect` value in `codemagic.yaml` to match whatever you name it).
-- Otherwise: App Store Connect → **Users and Access → Integrations → App Store Connect API** →
-  generate a **Team Key** with the **App Manager** role.
+✅ **Done** — reusing Relay's existing key (App Manager role, active), already added to Codemagic
+under the name **`RelayASCKey`**. `codemagic.yaml`'s `integrations.app_store_connect` points at it
+directly — no separate Niyyah-specific key needed.
+- If you ever need to create a fresh one instead: App Store Connect → **Users and Access →
+  Integrations → App Store Connect API** → generate a **Team Key** with the **App Manager** role.
 - Download the `.p8` file (you can only download it once), and note the **Issuer ID** and **Key ID**.
 
 ## 4. Connect Codemagic — **[you]**
-- If Relay is already connected to your Codemagic account, just add the **`niyyah-ios`** repo to the
-  same team — no new signup needed.
-- Otherwise: sign up at <https://codemagic.io> with your GitHub account and grant it access to
-  **`niyyah-ios`**. Codemagic auto-detects `codemagic.yaml`.
-- **Team settings → Integrations → Apple → App Store Connect**: add the key from step 3 (upload the
-  `.p8`, paste Issuer ID + Key ID). **Name it exactly `NiyyahASCKey`** so it matches
-  `codemagic.yaml`'s `integrations.app_store_connect` — or reuse Relay's existing key name and edit
-  `codemagic.yaml` to match instead.
-- **Environment variables** tab: add `CERTIFICATE_PRIVATE_KEY` (marked **Secure**) in a group named
-  exactly `signing` — reuse the *same* value as Relay's if you have one; a distribution certificate is
-  tied to one private key, and reusing it avoids minting a new certificate (Apple caps accounts at 3).
+The `RelayASCKey` integration and its `signing` environment variable group already exist on the
+Codemagic team from Relay's setup — nothing new to add there. What's left:
+- Add the **`niyyah-ios`** repo to the same Codemagic team (Relay's account is already connected, so
+  this is just "add another app," not a new signup). Codemagic auto-detects `codemagic.yaml`.
+- Confirm the `signing` environment variable group (holding `CERTIFICATE_PRIVATE_KEY`) is available to
+  the new Niyyah app in Codemagic — group-level variables sometimes need to be explicitly shared with
+  a newly-added app depending on how Codemagic scopes them per-app vs. per-team.
 
 ## 5. App icon — already done ✅
 Unlike Relay at this stage, Niyyah's 1024×1024 App Store icon (the original eight-point-star mark) is
