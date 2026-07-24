@@ -34,10 +34,13 @@ struct MoreView: View {
                     Toggle(isOn: $settings.liveActivityEnabled) {
                         Label("Live Activity", systemImage: "clock.badge")
                     }
+                    Toggle(isOn: $settings.athanEnabled) {
+                        Label("Play the athan", systemImage: "speaker.wave.2")
+                    }
                 } header: {
                     Text("Today")
                 } footer: {
-                    Text("Shows the next prayer's countdown on the Lock Screen and Dynamic Island. It only refreshes when you open Niyyah, so it may lag behind after several hours away.")
+                    Text("Live Activity shows the next prayer's countdown on the Lock Screen and Dynamic Island; it only refreshes when you open Niyyah. The athan plays in full when Niyyah is open at prayer time — like the Live Activity, it can't fire in the background without a push server.")
                 }
 
                 Section("Appearance") {

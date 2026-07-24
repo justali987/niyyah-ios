@@ -47,6 +47,18 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
         motion.stopDeviceMotionUpdates()
     }
 
+    /// Stops and restarts the heading session. CoreLocation only offers its figure-8 calibration UI
+    /// on its own heuristics, which don't reliably re-trigger once a session is already delivering
+    /// (bad) readings — a fresh `startUpdatingHeading()` call re-enters CoreLocation's calibration
+    /// heuristics and gives it another chance to recognize interference and prompt again.
+    func restart() {
+        guard isRunning else { start(); return }
+        manager.stopUpdatingHeading()
+        heading = nil
+        headingAccuracy = -1
+        manager.startUpdatingHeading()
+    }
+
     // MARK: - Heading delegate (nonisolated)
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {

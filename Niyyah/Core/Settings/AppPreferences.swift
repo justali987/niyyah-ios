@@ -93,6 +93,58 @@ struct PersistedSettings: Codable, Equatable {
     var prepareCardEnabled: Bool
     var liveActivityEnabled: Bool
     var onboardingCompleted: Bool
+    /// Plays the full adhan in-app at prayer time when Niyyah is open. Defaults on (unlike the Live
+    /// Activity/notifications toggles) because it needs no system permission prompt to enable — it's
+    /// just audio playback, gated entirely by the app being foregrounded at the right moment.
+    var athanEnabled: Bool
+
+    /// Custom decoding so settings JSON persisted before `athanEnabled` existed still loads instead of
+    /// failing the whole decode (which would silently reset every setting to default — see the
+    /// App Group SwiftData `groupContainer` lesson in the README for why "fails closed" is the wrong
+    /// default for user data here). Missing key defaults to the same `true` as fresh installs.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        prayer = try c.decode(PrayerPreferences.self, forKey: .prayer)
+        notifications = try c.decode(NotificationPreferences.self, forKey: .notifications)
+        home = try c.decodeIfPresent(LocationSnapshot.self, forKey: .home)
+        travel = try c.decodeIfPresent(TravelState.self, forKey: .travel)
+        language = try c.decode(AppLanguage.self, forKey: .language)
+        colorScheme = try c.decode(ColorSchemePreference.self, forKey: .colorScheme)
+        trackingEnabled = try c.decode(Bool.self, forKey: .trackingEnabled)
+        hapticsEnabled = try c.decode(Bool.self, forKey: .hapticsEnabled)
+        prepareCardEnabled = try c.decode(Bool.self, forKey: .prepareCardEnabled)
+        liveActivityEnabled = try c.decode(Bool.self, forKey: .liveActivityEnabled)
+        onboardingCompleted = try c.decode(Bool.self, forKey: .onboardingCompleted)
+        athanEnabled = try c.decodeIfPresent(Bool.self, forKey: .athanEnabled) ?? true
+    }
+
+    init(
+        prayer: PrayerPreferences,
+        notifications: NotificationPreferences,
+        home: LocationSnapshot?,
+        travel: TravelState?,
+        language: AppLanguage,
+        colorScheme: ColorSchemePreference,
+        trackingEnabled: Bool,
+        hapticsEnabled: Bool,
+        prepareCardEnabled: Bool,
+        liveActivityEnabled: Bool,
+        onboardingCompleted: Bool,
+        athanEnabled: Bool
+    ) {
+        self.prayer = prayer
+        self.notifications = notifications
+        self.home = home
+        self.travel = travel
+        self.language = language
+        self.colorScheme = colorScheme
+        self.trackingEnabled = trackingEnabled
+        self.hapticsEnabled = hapticsEnabled
+        self.prepareCardEnabled = prepareCardEnabled
+        self.liveActivityEnabled = liveActivityEnabled
+        self.onboardingCompleted = onboardingCompleted
+        self.athanEnabled = athanEnabled
+    }
 
     static let `default` = PersistedSettings(
         prayer: PrayerPreferences(),
@@ -105,6 +157,7 @@ struct PersistedSettings: Codable, Equatable {
         hapticsEnabled: true,
         prepareCardEnabled: true,
         liveActivityEnabled: false,
-        onboardingCompleted: false
+        onboardingCompleted: false,
+        athanEnabled: true
     )
 }

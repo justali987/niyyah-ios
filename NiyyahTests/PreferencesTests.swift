@@ -88,6 +88,17 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(settings, decoded)
     }
 
+    func testPersistedSettingsDecodesWithoutAthanEnabledKey() throws {
+        // Simulates settings JSON persisted before `athanEnabled` existed (pre-2026-07-24 installs) —
+        // must still decode, defaulting the new field to `true`, instead of failing the whole decode
+        // and silently resetting every other setting back to `.default` (home location included).
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedSettings.default)) as! [String: Any]
+        XCTAssertNotNil(json.removeValue(forKey: "athanEnabled"))
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(PersistedSettings.self, from: data)
+        XCTAssertTrue(decoded.athanEnabled)
+    }
+
     func testSharedStoreWritesAndReadsThroughInjectedDefaults() {
         let suiteName = "test.niyyah.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

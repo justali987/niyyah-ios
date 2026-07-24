@@ -30,9 +30,9 @@ struct QiblaView: View {
                     )
                     .frame(maxWidth: 320)
                     .frame(height: 320)
-                    .opacity(model.heading.heading == nil ? 0.4 : 1)
+                    .opacity(needsCalibration ? 0.4 : 1)
                     .overlay {
-                        if model.heading.heading == nil {
+                        if needsCalibration {
                             calibrateOverlay
                         }
                     }
@@ -53,6 +53,26 @@ struct QiblaView: View {
         .onAppear { model.heading.start() }
         .onDisappear { model.heading.stop() }
         .onChange(of: model.heading.heading) { _, _ in evaluateAlignment() }
+        .task { await watchForStuckCalibration() }
+    }
+
+    /// If accuracy stays invalid/uncalibrated for several seconds straight, nudge CoreLocation with a
+    /// fresh heading session rather than leaving the user staring at a dimmed, unexplained dial —
+    /// see `HeadingService.restart()`. Runs only while this view is on screen; cancelled automatically
+    /// on disappear since it's a SwiftUI `.task`.
+    private func watchForStuckCalibration() async {
+        var stuckSeconds = 0
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            if needsCalibration {
+                stuckSeconds += 1
+                if stuckSeconds == 6 {
+                    model.heading.restart()
+                }
+            } else {
+                stuckSeconds = 0
+            }
+        }
     }
 
     // MARK: - Confidence
@@ -92,6 +112,12 @@ struct QiblaView: View {
         if accuracy > 20 { return .interference }
         return .good
     }
+
+    /// Dim the dial and show the figure-8 hint whenever the reading isn't trustworthy yet — not just
+    /// on the very first (nil) reading. Previously this only covered `heading == nil`, so once a
+    /// reading arrived the dial stayed at full confidence even while `headingAccuracy` reported an
+    /// invalid/uncalibrated value, silently pointing the wrong way.
+    private var needsCalibration: Bool { confidence == .calibrate }
 
     private var confidenceBanner: some View {
         HStack(spacing: Spacing.xs) {

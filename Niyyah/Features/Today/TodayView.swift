@@ -22,6 +22,10 @@ struct TodayView: View {
                         onTapLocation: { activeSheet = .methodLocation }
                     )
 
+                    if model.athan.isPlaying {
+                        athanPlayingBanner
+                    }
+
                     NextPrayerHero(
                         snapshotAt: { provider.snapshot(at: $0) },
                         timeZone: settings.effectiveLocation.timeZone,
@@ -107,6 +111,19 @@ struct TodayView: View {
                 }
                 Spacer(minLength: Spacing.xs)
                 Button("Set") { activeSheet = .methodLocation }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .fixedSize()
+            }
+        }
+    }
+
+    private var athanPlayingBanner: some View {
+        NiyyahCard {
+            HStack(spacing: Spacing.sm) {
+                Image(systemName: "speaker.wave.2.fill").foregroundStyle(NiyyahColor.accent)
+                Text("Playing the athan").font(NiyyahFont.callout).foregroundStyle(NiyyahColor.textPrimary)
+                Spacer()
+                Button("Stop") { model.athan.stop() }
                     .buttonStyle(SecondaryButtonStyle())
                     .fixedSize()
             }

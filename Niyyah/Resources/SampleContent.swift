@@ -39,12 +39,16 @@ enum SampleContent {
                     body: "As the month deepens, so can stillness. Even a few extra minutes of quiet is a gift you give yourself.")
     ]
 
-    /// A commonly-recited wording for the intention to fast. The intention itself is fundamentally of
-    /// the heart; this spoken form is offered as an optional aid, not a requirement.
-    static let fastingIntention: (arabic: String, transliteration: String, translation: LocalizedStringResource) = (
-        arabic: "وَبِصَوْمِ غَدٍ نَوَيْتُ مِنْ شَهْرِ رَمَضَان",
-        transliteration: "Wa bi-sawmi ghadin nawaytu min shahri Ramadan",
-        translation: "I intend to fast tomorrow in the month of Ramadan."
+    /// The authentic hadith on intention — agreed upon by al-Bukhārī and Muslim, and traditionally
+    /// placed first in hadith collections precisely because every act of worship (including fasting)
+    /// depends on it. Used in place of the popular "Wa bi-sawmi ghadin..." fasting dua, whose chain
+    /// most hadith scholars do not consider authentically established (it does not appear in Bukhārī
+    /// or Muslim); this app cites only what carries a verified reference. See README §Islamic content.
+    static let hadithOfIntention = HadithReference(
+        id: "intention",
+        arabic: "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى",
+        translation: "Actions are but by intentions, and every person will have only what they intended.",
+        citation: "Ṣaḥīḥ al-Bukhārī 1; Ṣaḥīḥ Muslim 1907 — narrated by ʿUmar ibn al-Khaṭṭāb (raḍiya Allāhu ʿanh)"
     )
 
     /// Deterministic pick for a given day so the card is stable across a day's redraws.

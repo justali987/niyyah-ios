@@ -28,6 +28,7 @@ final class SettingsStore {
     /// nothing else — times, Qibla, notifications, and the Home/Lock Screen widgets keep working.
     var liveActivityEnabled: Bool { didSet { commit() } }
     var onboardingCompleted: Bool { didSet { commit() } }
+    var athanEnabled: Bool { didSet { commit() } }
 
     /// Bumped on every committed change. Views observe this (instead of the ever-changing `context`,
     /// whose `updatedAt` timestamp would fire constantly) to know when to recompute times / reschedule.
@@ -57,6 +58,7 @@ final class SettingsStore {
         prepareCardEnabled = loaded.prepareCardEnabled
         liveActivityEnabled = loaded.liveActivityEnabled
         onboardingCompleted = loaded.onboardingCompleted
+        athanEnabled = loaded.athanEnabled
 
         isLoaded = true
         Haptics.isEnabled = hapticsEnabled
@@ -143,7 +145,8 @@ final class SettingsStore {
             hapticsEnabled: hapticsEnabled,
             prepareCardEnabled: prepareCardEnabled,
             liveActivityEnabled: liveActivityEnabled,
-            onboardingCompleted: onboardingCompleted
+            onboardingCompleted: onboardingCompleted,
+            athanEnabled: athanEnabled
         )
         if let data = try? JSONEncoder().encode(snapshot) {
             defaults.set(data, forKey: Self.storageKey)

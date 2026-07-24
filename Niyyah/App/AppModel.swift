@@ -16,6 +16,7 @@ final class AppModel {
     let heading = HeadingService()
     let notifications = NotificationScheduler()
     let liveActivity = PrayerLiveActivityController()
+    let athan = AthanPlayer()
     let citySearch = CitySearchService()
     let prayerTimes: PrayerTimesProvider
 

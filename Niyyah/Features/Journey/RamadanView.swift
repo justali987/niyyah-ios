@@ -83,22 +83,8 @@ struct RamadanView: View {
     }
 
     private var intentionCard: some View {
-        NiyyahSection(title: "Intention to fast", subtitle: "Optional — the intention is of the heart") {
-            NiyyahCard {
-                VStack(alignment: .leading, spacing: Spacing.sm) {
-                    Text(SampleContent.fastingIntention.arabic)
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(NiyyahColor.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .environment(\.layoutDirection, .rightToLeft)
-                    Text(SampleContent.fastingIntention.transliteration)
-                        .font(NiyyahFont.caption.italic())
-                        .foregroundStyle(NiyyahColor.textTertiary)
-                    Text(SampleContent.fastingIntention.translation)
-                        .font(NiyyahFont.callout)
-                        .foregroundStyle(NiyyahColor.textSecondary)
-                }
-            }
+        NiyyahSection(title: "Intention to fast", subtitle: "The intention is of the heart") {
+            HadithCard(hadith: SampleContent.hadithOfIntention)
         }
     }
 

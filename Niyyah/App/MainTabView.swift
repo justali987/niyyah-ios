@@ -32,5 +32,28 @@ struct MainTabView: View {
         .onChange(of: model.settings.revision) {
             Task { await model.settingsDidChange() }
         }
+        .background(AthanTicker())
+    }
+}
+
+/// Invisible per-second tick, alive for as long as the main tab experience is on screen, that checks
+/// whether it's time to play the adhan (see `AthanPlayer`'s doc comment for why this must be foreground
+/// -driven rather than notification-driven). Kept as its own view — rather than folding into an
+/// existing tab — so it runs regardless of which tab is selected.
+private struct AthanTicker: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            Color.clear
+                .onChange(of: context.date, initial: true) { _, now in
+                    model.athan.checkAndPlay(
+                        enabled: model.settings.athanEnabled,
+                        timetable: model.prayerTimes.todayTimetable,
+                        timeZone: model.settings.effectiveLocation.timeZone,
+                        now: now
+                    )
+                }
+        }
     }
 }

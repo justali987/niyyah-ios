@@ -52,9 +52,12 @@ struct PrayerTimelineCard: View {
     var body: some View {
         NiyyahCard(padding: Spacing.xs) {
             VStack(spacing: 0) {
+                // Only the five obligatory prayers are shown here — Sunrise is a boundary marker, not
+                // something to pray, so it's excluded from this list (still used internally via
+                // `currentIndex`, computed against the full marker set, to time the "current" highlight).
                 // Iterate the `Prayer` enum directly (Identifiable) — Swift can't form key paths into
                 // the `(prayer, time)` tuples of `ordered`, so we look time up per prayer instead.
-                ForEach(Prayer.allCases) { prayer in
+                ForEach(Prayer.salah) { prayer in
                     let index = Prayer.allCases.firstIndex(of: prayer) ?? 0
                     row(prayer: prayer, time: timetable.time(for: prayer), index: index)
                     if prayer != .isha {
