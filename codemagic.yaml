@@ -76,13 +76,20 @@ workflows:
           # --create makes this self-bootstrapping: if a bundle id isn't registered in the Developer
           # Portal, or there's no App Store distribution certificate/profile yet, they get created
           # via the App Store Connect API key. Requires that key to have the App Manager (or Admin)
-          # role — a Developer-role key can read but not create and will fail here. Both bundle ids
-          # are passed together so one invocation provisions the app and the widget extension.
+          # role — a Developer-role key can read but not create and will fail here.
+          #
+          # fetch-signing-files takes exactly ONE bundle id per invocation (confirmed by a real CI
+          # failure: passing both at once produced "unrecognized arguments: <second bundle id>") — so
+          # this runs once per target, not once for both.
           set -e
           # --certificate-key is required whenever --create might actually create a certificate:
           # Apple issues the certificate against a CSR generated from this private key, and without
           # it the CLI fails with "Cannot save Signing Certificates without certificate private key".
-          app-store-connect fetch-signing-files "$APP_BUNDLE_ID" "$WIDGET_BUNDLE_ID" \
+          app-store-connect fetch-signing-files "$APP_BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY \
+            --create
+          app-store-connect fetch-signing-files "$WIDGET_BUNDLE_ID" \
             --type IOS_APP_STORE \
             --certificate-key=@env:CERTIFICATE_PRIVATE_KEY \
             --create
