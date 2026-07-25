@@ -111,16 +111,34 @@ public struct SharedPrayerContext: Codable, Equatable, Sendable {
     public var preferences: PrayerPreferences
     public var notifications: NotificationPreferences
     public var updatedAt: Date
+    /// Mirrors `SettingsStore.adhkarWidgetEnabled` — lets the widget show contextual adhkar/hadith
+    /// content in place of the plain countdown, or fall back to prayer-only if the user disabled it.
+
+    public var adhkarWidgetEnabled: Bool
 
     public init(
         location: LocationSnapshot = .placeholder,
         preferences: PrayerPreferences = PrayerPreferences(),
         notifications: NotificationPreferences = NotificationPreferences(),
-        updatedAt: Date = .init(timeIntervalSince1970: 0)
+        updatedAt: Date = .init(timeIntervalSince1970: 0),
+        adhkarWidgetEnabled: Bool = true
     ) {
         self.location = location
         self.preferences = preferences
         self.notifications = notifications
         self.updatedAt = updatedAt
+        self.adhkarWidgetEnabled = adhkarWidgetEnabled
+    }
+
+    /// Custom decoding so a widget-cached context written before this field existed still decodes
+    /// (missing key defaults to `true`) instead of failing and falling back to the placeholder context
+    /// — see `PersistedSettings`'s identical rationale for `athanEnabled`.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        location = try c.decode(LocationSnapshot.self, forKey: .location)
+        preferences = try c.decode(PrayerPreferences.self, forKey: .preferences)
+        notifications = try c.decode(NotificationPreferences.self, forKey: .notifications)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        adhkarWidgetEnabled = try c.decodeIfPresent(Bool.self, forKey: .adhkarWidgetEnabled) ?? true
     }
 }

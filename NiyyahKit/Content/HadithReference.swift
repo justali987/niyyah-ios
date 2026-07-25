@@ -1,0 +1,89 @@
+import Foundation
+
+/// An authentic hadith citation: Arabic text, English translation, and the exact source reference
+/// (collection + number). Lives in NiyyahKit (not the app target) so both the app UI and the widget
+/// extension can show the same verified content — every instance here has been checked against
+/// sunnah.com before being added; never invent or paraphrase a citation.
+public struct HadithReference: Identifiable, Sendable {
+    public let id: String
+    public let arabic: String
+    public let translation: LocalizedStringResource
+    public let citation: LocalizedStringResource
+
+    public init(id: String, arabic: String, translation: LocalizedStringResource, citation: LocalizedStringResource) {
+        self.id = id
+        self.arabic = arabic
+        self.translation = translation
+        self.citation = citation
+    }
+}
+
+/// A small, curated, verified pool — every entry checked against sunnah.com. Kept intentionally short
+/// rather than exhaustive: quality and accuracy over breadth. Extend carefully, verifying each new
+/// entry the same way (see README §Islamic content).
+public enum HadithLibrary {
+
+    /// The hadith on intention — agreed upon by al-Bukhārī and Muslim, traditionally placed first in
+    /// hadith collections since every act of worship depends on it.
+    public static let intention = HadithReference(
+        id: "intention",
+        arabic: "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى",
+        translation: "Actions are but by intentions, and every person will have only what they intended.",
+        citation: "Ṣaḥīḥ al-Bukhārī 1; Ṣaḥīḥ Muslim 1907 — narrated by ʿUmar ibn al-Khaṭṭāb (raḍiya Allāhu ʿanh)"
+    )
+
+    /// The companions hastening to the mosque the moment the adhan was called — directly on-theme for
+    /// "prayer time is approaching."
+    public static let hasteningToPrayer = HadithReference(
+        id: "hasteningToPrayer",
+        arabic: "كَانَ الْمُؤَذِّنُ إِذَا أَذَّنَ قَامَ نَاسٌ مِنْ أَصْحَابِ النَّبِيِّ صلى الله عليه وسلم يَبْتَدِرُونَ السَّوَارِيَ",
+        translation: "When the Mu'adhin pronounced the Adhan, some of the companions of the Prophet ﷺ would proceed to the pillars of the mosque, hastening.",
+        citation: "Ṣaḥīḥ al-Bukhārī 625 — narrated by Anas ibn Mālik"
+    )
+
+    /// The Prophet ﷺ's own words as a prayer time neared — his eagerness for the relief of prayer.
+    public static let comfortUsWithPrayer = HadithReference(
+        id: "comfortUsWithPrayer",
+        arabic: "قُمْ يَا بِلَالُ فَأَرِحْنَا بِالصَّلَاةِ",
+        translation: "Stand, O Bilal, and comfort us with the prayer.",
+        citation: "Sunan Abī Dāwūd 4986 — graded ṣaḥīḥ by Shuʿayb al-Arnaʾūṭ"
+    )
+
+    /// Faith and brotherhood — one of Islam's most widely known hadiths.
+    public static let loveForYourBrother = HadithReference(
+        id: "loveForYourBrother",
+        arabic: "لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ",
+        translation: "None of you truly believes until he wishes for his brother what he wishes for himself.",
+        citation: "Ṣaḥīḥ al-Bukhārī 13 — narrated by Anas ibn Mālik"
+    )
+
+    /// Speech and silence — a concise, practical daily reminder.
+    public static let speakGoodOrBeSilent = HadithReference(
+        id: "speakGoodOrBeSilent",
+        arabic: "مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيَقُلْ خَيْرًا أَوْ لِيَصْمُتْ",
+        translation: "Whoever believes in Allah and the Last Day should speak good or remain silent.",
+        citation: "Ṣaḥīḥ al-Bukhārī 6018 — narrated by Abū Hurayrah"
+    )
+
+    /// The two verified candidates for "prayer time approaching" — rotated rather than picking one.
+    public static let prayerApproachingPool: [HadithReference] = [hasteningToPrayer, comfortUsWithPrayer]
+
+    /// The rotation for the in-app "hadith of the day" card.
+    public static let dailyPool: [HadithReference] = [
+        intention, hasteningToPrayer, comfortUsWithPrayer, loveForYourBrother, speakGoodOrBeSilent
+    ]
+
+    /// Deterministic daily pick so the card is stable across a day's redraws (mirrors
+    /// `SampleContent.ramadanCard(for:)`'s pattern).
+    public static func ofTheDay(for date: Date, calendar: Calendar = .current) -> HadithReference {
+        let day = calendar.ordinality(of: .day, in: .era, for: date) ?? 0
+        return dailyPool[day % dailyPool.count]
+    }
+
+    /// Deterministic pick between the prayer-approaching candidates, varied by which prayer it is so
+    /// the same one doesn't always show for the same prayer two days running.
+    public static func prayerApproaching(for date: Date, calendar: Calendar = .current) -> HadithReference {
+        let day = calendar.ordinality(of: .day, in: .era, for: date) ?? 0
+        return prayerApproachingPool[day % prayerApproachingPool.count]
+    }
+}

@@ -15,6 +15,34 @@ struct PrayerItem: Identifiable, Sendable {
     var id: String { prayer.rawValue }
 }
 
+/// What the widget shows in place of (or alongside) the plain countdown — see `WidgetContent.current`
+/// for when each case applies. Only the wider families (currently `.systemMedium`) have room to
+/// actually render the alternate content; the rest always show the countdown regardless.
+enum WidgetContent: Sendable {
+    case countdown
+    case dhikr(Dhikr)
+    case hadith(HadithReference)
+
+    /// Contextual content for `date` given `today`'s timetable — the companion feature this app
+    /// offers that a plain countdown doesn't: a hastening-to-prayer hadith as a salah nears, morning
+    /// adhkar in the Fajr-to-sunrise window, evening adhkar from Asr to Maghrib. Falls back to the
+    /// countdown outside those windows, or whenever the user has turned this off.
+    static func current(date: Date, today: PrayerTimetable, next: PrayerMoment, enabled: Bool) -> WidgetContent {
+        guard enabled else { return .countdown }
+
+        if next.prayer.isSalah, next.time.timeIntervalSince(date) <= 30 * 60 {
+            return .hadith(HadithLibrary.prayerApproaching(for: date))
+        }
+        if date >= today.fajr, date < today.sunrise {
+            return .dhikr(AdhkarLibrary.ofTheDay(in: .morning, for: date))
+        }
+        if date >= today.asr, date < today.maghrib {
+            return .dhikr(AdhkarLibrary.ofTheDay(in: .evening, for: date))
+        }
+        return .countdown
+    }
+}
+
 /// One rendered moment for the widgets. Not persisted, so it can hold rich value types directly.
 struct PrayerEntry: TimelineEntry {
     let date: Date
@@ -23,6 +51,7 @@ struct PrayerEntry: TimelineEntry {
     let next: PrayerMoment
     let ordered: [PrayerItem]
     let qiblaBearing: Double
+    let content: WidgetContent
 
     /// A believable placeholder for the gallery / redacted states (Dubai).
     static var sample: PrayerEntry {
@@ -30,13 +59,15 @@ struct PrayerEntry: TimelineEntry {
         let context = SharedPrayerContext(location: .placeholder)
         let now = Date(timeIntervalSince1970: 1_770_000_000)
         let today = engine.timetable(for: now, context: context)
+        let next = engine.snapshot(now: now, context: context).next
         return PrayerEntry(
             date: now,
             placeName: context.location.placeName,
             timeZone: context.location.timeZone,
-            next: engine.snapshot(now: now, context: context).next,
+            next: next,
             ordered: today.ordered.map { PrayerItem(prayer: $0.prayer, time: $0.time) },
-            qiblaBearing: QiblaCalculator.bearing(from: context.location.coordinates)
+            qiblaBearing: QiblaCalculator.bearing(from: context.location.coordinates),
+            content: .current(date: now, today: today, next: next, enabled: context.adhkarWidgetEnabled)
         )
     }
 }
@@ -57,17 +88,31 @@ struct PrayerProvider: TimelineProvider {
         let now = Date()
         let shared = SharedStore().contextOrDefault()
 
-        // The next several boundaries (≈ a day) so "next prayer" updates without waking too often.
+        // The next several prayer boundaries (≈ a day) so "next prayer" updates without waking too
+        // often, PLUS — when the contextual widget content is on — the moments its content actually
+        // changes: 30 minutes before each of those prayers (hadith kicks in), and today's
+        // fajr/sunrise/asr/maghrib (the morning/evening adhkar windows open and close). Without these,
+        // the widget would keep showing stale content between the coarser prayer-to-prayer refreshes.
         var dates: [Date] = [now]
         var cursor = now
         for _ in 0..<8 {
             let next = engine.nextPrayer(now: cursor, context: shared).time
             dates.append(next)
+            if shared.adhkarWidgetEnabled {
+                dates.append(next.addingTimeInterval(-30 * 60))
+            }
             cursor = next.addingTimeInterval(60)
         }
+        if shared.adhkarWidgetEnabled {
+            let today = engine.timetable(for: now, context: shared)
+            dates.append(contentsOf: [today.fajr, today.sunrise, today.asr, today.maghrib])
+        }
 
-        let entries = dates.map { makeEntry(at: $0, shared: shared) }
-        completion(Timeline(entries: entries, policy: .atEnd))
+        let entries = dates
+            .filter { $0 >= now }
+            .sorted()
+            .map { makeEntry(at: $0, shared: shared) }
+        completion(Timeline(entries: entries.isEmpty ? [makeEntry(at: now, shared: shared)] : entries, policy: .atEnd))
     }
 
     private func makeEntry(at date: Date, shared: SharedPrayerContext? = nil) -> PrayerEntry {
@@ -80,7 +125,8 @@ struct PrayerProvider: TimelineProvider {
             timeZone: context.location.timeZone,
             next: snapshot.next,
             ordered: today.ordered.map { PrayerItem(prayer: $0.prayer, time: $0.time) },
-            qiblaBearing: QiblaCalculator.bearing(from: context.location.coordinates)
+            qiblaBearing: QiblaCalculator.bearing(from: context.location.coordinates),
+            content: .current(date: date, today: today, next: snapshot.next, enabled: context.adhkarWidgetEnabled)
         )
     }
 }

@@ -99,7 +99,7 @@ struct RamadanView: View {
 
     private var intentionCard: some View {
         NiyyahSection(title: "Intention to fast", subtitle: "The intention is of the heart") {
-            HadithCard(hadith: SampleContent.hadithOfIntention)
+            HadithCard(hadith: HadithLibrary.intention)
         }
     }
 

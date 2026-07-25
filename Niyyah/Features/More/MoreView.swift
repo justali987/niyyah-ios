@@ -37,10 +37,35 @@ struct MoreView: View {
                     Toggle(isOn: $settings.athanEnabled) {
                         Label("Play the athan", systemImage: "speaker.wave.2")
                     }
+                    if settings.athanEnabled {
+                        Toggle(isOn: $settings.playAthanDuringFocus) {
+                            Label("Play during Prayer Focus", systemImage: "moon.circle")
+                        }
+                        .padding(.leading, Spacing.md)
+                    }
                 } header: {
                     Text("Today")
                 } footer: {
-                    Text("Live Activity shows the next prayer's countdown on the Lock Screen and Dynamic Island; it only refreshes when you open Niyyah. The athan plays in full when Niyyah is open at prayer time — like the Live Activity, it can't fire in the background without a push server.")
+                    Text("Live Activity shows the next prayer's countdown on the Lock Screen and Dynamic Island; it only refreshes when you open Niyyah. The athan plays in full when Niyyah is open at prayer time — like the Live Activity, it can't fire in the background without a push server. It also sounds through a short notification even when Niyyah is closed. Prayer Focus stays quiet by default, even at prayer time, unless you turn this on.")
+                }
+
+                Section {
+                    Toggle(isOn: $settings.hadithOfDayEnabled) {
+                        Label("Hadith of the day", systemImage: "text.book.closed")
+                    }
+                    Toggle(isOn: $settings.adhkarWidgetEnabled) {
+                        Label("Supplications on widget", systemImage: "rectangle.on.rectangle")
+                    }
+                } header: {
+                    Text("Islamic content")
+                } footer: {
+                    Text("A rotating, sourced hadith in the app, and morning/evening adhkar or a hastening-to-prayer hadith on the Home Screen widget in place of the plain countdown. Every phrase shown carries its exact reference.")
+                }
+
+                Section {
+                    ShareLink(item: shareMessage) {
+                        Label("Share Niyyah", systemImage: "square.and.arrow.up")
+                    }
                 }
 
                 Section("Appearance") {
@@ -124,6 +149,12 @@ struct MoreView: View {
 
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+    }
+
+    /// Text-only for now — there's no public App Store/TestFlight link yet to include. Update this
+    /// once one exists rather than shipping a placeholder URL that would break.
+    private var shareMessage: String {
+        String(localized: "Try Niyyah — a calm, private prayer companion. No ads, no account, nothing tracked.")
     }
 }
 

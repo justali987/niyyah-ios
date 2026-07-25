@@ -97,11 +97,22 @@ struct PersistedSettings: Codable, Equatable {
     /// Activity/notifications toggles) because it needs no system permission prompt to enable — it's
     /// just audio playback, gated entirely by the app being foregrounded at the right moment.
     var athanEnabled: Bool
+    /// Shows adhkar/hadith content on the Home Screen widget (contextually, in place of the plain
+    /// countdown) instead of always just the next-prayer countdown. On by default.
+    var adhkarWidgetEnabled: Bool
+    /// Shows the rotating "hadith of the day" card in the app. On by default.
+    var hadithOfDayEnabled: Bool
+    /// Whether the athan may still play if a prayer time is hit while an in-app Prayer Focus session
+    /// is running. Off by default — Prayer Focus is a deliberately quiet mode (see
+    /// `NotificationSettingsView`'s "quiet by design" footer); playing the athan over it by default
+    /// would work against that.
+    var playAthanDuringFocus: Bool
 
-    /// Custom decoding so settings JSON persisted before `athanEnabled` existed still loads instead of
+    /// Custom decoding so settings JSON persisted before newer fields existed still loads instead of
     /// failing the whole decode (which would silently reset every setting to default — see the
     /// App Group SwiftData `groupContainer` lesson in the README for why "fails closed" is the wrong
-    /// default for user data here). Missing key defaults to the same `true` as fresh installs.
+    /// default for user data here). Each field added after v1 is decoded with `decodeIfPresent` and
+    /// falls back to its fresh-install default when the key is missing.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         prayer = try c.decode(PrayerPreferences.self, forKey: .prayer)
@@ -116,6 +127,9 @@ struct PersistedSettings: Codable, Equatable {
         liveActivityEnabled = try c.decode(Bool.self, forKey: .liveActivityEnabled)
         onboardingCompleted = try c.decode(Bool.self, forKey: .onboardingCompleted)
         athanEnabled = try c.decodeIfPresent(Bool.self, forKey: .athanEnabled) ?? true
+        adhkarWidgetEnabled = try c.decodeIfPresent(Bool.self, forKey: .adhkarWidgetEnabled) ?? true
+        hadithOfDayEnabled = try c.decodeIfPresent(Bool.self, forKey: .hadithOfDayEnabled) ?? true
+        playAthanDuringFocus = try c.decodeIfPresent(Bool.self, forKey: .playAthanDuringFocus) ?? false
     }
 
     init(
@@ -130,7 +144,10 @@ struct PersistedSettings: Codable, Equatable {
         prepareCardEnabled: Bool,
         liveActivityEnabled: Bool,
         onboardingCompleted: Bool,
-        athanEnabled: Bool
+        athanEnabled: Bool,
+        adhkarWidgetEnabled: Bool = true,
+        hadithOfDayEnabled: Bool = true,
+        playAthanDuringFocus: Bool = false
     ) {
         self.prayer = prayer
         self.notifications = notifications
@@ -144,6 +161,9 @@ struct PersistedSettings: Codable, Equatable {
         self.liveActivityEnabled = liveActivityEnabled
         self.onboardingCompleted = onboardingCompleted
         self.athanEnabled = athanEnabled
+        self.adhkarWidgetEnabled = adhkarWidgetEnabled
+        self.hadithOfDayEnabled = hadithOfDayEnabled
+        self.playAthanDuringFocus = playAthanDuringFocus
     }
 
     static let `default` = PersistedSettings(

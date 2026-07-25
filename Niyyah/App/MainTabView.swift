@@ -47,8 +47,12 @@ private struct AthanTicker: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             Color.clear
                 .onChange(of: context.date, initial: true) { _, now in
+                    // Prayer Focus is a deliberately quiet mode; only let the athan interrupt it if the
+                    // user explicitly opted in (`playAthanDuringFocus`, off by default — see its doc
+                    // comment in AppPreferences.swift).
+                    let duringFocusOK = !model.shouldStartFocus || model.settings.playAthanDuringFocus
                     model.athan.checkAndPlay(
-                        enabled: model.settings.athanEnabled,
+                        enabled: model.settings.athanEnabled && duringFocusOK,
                         timetable: model.prayerTimes.todayTimetable,
                         timeZone: model.settings.effectiveLocation.timeZone,
                         now: now

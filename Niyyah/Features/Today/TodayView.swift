@@ -59,6 +59,12 @@ struct TodayView: View {
                         }
                     }
 
+                    if settings.hadithOfDayEnabled {
+                        NiyyahSection(title: "Hadith of the day") {
+                            HadithCard(hadith: HadithLibrary.ofTheDay(for: Date()))
+                        }
+                    }
+
                     if !settings.trackingEnabled {
                         trackingOffNote
                     }

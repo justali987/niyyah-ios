@@ -78,7 +78,29 @@ struct NextPrayerWidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
+    @ViewBuilder
     private var medium: some View {
+        switch entry.content {
+        case .countdown:
+            mediumCountdown
+        case .dhikr(let dhikr):
+            mediumContent(
+                kicker: dhikr.category == .morning ? "MORNING REMEMBRANCE" : "EVENING REMEMBRANCE",
+                arabic: dhikr.arabic,
+                translation: Text(dhikr.translation),
+                citation: Text(dhikr.citation)
+            )
+        case .hadith(let hadith):
+            mediumContent(
+                kicker: "AS PRAYER NEARS",
+                arabic: hadith.arabic,
+                translation: Text(hadith.translation),
+                citation: Text(hadith.citation)
+            )
+        }
+    }
+
+    private var mediumCountdown: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("NEXT · \(entry.placeName)")
@@ -104,6 +126,34 @@ struct NextPrayerWidgetView: View {
                 }
             }
             .frame(width: 120)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    /// The companion content — adhkar or a situational hadith — replacing the countdown for a window
+    /// around it (see `WidgetContent.current`). Kept to plain text (no design-system dependency, which
+    /// lives in the app target) so it renders identically in every widget mode.
+    private func mediumContent(kicker: String, arabic: String, translation: Text, citation: Text) -> some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            Text(kicker)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(WidgetPalette.accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(arabic)
+                .font(.system(size: 16, weight: .medium))
+                .environment(\.layoutDirection, .rightToLeft)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .lineLimit(2)
+            translation
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(2)
+            citation
+                .font(.caption2.italic())
+                .foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }

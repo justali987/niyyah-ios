@@ -29,6 +29,9 @@ final class SettingsStore {
     var liveActivityEnabled: Bool { didSet { commit() } }
     var onboardingCompleted: Bool { didSet { commit() } }
     var athanEnabled: Bool { didSet { commit() } }
+    var adhkarWidgetEnabled: Bool { didSet { commit() } }
+    var hadithOfDayEnabled: Bool { didSet { commit() } }
+    var playAthanDuringFocus: Bool { didSet { commit() } }
 
     /// Bumped on every committed change. Views observe this (instead of the ever-changing `context`,
     /// whose `updatedAt` timestamp would fire constantly) to know when to recompute times / reschedule.
@@ -59,6 +62,9 @@ final class SettingsStore {
         liveActivityEnabled = loaded.liveActivityEnabled
         onboardingCompleted = loaded.onboardingCompleted
         athanEnabled = loaded.athanEnabled
+        adhkarWidgetEnabled = loaded.adhkarWidgetEnabled
+        hadithOfDayEnabled = loaded.hadithOfDayEnabled
+        playAthanDuringFocus = loaded.playAthanDuringFocus
 
         isLoaded = true
         Haptics.isEnabled = hapticsEnabled
@@ -83,7 +89,8 @@ final class SettingsStore {
             location: effectiveLocation,
             preferences: prayerPreferences,
             notifications: notificationPreferences,
-            updatedAt: Date()
+            updatedAt: Date(),
+            adhkarWidgetEnabled: adhkarWidgetEnabled
         )
     }
 
@@ -146,7 +153,10 @@ final class SettingsStore {
             prepareCardEnabled: prepareCardEnabled,
             liveActivityEnabled: liveActivityEnabled,
             onboardingCompleted: onboardingCompleted,
-            athanEnabled: athanEnabled
+            athanEnabled: athanEnabled,
+            adhkarWidgetEnabled: adhkarWidgetEnabled,
+            hadithOfDayEnabled: hadithOfDayEnabled,
+            playAthanDuringFocus: playAthanDuringFocus
         )
         if let data = try? JSONEncoder().encode(snapshot) {
             defaults.set(data, forKey: Self.storageKey)

@@ -31,7 +31,7 @@ struct HadithCard: View {
 }
 
 #Preview {
-    HadithCard(hadith: SampleContent.hadithOfIntention)
+    HadithCard(hadith: HadithLibrary.intention)
         .padding()
         .background(NiyyahColor.canvas)
 }

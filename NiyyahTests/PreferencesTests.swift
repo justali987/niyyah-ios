@@ -99,6 +99,28 @@ final class PreferencesTests: XCTestCase {
         XCTAssertTrue(decoded.athanEnabled)
     }
 
+    func testPersistedSettingsDecodesWithoutCompanionFeatureKeys() throws {
+        // Same rationale as the athanEnabled migration test, for the three fields added alongside the
+        // companion features (adhkarWidgetEnabled, hadithOfDayEnabled, playAthanDuringFocus).
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedSettings.default)) as! [String: Any]
+        for key in ["adhkarWidgetEnabled", "hadithOfDayEnabled", "playAthanDuringFocus"] {
+            XCTAssertNotNil(json.removeValue(forKey: key))
+        }
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(PersistedSettings.self, from: data)
+        XCTAssertTrue(decoded.adhkarWidgetEnabled)
+        XCTAssertTrue(decoded.hadithOfDayEnabled)
+        XCTAssertFalse(decoded.playAthanDuringFocus)
+    }
+
+    func testSharedPrayerContextDecodesWithoutAdhkarWidgetEnabledKey() throws {
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(SharedPrayerContext())) as! [String: Any]
+        XCTAssertNotNil(json.removeValue(forKey: "adhkarWidgetEnabled"))
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(SharedPrayerContext.self, from: data)
+        XCTAssertTrue(decoded.adhkarWidgetEnabled)
+    }
+
     func testSharedStoreWritesAndReadsThroughInjectedDefaults() {
         let suiteName = "test.niyyah.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
