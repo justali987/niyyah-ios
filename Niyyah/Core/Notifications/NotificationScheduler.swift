@@ -93,7 +93,10 @@ final class NotificationScheduler {
     }
 
     /// Recomputes and re-registers notifications for the next `days` days from the shared context.
-    func reschedule(context: SharedPrayerContext, now: Date = Date(), days: Int = 7) async {
+    /// `athanEnabled` mirrors `SettingsStore.athanEnabled` (an app-level, non-shared preference, so it
+    /// isn't part of `SharedPrayerContext`) — when off, at-time notifications fall back to the default
+    /// system sound instead of the athan clip, matching the same switch that gates in-app playback.
+    func reschedule(context: SharedPrayerContext, athanEnabled: Bool = true, now: Date = Date(), days: Int = 7) async {
         center.removeAllPendingNotificationRequests()
         guard context.notifications.isEnabled else { return }
 
@@ -116,12 +119,18 @@ final class NotificationScheduler {
             let content = UNMutableNotificationContent()
             let name = String(localized: String.LocalizationValue(item.prayer.englishName))
             content.title = name
-            content.sound = .default
             switch item.kind {
             case .atTime:
                 content.body = String(localized: "It's time for \(name).")
+                // The at-time notification IS the call to prayer for anyone who isn't already in the
+                // app when it fires — see AthanPlayer's doc comment for why the full recitation can
+                // only play in-app. This is a short (<30s, Apple's hard cap for custom notification
+                // sounds — anything longer silently falls back to the default chime) trimmed clip in a
+                // notification-compatible format (WAV; iOS doesn't accept mp3 here).
+                content.sound = (athanEnabled ? Self.athanNotificationSound : nil) ?? .default
             case .preReminder:
                 content.body = String(localized: "\(name) in \(item.minutesBefore) minutes — time to prepare.")
+                content.sound = .default
             }
 
             var components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: item.fireDate)
@@ -136,5 +145,18 @@ final class NotificationScheduler {
 
     func cancelAll() {
         center.removeAllPendingNotificationRequests()
+    }
+
+    /// A short (<30s) athan clip bundled specifically as a notification sound — a *different* file
+    /// from `AthanPlayer`'s: iOS local notifications only accept Linear PCM in WAV/AIFF/CAF (not mp3),
+    /// and silently fall back to the default chime for anything 30 seconds or longer, so this has to
+    /// be its own pre-trimmed, pre-converted asset rather than reusing the in-app playback file.
+    private static var athanNotificationSound: UNNotificationSound? {
+        for ext in ["wav", "caf", "aiff"] {
+            if Bundle.main.url(forResource: "athan_notification", withExtension: ext) != nil {
+                return UNNotificationSound(named: UNNotificationSoundName("athan_notification.\(ext)"))
+            }
+        }
+        return nil
     }
 }

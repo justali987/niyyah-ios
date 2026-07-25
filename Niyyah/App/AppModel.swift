@@ -75,7 +75,7 @@ final class AppModel {
     }
 
     func rescheduleNotifications() async {
-        await notifications.reschedule(context: settings.context)
+        await notifications.reschedule(context: settings.context, athanEnabled: settings.athanEnabled)
     }
 
     func refreshLiveActivity() async {
