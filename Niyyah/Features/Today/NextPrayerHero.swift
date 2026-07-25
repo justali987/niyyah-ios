@@ -24,19 +24,27 @@ struct NextPrayerHero: View {
                 .strokeBorder(NiyyahColor.hairline, lineWidth: 1)
         )
         .overlay(alignment: .topTrailing) {
-            QuietMotif()
-                .offset(x: 34, y: -30)
+            GlowBehind(tint: NiyyahColor.accent, diameter: 190) { QuietMotif() }
+                .offset(x: 42, y: -38)
                 .clipped()
+                .allowsHitTesting(false)
+        }
+        .overlay(alignment: .bottomLeading) {
+            Crescent()
+                .fill(NiyyahColor.emerald.opacity(0.08))
+                .frame(width: 56, height: 56)
+                .offset(x: -14, y: 18)
                 .allowsHitTesting(false)
         }
         .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
     }
 
+    /// A soft, diagonal wash — a gentle step up from a flat fill without becoming a loud gradient.
     private var gradient: LinearGradient {
         LinearGradient(
             colors: [NiyyahColor.heroTop, NiyyahColor.heroBottom],
-            startPoint: .top,
-            endPoint: .bottom
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
         )
     }
 

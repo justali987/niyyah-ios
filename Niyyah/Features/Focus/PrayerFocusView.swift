@@ -64,7 +64,9 @@ struct PrayerFocusView: View {
     private var setupView: some View {
         VStack(spacing: Spacing.xl) {
             VStack(spacing: Spacing.sm) {
-                EightPointStar().stroke(nightText.opacity(0.8), lineWidth: 1.2).frame(width: 64, height: 64)
+                GlowBehind(tint: nightText, diameter: 130) {
+                    EightPointStar().stroke(nightText.opacity(0.8), lineWidth: 1.2).frame(width: 64, height: 64)
+                }
                 Text("A quiet moment").font(.system(.title, design: .serif).weight(.medium)).foregroundStyle(nightText)
                 Text("Set aside time to pray, free of distraction.").font(NiyyahFont.callout).foregroundStyle(nightSecondary)
                     .multilineTextAlignment(.center)

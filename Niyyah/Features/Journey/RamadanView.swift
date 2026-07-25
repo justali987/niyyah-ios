@@ -40,9 +40,17 @@ struct RamadanView: View {
 
     private var ramadanHeader: some View {
         VStack(spacing: Spacing.xs) {
-            DawnArcs()
-                .stroke(NiyyahColor.brass.opacity(0.5), lineWidth: 1.5)
-                .frame(width: 140, height: 70)
+            GlowBehind(tint: NiyyahColor.brass, diameter: 150) {
+                ZStack {
+                    DawnArcs()
+                        .stroke(NiyyahColor.brass.opacity(0.35), lineWidth: 1.5)
+                        .frame(width: 140, height: 70)
+                        .offset(y: 22)
+                    Crescent()
+                        .fill(NiyyahColor.brass)
+                        .frame(width: 44, height: 44)
+                }
+            }
             Text("Ramadan Mubarak")
                 .font(.system(.title2, design: .serif).weight(.medium))
                 .foregroundStyle(NiyyahColor.textPrimary)
@@ -51,7 +59,14 @@ struct RamadanView: View {
                 .foregroundStyle(NiyyahColor.textSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, Spacing.sm)
+        .padding(.vertical, Spacing.sm)
+        .background(
+            LinearGradient(
+                colors: [NiyyahColor.brass.opacity(0.08), .clear],
+                startPoint: .top, endPoint: .bottom
+            ),
+            in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+        )
     }
 
     private var timesCard: some View {

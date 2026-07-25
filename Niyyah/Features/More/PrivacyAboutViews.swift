@@ -42,7 +42,9 @@ struct AboutView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 VStack(spacing: Spacing.xs) {
-                    EightPointStar().stroke(NiyyahColor.accent, lineWidth: 1.5).frame(width: 64, height: 64)
+                    GlowBehind(tint: NiyyahColor.accent, diameter: 130) {
+                        EightPointStar().stroke(NiyyahColor.accent, lineWidth: 1.5).frame(width: 64, height: 64)
+                    }
                     Text("Niyyah").font(.system(.title, design: .serif).weight(.medium)).foregroundStyle(NiyyahColor.textPrimary)
                     Text("A calm, private daily prayer companion.").font(NiyyahFont.callout).foregroundStyle(NiyyahColor.textSecondary)
                 }
@@ -58,7 +60,7 @@ struct AboutView: View {
                              "Hijri dates use the calculated Umm al-Qura calendar and are labelled as such. The real start of a month — and of Ramadan and the Eids — is confirmed locally by moon sighting and can differ by a day.")
 
                 aboutSection("Islamic content",
-                             "Reflection prompts and Ramadan cards are original, gentle, and avoid claims that require scholarly interpretation. The fasting-intention wording is offered as an optional aid; the intention is fundamentally of the heart.")
+                             "Reflection prompts and Ramadan cards are original, gentle, and avoid claims that require scholarly interpretation. Where the app cites a hadith, it's the authentic wording with its exact source — never a paraphrase presented as scripture.")
             }
             .padding(Spacing.screenMargin)
         }

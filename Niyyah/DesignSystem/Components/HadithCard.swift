@@ -9,6 +9,11 @@ struct HadithCard: View {
     var body: some View {
         NiyyahCard {
             VStack(alignment: .leading, spacing: Spacing.sm) {
+                ArchMotif()
+                    .stroke(NiyyahColor.brass.opacity(0.4), lineWidth: 1.2)
+                    .frame(width: 28, height: 22)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityHidden(true)
                 Text(hadith.arabic)
                     .font(.system(size: 22, weight: .medium))
                     .foregroundStyle(NiyyahColor.textPrimary)

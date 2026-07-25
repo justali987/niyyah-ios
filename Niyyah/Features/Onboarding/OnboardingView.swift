@@ -23,7 +23,17 @@ struct OnboardingView: View {
             }
             footer
         }
-        .background(NiyyahColor.canvas.ignoresSafeArea())
+        .background(
+            NiyyahColor.canvas
+                .overlay(alignment: .top) {
+                    ArchMotif()
+                        .stroke(NiyyahColor.accent.opacity(0.06), lineWidth: 1.5)
+                        .frame(width: 260, height: 200)
+                        .offset(y: -60)
+                        .allowsHitTesting(false)
+                }
+                .ignoresSafeArea()
+        )
         .sheet(isPresented: $showCitySearch) {
             CitySearchView { snapshot in
                 model.settings.setHome(snapshot)
@@ -46,10 +56,12 @@ struct OnboardingView: View {
 
     private var welcomeStep: some View {
         VStack(spacing: Spacing.lg) {
-            EightPointStar()
-                .stroke(NiyyahColor.accent, lineWidth: 1.5)
-                .frame(width: 84, height: 84)
-                .padding(.bottom, Spacing.xs)
+            GlowBehind(tint: NiyyahColor.accent, diameter: 168) {
+                EightPointStar()
+                    .stroke(NiyyahColor.accent, lineWidth: 1.5)
+                    .frame(width: 84, height: 84)
+            }
+            .padding(.bottom, Spacing.xs)
 
             Text("Niyyah")
                 .font(.system(.largeTitle, design: .serif).weight(.medium))
