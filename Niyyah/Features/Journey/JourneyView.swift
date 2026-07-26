@@ -51,6 +51,7 @@ struct JourneyView: View {
                 case .zakat: ZakatCalculatorView()
                 case .learn: LearnView()
                 case .quran: QuranView()
+                case .musalla: MusallaFinderView()
                 }
             }
         }
@@ -158,6 +159,14 @@ struct JourneyView: View {
                     tint: NiyyahColor.emerald
                 )
             }
+            NavigationLink(value: JourneyRoute.musalla) {
+                seasonalRow(
+                    symbol: "mappin.and.ellipse",
+                    title: "Nearby prayer spaces",
+                    subtitle: "Mosques and musallas near you",
+                    tint: NiyyahColor.emerald
+                )
+            }
             NavigationLink(value: JourneyRoute.quran) {
                 seasonalRow(
                     symbol: "book.pages",
@@ -213,7 +222,7 @@ struct JourneyView: View {
 }
 
 enum JourneyRoute: Hashable {
-    case ramadan, travel, reflections, tasbih, zakat, learn, quran
+    case ramadan, travel, reflections, tasbih, zakat, learn, quran, musalla
 }
 
 /// One gentle insight row; maps the analytics `kind` to warm, localized wording.

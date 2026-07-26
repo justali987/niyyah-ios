@@ -17,7 +17,9 @@ struct PrivacyView: View {
                 privacyPoint("hand.raised", "No ads, no analytics SDKs, no tracking",
                              "Niyyah has no advertising, no third-party trackers, and no attention-grabbing feed.")
                 privacyPoint("book.pages", "The Quran section needs the internet",
-                             "Everything else in Niyyah works fully offline. Opening a surah fetches its text, translation and recitation from a free public Quran API (alquran.cloud) — the only network request Niyyah makes beyond location. No account, prayer log, or personal data is attached to that request.")
+                             "Everything else in Niyyah works fully offline. Opening a surah fetches its text, translation and recitation from a free public Quran API (alquran.cloud). No account, prayer log, or personal data is attached to that request.")
+                privacyPoint("mappin.and.ellipse", "Nearby prayer spaces uses OpenStreetMap",
+                             "Finding mosques and musallas near you sends your current location coordinates (only, nothing else) to the free OpenStreetMap Overpass API to find what's mapped nearby. This data isn't linked to you or stored by that service in connection with your identity.")
             }
             .padding(Spacing.screenMargin)
         }
