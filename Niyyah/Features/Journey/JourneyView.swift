@@ -47,6 +47,9 @@ struct JourneyView: View {
                 case .ramadan: RamadanView()
                 case .travel: TravelView()
                 case .reflections: ReflectionHistoryView()
+                case .tasbih: TasbihCounterView()
+                case .zakat: ZakatCalculatorView()
+                case .learn: LearnView()
                 }
             }
         }
@@ -154,6 +157,30 @@ struct JourneyView: View {
                     tint: NiyyahColor.emerald
                 )
             }
+            NavigationLink(value: JourneyRoute.tasbih) {
+                seasonalRow(
+                    symbol: "circle.grid.cross",
+                    title: "Tasbih",
+                    subtitle: "A quiet dhikr counter",
+                    tint: NiyyahColor.accent
+                )
+            }
+            NavigationLink(value: JourneyRoute.zakat) {
+                seasonalRow(
+                    symbol: "circle.grid.2x2",
+                    title: "Zakat calculator",
+                    subtitle: "Work out what's due, on your device",
+                    tint: NiyyahColor.brass
+                )
+            }
+            NavigationLink(value: JourneyRoute.learn) {
+                seasonalRow(
+                    symbol: "text.book.closed",
+                    title: "Learn",
+                    subtitle: "The 99 Names, and the foundations of Islam",
+                    tint: NiyyahColor.emerald
+                )
+            }
         }
         .buttonStyle(.plain)
     }
@@ -177,7 +204,7 @@ struct JourneyView: View {
 }
 
 enum JourneyRoute: Hashable {
-    case ramadan, travel, reflections
+    case ramadan, travel, reflections, tasbih, zakat, learn
 }
 
 /// One gentle insight row; maps the analytics `kind` to warm, localized wording.
