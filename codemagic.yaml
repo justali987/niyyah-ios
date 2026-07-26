@@ -112,9 +112,19 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        # Uploads to TestFlight. It does NOT auto-submit to the App Store — you promote a build to
-        # external testers / submit for review yourself from App Store Connect.
-        submit_to_testflight: true
+        # The build still uploads to App Store Connect and appears in TestFlight for *internal*
+        # testers either way — that part is the upload itself, not this flag.
+        #
+        # `submit_to_testflight: true` additionally files a Beta App Review submission, which is only
+        # needed for EXTERNAL testers. Apple rejects that submission with a hard 422 ("Beta App
+        # Description is missing") until Test Information → Beta App Description is filled in on the
+        # App Store Connect web UI, which failed three builds in a row here even though the app had
+        # compiled, signed, uploaded and finished processing perfectly every time.
+        #
+        # Turned off deliberately: internal testing doesn't need beta review. Flip back to `true`
+        # once the Beta App Description is filled in AND external testers are actually wanted.
+        submit_to_testflight: false
         # Optional: auto-add the new build to a named external tester group once beta review clears.
+        # Only meaningful alongside submit_to_testflight: true.
         # beta_groups:
         #   - Public Beta
