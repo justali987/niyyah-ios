@@ -106,12 +106,12 @@ struct RamadanView: View {
     private var dailyCard: some View {
         let card = SampleContent.ramadanCard(for: Date())
         return NiyyahSection(title: "A moment today") {
-            NiyyahCard {
+            PhotoBackedCard(photoAssetName: card.photoAssetName) {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(card.title).font(NiyyahFont.cardTitle).foregroundStyle(NiyyahColor.textPrimary)
+                    Text(card.title).font(NiyyahFont.cardTitle).foregroundStyle(.white)
                     Text(card.body)
                         .font(NiyyahFont.body)
-                        .foregroundStyle(NiyyahColor.textSecondary)
+                        .foregroundStyle(.white.opacity(0.9))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

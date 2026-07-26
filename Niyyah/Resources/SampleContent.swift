@@ -20,23 +20,31 @@ enum SampleContent {
     ]
 
     /// Short daily cards for Ramadan mode. Themes of mercy, patience, gratitude, community.
+    /// `photoAssetName` — a curated photo behind the card text (Unsplash License: free for commercial
+    /// use, no attribution required — sourced and verified by hand, see `Resources/Photos/`).
     struct RamadanCard: Identifiable, Sendable {
         let id: Int
         let title: LocalizedStringResource
         let body: LocalizedStringResource
+        let photoAssetName: String
     }
 
     static let ramadanCards: [RamadanCard] = [
         RamadanCard(id: 0, title: "A softer pace",
-                    body: "Fasting slows the day. Let the hunger be a small reminder to be gentle — with yourself and with others."),
+                    body: "Fasting slows the day. Let the hunger be a small reminder to be gentle — with yourself and with others.",
+                    photoAssetName: "ramadan_softer_pace"),
         RamadanCard(id: 1, title: "The quiet before Fajr",
-                    body: "Suhoor is a calm, unhurried moment. A little water, a little food, and a clear intention for the day."),
+                    body: "Suhoor is a calm, unhurried moment. A little water, a little food, and a clear intention for the day.",
+                    photoAssetName: "ramadan_quiet_before_fajr"),
         RamadanCard(id: 2, title: "Breaking the fast",
-                    body: "Iftar is arrival, not a race. Pause at Maghrib, be thankful, and ease into the evening."),
+                    body: "Iftar is arrival, not a race. Pause at Maghrib, be thankful, and ease into the evening.",
+                    photoAssetName: "ramadan_breaking_fast"),
         RamadanCard(id: 3, title: "Small acts",
-                    body: "A kind word, a shared meal, a little patience in traffic. The month is built from small, steady acts."),
+                    body: "A kind word, a shared meal, a little patience in traffic. The month is built from small, steady acts.",
+                    photoAssetName: "ramadan_small_acts"),
         RamadanCard(id: 4, title: "The last ten nights",
-                    body: "As the month deepens, so can stillness. Even a few extra minutes of quiet is a gift you give yourself.")
+                    body: "As the month deepens, so can stillness. Even a few extra minutes of quiet is a gift you give yourself.",
+                    photoAssetName: "ramadan_last_ten_nights")
     ]
 
     /// Deterministic pick for a given day so the card is stable across a day's redraws.
