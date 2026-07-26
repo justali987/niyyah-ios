@@ -9,12 +9,23 @@ public struct HadithReference: Identifiable, Sendable {
     public let arabic: String
     public let translation: LocalizedStringResource
     public let citation: LocalizedStringResource
+    /// Optional bundled photo shown as a header strip above the text in the app (see
+    /// `PhotoHeaderCard`). Optional and defaulted because the widget renders these same references
+    /// as plain text — it has neither the room nor the rendering modes for photography.
+    public let photoAssetName: String?
 
-    public init(id: String, arabic: String, translation: LocalizedStringResource, citation: LocalizedStringResource) {
+    public init(
+        id: String,
+        arabic: String,
+        translation: LocalizedStringResource,
+        citation: LocalizedStringResource,
+        photoAssetName: String? = nil
+    ) {
         self.id = id
         self.arabic = arabic
         self.translation = translation
         self.citation = citation
+        self.photoAssetName = photoAssetName
     }
 }
 
@@ -29,7 +40,8 @@ public enum HadithLibrary {
         id: "intention",
         arabic: "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى",
         translation: "Actions are but by intentions, and every person will have only what they intended.",
-        citation: "Ṣaḥīḥ al-Bukhārī 1; Ṣaḥīḥ Muslim 1907 — narrated by ʿUmar ibn al-Khaṭṭāb (raḍiya Allāhu ʿanh)"
+        citation: "Ṣaḥīḥ al-Bukhārī 1; Ṣaḥīḥ Muslim 1907 — narrated by ʿUmar ibn al-Khaṭṭāb (raḍiya Allāhu ʿanh)",
+        photoAssetName: "hadith_intention"
     )
 
     /// The companions hastening to the mosque the moment the adhan was called — directly on-theme for
@@ -38,7 +50,8 @@ public enum HadithLibrary {
         id: "hasteningToPrayer",
         arabic: "كَانَ الْمُؤَذِّنُ إِذَا أَذَّنَ قَامَ نَاسٌ مِنْ أَصْحَابِ النَّبِيِّ صلى الله عليه وسلم يَبْتَدِرُونَ السَّوَارِيَ",
         translation: "When the Mu'adhin pronounced the Adhan, some of the companions of the Prophet ﷺ would proceed to the pillars of the mosque, hastening.",
-        citation: "Ṣaḥīḥ al-Bukhārī 625 — narrated by Anas ibn Mālik"
+        citation: "Ṣaḥīḥ al-Bukhārī 625 — narrated by Anas ibn Mālik",
+        photoAssetName: "hadith_hastening"
     )
 
     /// The Prophet ﷺ's own words as a prayer time neared — his eagerness for the relief of prayer.
@@ -46,7 +59,8 @@ public enum HadithLibrary {
         id: "comfortUsWithPrayer",
         arabic: "قُمْ يَا بِلَالُ فَأَرِحْنَا بِالصَّلَاةِ",
         translation: "Stand, O Bilal, and comfort us with the prayer.",
-        citation: "Sunan Abī Dāwūd 4986 — graded ṣaḥīḥ by Shuʿayb al-Arnaʾūṭ"
+        citation: "Sunan Abī Dāwūd 4986 — graded ṣaḥīḥ by Shuʿayb al-Arnaʾūṭ",
+        photoAssetName: "hadith_comfort"
     )
 
     /// Faith and brotherhood — one of Islam's most widely known hadiths.
@@ -54,7 +68,8 @@ public enum HadithLibrary {
         id: "loveForYourBrother",
         arabic: "لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ",
         translation: "None of you truly believes until he wishes for his brother what he wishes for himself.",
-        citation: "Ṣaḥīḥ al-Bukhārī 13 — narrated by Anas ibn Mālik"
+        citation: "Ṣaḥīḥ al-Bukhārī 13 — narrated by Anas ibn Mālik",
+        photoAssetName: "hadith_brother"
     )
 
     /// Speech and silence — a concise, practical daily reminder.
@@ -62,7 +77,8 @@ public enum HadithLibrary {
         id: "speakGoodOrBeSilent",
         arabic: "مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيَقُلْ خَيْرًا أَوْ لِيَصْمُتْ",
         translation: "Whoever believes in Allah and the Last Day should speak good or remain silent.",
-        citation: "Ṣaḥīḥ al-Bukhārī 6018 — narrated by Abū Hurayrah"
+        citation: "Ṣaḥīḥ al-Bukhārī 6018 — narrated by Abū Hurayrah",
+        photoAssetName: "hadith_speak"
     )
 
     /// The two verified candidates for "prayer time approaching" — rotated rather than picking one.

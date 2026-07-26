@@ -3,7 +3,7 @@ import SwiftData
 
 /// The four primary destinations.
 enum AppTab: String, Hashable {
-    case today, qibla, journey, more
+    case today, qibla, quran, journey, more
 }
 
 /// Composition root: owns the stores and services and wires them together. Injected into the SwiftUI
@@ -97,6 +97,7 @@ final class AppModel {
         switch url.host {
         case "today": selectedTab = .today
         case "qibla": selectedTab = .qibla
+        case "quran": selectedTab = .quran
         case "journey": selectedTab = .journey
         case "focus": shouldStartFocus = true
         case "log":

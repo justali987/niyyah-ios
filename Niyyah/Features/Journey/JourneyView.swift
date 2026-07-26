@@ -50,7 +50,6 @@ struct JourneyView: View {
                 case .tasbih: TasbihCounterView()
                 case .zakat: ZakatCalculatorView()
                 case .learn: LearnView()
-                case .quran: QuranView()
                 case .musalla: MusallaFinderView()
                 }
             }
@@ -131,73 +130,83 @@ struct JourneyView: View {
         }
     }
 
-    // MARK: - Seasonal
+    // MARK: - Destinations
+    //
+    // Grouped into labelled sections rather than one long undifferentiated stack: as the companion
+    // features landed these became eight identical-looking rows, which read as a junk drawer and
+    // buried things people actually open. (Quran moved out entirely — it's a top-level tab now.)
 
     private var seasonalCards: some View {
-        VStack(spacing: Spacing.sm) {
-            NavigationLink(value: JourneyRoute.ramadan) {
-                seasonalRow(
-                    symbol: "moon.stars.fill",
-                    title: "Ramadan",
-                    subtitle: HijriCalendarKit.isRamadan(Date(), timeZone: settings.effectiveLocation.timeZone) ? "Ramadan Mubarak" : "Suhoor, Iftar and daily reflections",
-                    tint: NiyyahColor.brass
-                )
+        VStack(spacing: Spacing.lg) {
+            NiyyahSection(title: "Tools") {
+                VStack(spacing: Spacing.sm) {
+                    NavigationLink(value: JourneyRoute.musalla) {
+                        seasonalRow(
+                            symbol: "mappin.and.ellipse",
+                            title: "Nearby prayer spaces",
+                            subtitle: "Mosques and musallas near you",
+                            tint: NiyyahColor.emerald
+                        )
+                    }
+                    NavigationLink(value: JourneyRoute.tasbih) {
+                        seasonalRow(
+                            symbol: "circle.grid.cross",
+                            title: "Tasbih",
+                            subtitle: "A quiet dhikr counter",
+                            tint: NiyyahColor.accent
+                        )
+                    }
+                    NavigationLink(value: JourneyRoute.zakat) {
+                        seasonalRow(
+                            symbol: "circle.grid.2x2",
+                            title: "Zakat calculator",
+                            subtitle: "Work out what's due, on your device",
+                            tint: NiyyahColor.brass
+                        )
+                    }
+                }
             }
-            NavigationLink(value: JourneyRoute.travel) {
-                seasonalRow(
-                    symbol: "airplane",
-                    title: "Travel",
-                    subtitle: settings.isTravelling ? "Currently: \(settings.effectiveLocation.placeName)" : "Temporary location and offsets",
-                    tint: NiyyahColor.accent
-                )
+
+            NiyyahSection(title: "Seasons") {
+                VStack(spacing: Spacing.sm) {
+                    NavigationLink(value: JourneyRoute.ramadan) {
+                        seasonalRow(
+                            symbol: "moon.stars.fill",
+                            title: "Ramadan",
+                            subtitle: HijriCalendarKit.isRamadan(Date(), timeZone: settings.effectiveLocation.timeZone) ? "Ramadan Mubarak" : "Suhoor, Iftar and daily reflections",
+                            tint: NiyyahColor.brass
+                        )
+                    }
+                    NavigationLink(value: JourneyRoute.travel) {
+                        seasonalRow(
+                            symbol: "airplane",
+                            title: "Travel",
+                            subtitle: settings.isTravelling ? "Currently: \(settings.effectiveLocation.placeName)" : "Temporary location and offsets",
+                            tint: NiyyahColor.accent
+                        )
+                    }
+                }
             }
-            NavigationLink(value: JourneyRoute.reflections) {
-                seasonalRow(
-                    symbol: "book.closed",
-                    title: "Past reflections",
-                    subtitle: "Look back on earlier weeks",
-                    tint: NiyyahColor.emerald
-                )
-            }
-            NavigationLink(value: JourneyRoute.musalla) {
-                seasonalRow(
-                    symbol: "mappin.and.ellipse",
-                    title: "Nearby prayer spaces",
-                    subtitle: "Mosques and musallas near you",
-                    tint: NiyyahColor.emerald
-                )
-            }
-            NavigationLink(value: JourneyRoute.quran) {
-                seasonalRow(
-                    symbol: "book.pages",
-                    title: "Quran",
-                    subtitle: "Read and listen, by surah",
-                    tint: NiyyahColor.accent
-                )
-            }
-            NavigationLink(value: JourneyRoute.tasbih) {
-                seasonalRow(
-                    symbol: "circle.grid.cross",
-                    title: "Tasbih",
-                    subtitle: "A quiet dhikr counter",
-                    tint: NiyyahColor.accent
-                )
-            }
-            NavigationLink(value: JourneyRoute.zakat) {
-                seasonalRow(
-                    symbol: "circle.grid.2x2",
-                    title: "Zakat calculator",
-                    subtitle: "Work out what's due, on your device",
-                    tint: NiyyahColor.brass
-                )
-            }
-            NavigationLink(value: JourneyRoute.learn) {
-                seasonalRow(
-                    symbol: "text.book.closed",
-                    title: "Learn",
-                    subtitle: "The 99 Names, and the foundations of Islam",
-                    tint: NiyyahColor.emerald
-                )
+
+            NiyyahSection(title: "Learn & look back") {
+                VStack(spacing: Spacing.sm) {
+                    NavigationLink(value: JourneyRoute.learn) {
+                        seasonalRow(
+                            symbol: "text.book.closed",
+                            title: "Learn",
+                            subtitle: "The 99 Names, and the foundations of Islam",
+                            tint: NiyyahColor.emerald
+                        )
+                    }
+                    NavigationLink(value: JourneyRoute.reflections) {
+                        seasonalRow(
+                            symbol: "book.closed",
+                            title: "Past reflections",
+                            subtitle: "Look back on earlier weeks",
+                            tint: NiyyahColor.emerald
+                        )
+                    }
+                }
             }
         }
         .buttonStyle(.plain)
@@ -222,7 +231,7 @@ struct JourneyView: View {
 }
 
 enum JourneyRoute: Hashable {
-    case ramadan, travel, reflections, tasbih, zakat, learn, quran, musalla
+    case ramadan, travel, reflections, tasbih, zakat, learn, musalla
 }
 
 /// One gentle insight row; maps the analytics `kind` to warm, localized wording.

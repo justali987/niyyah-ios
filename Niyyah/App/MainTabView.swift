@@ -18,6 +18,15 @@ struct MainTabView: View {
                 .tabItem { Label("Qibla", systemImage: "safari") }
                 .tag(AppTab.qibla)
 
+            // Its own tab rather than a row buried at the bottom of Journey: it's the largest feature
+            // in the app and the one people open directly. Needs its own NavigationStack here, since
+            // it previously relied on Journey's.
+            NavigationStack {
+                QuranView()
+            }
+            .tabItem { Label("Quran", systemImage: "book.pages") }
+            .tag(AppTab.quran)
+
             JourneyView()
                 .tabItem { Label("Journey", systemImage: "book.pages") }
                 .tag(AppTab.journey)
