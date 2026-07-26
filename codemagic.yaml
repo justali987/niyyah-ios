@@ -49,13 +49,21 @@ workflows:
         XCODE_SCHEME: "Niyyah"
 
     triggering:
-      # Manual by default so you control when a TestFlight build is cut. Flip to a push/tag trigger
-      # once you're comfortable (uncomment the events block).
-      # events:
-      #   - push
-      # branch_patterns:
-      #   - pattern: main
-      #     include: true
+      # Tag-triggered, not push-triggered, on purpose. A `push` trigger would cut a full macOS build
+      # for every commit — including the small follow-up commits that fix a CI failure — and each run
+      # is several minutes of paid runner time. Pushing a `build-*` tag makes cutting a TestFlight
+      # build a deliberate act while still removing the manual click in Codemagic's web UI:
+      #
+      #     git tag build-$(date +%Y%m%d-%H%M) && git push origin --tags
+      #
+      # Requires Codemagic's GitHub integration to actually be receiving events for this repo. If a
+      # tag push doesn't start a build, that integration needs enabling once in the Codemagic UI
+      # (Apps → Niyyah → Settings → Webhooks); the repo currently has no classic webhook configured.
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "build-*"
+          include: true
       cancel_previous_builds: true
 
     scripts:
