@@ -11,8 +11,13 @@ struct ZakatCalculatorView: View {
     @State private var debtsOwed: Double?
     @State private var nisabThreshold: Double?
 
+    // Broken into explicit steps — a single chained expression of four `?? 0` coalesces plus mixed
+    // +/- here was slow enough to trip the type checker in CI ("unable to type-check in reasonable
+    // time"), even though the underlying arithmetic is trivial.
     private var total: Double {
-        (cash ?? 0) + (goldSilverValue ?? 0) + (businessAssets ?? 0) - (debtsOwed ?? 0)
+        let owned: Double = (cash ?? 0) + (goldSilverValue ?? 0) + (businessAssets ?? 0)
+        let owed: Double = debtsOwed ?? 0
+        return owned - owed
     }
 
     private var nisab: Double { nisabThreshold ?? 0 }
