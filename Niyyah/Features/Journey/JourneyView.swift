@@ -50,6 +50,7 @@ struct JourneyView: View {
                 case .tasbih: TasbihCounterView()
                 case .zakat: ZakatCalculatorView()
                 case .learn: LearnView()
+                case .quran: QuranView()
                 }
             }
         }
@@ -157,6 +158,14 @@ struct JourneyView: View {
                     tint: NiyyahColor.emerald
                 )
             }
+            NavigationLink(value: JourneyRoute.quran) {
+                seasonalRow(
+                    symbol: "book.pages",
+                    title: "Quran",
+                    subtitle: "Read and listen, by surah",
+                    tint: NiyyahColor.accent
+                )
+            }
             NavigationLink(value: JourneyRoute.tasbih) {
                 seasonalRow(
                     symbol: "circle.grid.cross",
@@ -204,7 +213,7 @@ struct JourneyView: View {
 }
 
 enum JourneyRoute: Hashable {
-    case ramadan, travel, reflections, tasbih, zakat, learn
+    case ramadan, travel, reflections, tasbih, zakat, learn, quran
 }
 
 /// One gentle insight row; maps the analytics `kind` to warm, localized wording.

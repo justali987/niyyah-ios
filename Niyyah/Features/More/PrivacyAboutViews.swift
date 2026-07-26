@@ -16,6 +16,8 @@ struct PrivacyView: View {
                              "Turn off prayer logging any time. Times, Qibla and reminders keep working — only the pattern insights pause.")
                 privacyPoint("hand.raised", "No ads, no analytics SDKs, no tracking",
                              "Niyyah has no advertising, no third-party trackers, and no attention-grabbing feed.")
+                privacyPoint("book.pages", "The Quran section needs the internet",
+                             "Everything else in Niyyah works fully offline. Opening a surah fetches its text, translation and recitation from a free public Quran API (alquran.cloud) — the only network request Niyyah makes beyond location. No account, prayer log, or personal data is attached to that request.")
             }
             .padding(Spacing.screenMargin)
         }
