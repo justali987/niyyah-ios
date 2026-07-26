@@ -14,8 +14,6 @@ struct PhotoBackedCard<Content: View>: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             photo
-                .resizable()
-                .aspectRatio(contentMode: .fill)
 
             LinearGradient(
                 colors: [.clear, .black.opacity(0.75)],
@@ -39,6 +37,8 @@ struct PhotoBackedCard<Content: View>: View {
         if let url = Bundle.main.url(forResource: photoAssetName, withExtension: "jpg"),
            let uiImage = UIImage(contentsOfFile: url.path) {
             Image(uiImage: uiImage)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
         } else {
             // Missing/renamed asset — a flat fallback rather than a crash or a blank card.
             Rectangle().fill(NiyyahColor.surfaceElevated)
