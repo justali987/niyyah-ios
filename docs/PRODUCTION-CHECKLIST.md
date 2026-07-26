@@ -76,15 +76,37 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
 - 🟡 First launch with location denied → manual city → later granted.
 - 🟡 Compass calibration flow and interference messaging in a real magnetic environment.
 
-## 10. Nice-to-have, deliberately out of MVP scope
+## 10. Monetization — ✅ **decided: free at launch, no ads, no subscription**
 
-- Quran / adhkar module (kept out to avoid a bloated "everything Islamic" app).
+- ✅ No ads, no in-app purchases, no subscriptions exist in the codebase today — nothing to remove.
+- ✅ Zakat calculator is a deliberate zero-margin trust instrument, not a revenue feature (matches
+  the same reasoning documented for the calculator itself).
+- 🟡 A B2B2C model (mall/property operators, employers, Islamic banks paying for placement/
+  sponsorship — not consumer ads) was scoped from business-development notes but explicitly deferred:
+  paying sponsors want evidence of real usage first, which a pre-launch app doesn't have yet. Revisit
+  after there's a real user base to make that pitch credible, not before. Outreach relationship-
+  building (mosque networks, one mall contact, one bank contact) can start in parallel at any time —
+  it costs nothing and takes months regardless of app maturity.
+- 🟡 Competitive note worth remembering when this is revisited: neither "ad-free/no data selling"
+  nor "prayer-space finder" is a unique wedge — a teardown of Muslim Pro, Athan Pro, and IslamicFinder's
+  Athan app found competitors already claim or ship both. Execution quality and content-sourcing rigor
+  (every hadith/dhikr cited, authenticity grading disclosed) are the more defensible differentiators.
+
+## 11. Nice-to-have, deliberately out of MVP scope
+
 - iCloud sync of logs/reflections (currently local-only by design; would need a privacy decision).
 - iPad layouts (project is iPhone-only for launch; layouts are adaptive, so it's a small step).
 - Apple Watch companion.
+- Guided post-prayer dhikr counter tied to logging a prayer (the standalone Tasbih counter shipped
+  instead); a compassionate missed-prayer/qada tracker.
 
 ---
 
 ### Summary
 
-**Ship-ready as an engineering foundation:** architecture, design system, Today/Qibla/Journey/More, onboarding, widgets, intents, tests, and CI. **Blocking for public release:** independent verification of prayer-time accuracy (§1) and a qualified Islamic-content review (§2), plus signing/store setup (§5).
+**Ship-ready as an engineering foundation:** architecture, design system, Today/Qibla/Journey/More,
+onboarding, widgets, intents, tests, CI, plus a companion layer (Quran reader, Zakat calculator, Tasbih
+counter, 99 Names/foundations primer, nearby mosque/musalla finder) and a sourced hadith/adhkar library.
+**Blocking for public release:** independent verification of prayer-time accuracy (§1), a qualified
+Islamic-content review (§2) — now covering the expanded content too — proper licensing for the bundled
+athan audio clips (still using unlicensed test clips), and signing/store setup (§5).
