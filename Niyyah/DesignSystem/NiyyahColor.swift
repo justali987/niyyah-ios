@@ -18,56 +18,77 @@ enum NiyyahColor {
         UIColor(red: r, green: g, blue: b, alpha: a)
     }
 
-    // MARK: - Surfaces (warm neutral in light; midnight in dark)
+    /// Builds a colour from 0–255 channel values, matching how the design handoff specifies them.
+    private static func hex(_ r: Int, _ g: Int, _ b: Int, _ a: Double = 1) -> UIColor {
+        UIColor(red: Double(r) / 255, green: Double(g) / 255, blue: Double(b) / 255, alpha: a)
+    }
+
+    /// The handoff's ink colour, `#12151a` — several of its tokens are this at a set opacity rather
+    /// than distinct colours, so they're derived from it here too.
+    private static let ink = (r: 18, g: 21, b: 26)
+    private static func inkAlpha(_ alpha: Double) -> UIColor { hex(ink.r, ink.g, ink.b, alpha) }
+
+    // MARK: - Surfaces
+    //
+    // Light values are the exact tokens from the Today/Qibla design handoff. Dark values are the
+    // app's originals, deliberately kept: the handoff is light-mode only and explicitly says not to
+    // invent dark mode, and Niyyah is opened before Fajr and after Isha, so losing dark mode to match
+    // a light-only spec would be a real regression. Revisit when dark is designed.
 
     static let canvas = adaptive(
-        light: rgb(0.965, 0.953, 0.933),   // warm paper
+        light: hex(242, 239, 233),         // #f2efe9 — handoff "Ground"
         dark: rgb(0.043, 0.063, 0.106)     // deep midnight
     )
 
     static let surface = adaptive(
-        light: rgb(0.996, 0.988, 0.973),   // warm white card
+        light: hex(253, 252, 250),         // #fdfcfa — handoff "Surface"
         dark: rgb(0.082, 0.106, 0.157)
     )
 
     static let surfaceElevated = adaptive(
-        light: rgb(0.933, 0.918, 0.890),
+        light: hex(236, 238, 243),         // #eceef3 — handoff "Navy tint (subtle)"
         dark: rgb(0.118, 0.149, 0.212)
     )
 
     static let hairline = adaptive(
-        light: rgb(0, 0, 0, 0.07),
+        light: inkAlpha(0.07),             // handoff "Divider"
         dark: rgb(1, 1, 1, 0.09)
     )
 
     // MARK: - Text
 
     static let textPrimary = adaptive(
-        light: rgb(0.106, 0.102, 0.090),
+        light: hex(ink.r, ink.g, ink.b),   // #12151a
         dark: rgb(0.949, 0.933, 0.906)
     )
 
     static let textSecondary = adaptive(
-        light: rgb(0.412, 0.392, 0.353),
+        light: inkAlpha(0.5),
         dark: rgb(0.663, 0.643, 0.596)
     )
 
     static let textTertiary = adaptive(
-        light: rgb(0.569, 0.545, 0.502),
+        light: inkAlpha(0.45),
         dark: rgb(0.478, 0.463, 0.427)
     )
 
     // MARK: - Accent (deep midnight blue)
 
     static let accent = adaptive(
-        light: rgb(0.153, 0.271, 0.443),
+        light: hex(36, 69, 122),           // #24457a — handoff "Navy"
         dark: rgb(0.404, 0.549, 0.788)
     )
 
     /// A tinted fill for accent chips / selected rows (accent at low opacity, mode-aware).
     static let accentSoft = adaptive(
-        light: rgb(0.153, 0.271, 0.443, 0.10),
+        light: hex(221, 227, 239),         // #dde3ef — handoff "Navy tint"
         dark: rgb(0.404, 0.549, 0.788, 0.16)
+    )
+
+    /// The faint stroke used for the decorative eight-point star behind the countdown dial.
+    static let starOutline = adaptive(
+        light: hex(213, 218, 228),         // #d5dae4
+        dark: rgb(0.404, 0.549, 0.788, 0.30)
     )
 
     /// Text/icon colour that sits on top of a solid `accent` fill.
@@ -76,12 +97,12 @@ enum NiyyahColor {
     // MARK: - Emerald (presence / completed prayers)
 
     static let emerald = adaptive(
-        light: rgb(0.129, 0.451, 0.345),
+        light: hex(46, 125, 91),           // #2e7d5b — handoff "Sage"
         dark: rgb(0.353, 0.706, 0.573)
     )
 
     static let emeraldSoft = adaptive(
-        light: rgb(0.129, 0.451, 0.345, 0.12),
+        light: hex(227, 237, 231),         // #e3ede7 — handoff "Sage tint"
         dark: rgb(0.353, 0.706, 0.573, 0.16)
     )
 

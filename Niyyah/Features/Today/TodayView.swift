@@ -1,9 +1,18 @@
 import SwiftUI
 import SwiftData
 
-/// Tab 1. Everything useful within a second of opening: date + location, the live next-prayer hero,
-/// a discreet Prepare card, and the day's timeline with one-tap logging. Composed from small,
-/// independently-previewable pieces.
+/// Tab 1, built to design option **1b — "Today, one glance"**: a countdown dial made from the brand's
+/// eight-point star, the five prayers as a compact band beneath it, and a single Prepare card. The
+/// screen answers one question — what is the next prayer and how long do I have — and everything else
+/// is one tap away.
+///
+/// Deliberate departures from the earlier layout, all from the handoff:
+/// - the countdown never renders as `HH:MM` and ticks per minute, not per second;
+/// - Prepare is the only card, rather than competing with a countdown card for the top of the screen;
+/// - exactly one prayer is marked as the present one (the band's "next"), instead of a "Now" label and
+///   a next-prayer badge disagreeing about which prayer that is;
+/// - the Hadith of the Day card moved to Journey — the handoff's Today has no such card, and Journey
+///   isn't covered by this design.
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @State private var activeSheet: TodaySheet?
@@ -14,7 +23,7 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: Spacing.lg) {
+                VStack(spacing: 0) {
                     TodayHeader(
                         location: settings.effectiveLocation,
                         isTravelling: settings.isTravelling,
@@ -24,53 +33,49 @@ struct TodayView: View {
 
                     if model.athan.isPlaying {
                         athanPlayingBanner
+                            .padding(.top, Spacing.md)
                     }
 
-                    NextPrayerHero(
+                    CountdownDial(
                         snapshotAt: { provider.snapshot(at: $0) },
                         timeZone: settings.effectiveLocation.timeZone,
                         locale: settings.locale
                     )
+                    .padding(.top, 20)
 
-                    if usingPlaceholderLocation {
-                        setLocationCard
-                    }
-
-                    if settings.prepareCardEnabled {
-                        PrepareCard(
-                            snapshotAt: { provider.snapshot(at: $0) },
+                    // The band and the dial must agree on which prayer is "next", so both derive it
+                    // from the same snapshot rather than computing it independently.
+                    TimelineView(.everyMinute) { context in
+                        PrayerBand(
+                            timetable: provider.todayTimetable,
                             timeZone: settings.effectiveLocation.timeZone,
-                            onStartFocus: { model.shouldStartFocus = true }
+                            locale: settings.locale,
+                            nextPrayer: provider.snapshot(at: context.date).next.prayer,
+                            now: context.date,
+                            onSelect: { activeSheet = .log($0) }
                         )
                     }
 
-                    NiyyahSection(title: "Today's prayers") {
-                        // A minute tick keeps the "Now" highlight and past/upcoming styling current.
-                        TimelineView(.periodic(from: .now, by: 60)) { context in
-                            PrayerTimelineCard(
-                                timetable: provider.todayTimetable,
-                                timeZone: settings.effectiveLocation.timeZone,
-                                locale: settings.locale,
-                                now: context.date,
-                                trackingEnabled: settings.trackingEnabled,
-                                onSelect: { activeSheet = .log($0) },
-                                onQuickLog: quickLog
-                            )
-                        }
+                    if usingPlaceholderLocation {
+                        setLocationCard.padding(.top, Spacing.lg)
                     }
 
-                    if settings.hadithOfDayEnabled {
-                        NiyyahSection(title: "Hadith of the day") {
-                            HadithCard(hadith: HadithLibrary.ofTheDay(for: Date()))
-                        }
-                    }
+                    PrepareCard(
+                        snapshotAt: { provider.snapshot(at: $0) },
+                        timeZone: settings.effectiveLocation.timeZone,
+                        onStartFocus: { model.shouldStartFocus = true }
+                    )
+                    .padding(.top, 26)
 
                     if !settings.trackingEnabled {
-                        trackingOffNote
+                        trackingOffNote.padding(.top, Spacing.lg)
                     }
+
+                    // Reserves room for the tab bar so the last element always clears it.
+                    Color.clear.frame(height: 100)
                 }
-                .padding(.horizontal, Spacing.screenMargin)
-                .padding(.vertical, Spacing.md)
+                .padding(.horizontal, 20)
+                .padding(.top, Spacing.md)
             }
             .background(NiyyahColor.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -141,17 +146,6 @@ struct TodayView: View {
             .font(NiyyahFont.caption)
             .foregroundStyle(NiyyahColor.textTertiary)
             .frame(maxWidth: .infinity, alignment: .center)
-    }
-
-    private func quickLog(_ prayer: Prayer) {
-        let time = provider.todayTimetable.time(for: prayer)
-        model.journal?.log(
-            prayer,
-            prayerDate: time,
-            status: .onTime,
-            travelling: settings.isTravelling
-        )
-        Haptics.success()
     }
 }
 

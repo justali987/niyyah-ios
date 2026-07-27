@@ -36,7 +36,8 @@ public enum PrayerTimeFormatter {
         return "\(minutes)m"
     }
 
-    /// "01:23:45" precise countdown for the live hero timer.
+    /// "01:23:45" precise countdown, seconds included. Only for the Prayer Focus session timer, where
+    /// a ticking clock is the point. **Not** for the Today hero — see `unitCountdown`.
     public static func preciseCountdown(_ interval: TimeInterval) -> String {
         let clamped = Int(max(0, interval))
         let hours = clamped / 3600
@@ -46,5 +47,24 @@ public enum PrayerTimeFormatter {
             return String(format: "%d:%02d:%02d", hours, minutes, seconds)
         }
         return String(format: "%d:%02d", minutes, seconds)
+    }
+
+    /// A countdown that always carries its units — "1 h 04 m", "04 m", or "less than a minute".
+    ///
+    /// Never colon-separated, deliberately. The Today hero previously rendered `preciseCountdown`
+    /// directly above the prayer's wall-clock time, so the screen showed two colon-separated numbers
+    /// stacked ("1:04:32" over "at 8:33 PM") where one was a duration and one a time of day — genuinely
+    /// ambiguous at a glance. Unit letters remove the ambiguity without needing a label.
+    public static func unitCountdown(_ interval: TimeInterval) -> String {
+        let totalMinutes = Int(max(0, interval) / 60)
+        if totalMinutes < 1 {
+            return String(localized: "less than a minute")
+        }
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        if hours > 0 {
+            return String(format: "%d h %02d m", hours, minutes)
+        }
+        return String(format: "%d m", minutes)
     }
 }

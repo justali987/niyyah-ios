@@ -34,6 +34,29 @@ struct EightPointStar: Shape {
     }
 }
 
+/// The eight-point star as the Today/Qibla design handoff draws it: two rounded squares, one rotated
+/// 45°, stroked rather than filled. Softer and airier than `EightPointStar`'s sharp 16-vertex polygon,
+/// which is why the handoff uses this form at large sizes (the countdown dial, the qibla needle tip)
+/// while the polygon still suits small solid marks.
+struct EightPointStarOutline: View {
+    var lineWidth: CGFloat = 2
+    var cornerRadius: CGFloat = 36
+    var tint: Color = NiyyahColor.starOutline
+
+    var body: some View {
+        ZStack {
+            square
+            square.rotationEffect(.degrees(45))
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var square: some View {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .strokeBorder(tint, lineWidth: lineWidth)
+    }
+}
+
 /// A crescent moon — drawn as one circle minus an offset second circle, not a literal illustration.
 /// The lunar crescent is one of Islam's most immediate visual associations (the Hijri calendar,
 /// Ramadan's start/end by moon sighting), so it's used where that association is actually relevant

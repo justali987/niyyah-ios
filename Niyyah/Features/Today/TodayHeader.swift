@@ -23,36 +23,29 @@ struct TodayHeader: View {
         HijriCalendarKit.hijriDate(for: now, timeZone: location.timeZone)
     }
 
+    /// The 1b handoff's "meta row": both dates on one quiet line, and the city as plain navy text with
+    /// a navigation glyph — no pill and no surface. The dial below is the only thing on this screen
+    /// asking for attention, so the chrome above it gets out of the way.
     var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(gregorianString)
-                    .font(NiyyahFont.cardTitle)
-                    .foregroundStyle(NiyyahColor.textPrimary)
-                Text("\(hijri.mediumString) AH")
-                    .font(NiyyahFont.caption)
-                    .foregroundStyle(NiyyahColor.textSecondary)
-            }
-            .accessibilityElement(children: .combine)
+        HStack(alignment: .firstTextBaseline) {
+            Text("\(gregorianString) · \(hijri.mediumString)")
+                .font(.system(size: 14))
+                .foregroundStyle(NiyyahColor.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityLabel("\(gregorianString), \(hijri.mediumString) AH")
 
-            Spacer()
+            Spacer(minLength: Spacing.xs)
 
             Button(action: onTapLocation) {
-                HStack(spacing: Spacing.xxs) {
+                HStack(spacing: 5) {
                     Image(systemName: isTravelling ? "airplane" : (location.isManual ? "mappin.circle.fill" : "location.fill"))
-                        .font(.system(size: 12))
+                        .font(.system(size: 13))
                     Text(location.placeName)
-                        .font(NiyyahFont.caption)
+                        .font(.system(size: 14, weight: .semibold))
                         .lineLimit(1)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(NiyyahColor.textTertiary)
                 }
-                .padding(.vertical, Spacing.xs)
-                .padding(.horizontal, Spacing.sm)
-                .background(NiyyahColor.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(NiyyahColor.hairline, lineWidth: 1))
-                .foregroundStyle(NiyyahColor.textSecondary)
+                .foregroundStyle(NiyyahColor.accent)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Location \(location.placeName). Adjust calculation method and location")

@@ -22,23 +22,27 @@ struct PrepareCard: View {
         }
     }
 
+    /// Styled to the 1b handoff spec, where this is the only card on the Today screen — hence the
+    /// exact sizes rather than the generic `NiyyahCard` treatment it used when it was competing with
+    /// a countdown card for attention.
     @ViewBuilder
     private func card(for snapshot: TimelineSnapshot, remaining: TimeInterval) -> some View {
         let prayer = snapshot.next.prayer
-        NiyyahCard {
-            HStack(spacing: Spacing.sm) {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 12) {
                 ZStack {
-                    Circle().fill(NiyyahColor.emeraldSoft).frame(width: 40, height: 40)
+                    Circle().fill(NiyyahColor.emeraldSoft).frame(width: 32, height: 32)
                     Image(systemName: "sparkles")
+                        .font(.system(size: 15))
                         .foregroundStyle(NiyyahColor.emerald)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Prepare for \(Text(prayer.displayNameKey))")
-                        .font(NiyyahFont.cardTitle)
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(NiyyahColor.textPrimary)
                     Text(suggestion(for: prayer))
-                        .font(NiyyahFont.caption)
+                        .font(.system(size: 14))
                         .foregroundStyle(NiyyahColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -46,16 +50,29 @@ struct PrepareCard: View {
                 Spacer(minLength: Spacing.xs)
 
                 Text(PrayerTimeFormatter.countdown(remaining))
-                    .font(NiyyahFont.captionStrong)
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(NiyyahColor.emerald)
             }
 
             Button(action: onStartFocus) {
-                Label("Begin a quiet moment", systemImage: "moon.circle")
+                HStack(spacing: 9) {
+                    Image(systemName: "moon")
+                        .font(.system(size: 18))
+                    Text("Begin a quiet moment")
+                        .font(.system(size: 16, weight: .semibold))
+                }
+                .foregroundStyle(NiyyahColor.emerald)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(NiyyahColor.emeraldSoft, in: Capsule())
             }
-            .buttonStyle(SecondaryButtonStyle(tint: NiyyahColor.emerald))
-            .padding(.top, Spacing.xs)
+            .buttonStyle(.plain)
         }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(NiyyahColor.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.05), radius: 2, x: 0, y: 1)
         .accessibilityElement(children: .combine)
     }
 

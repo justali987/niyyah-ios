@@ -27,6 +27,15 @@ struct JourneyView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Spacing.lg) {
+                    // Moved here from Today: the 1b Today design is a dial, a band and one card, with
+                    // no room for a hadith. Journey isn't covered by that design, and this is the tab
+                    // for the slower, reflective content anyway.
+                    if settings.hadithOfDayEnabled {
+                        NiyyahSection(title: "Hadith of the day") {
+                            HadithCard(hadith: HadithLibrary.ofTheDay(for: Date()))
+                        }
+                    }
+
                     reflectionCard
 
                     if settings.trackingEnabled {

@@ -150,3 +150,8 @@
 "Tools" = "أدوات";
 "Seasons" = "المواسم";
 "Learn & look back" = "تعلّم وتأمّل";
+
+/* Today redesign (1b) */
+"NEXT PRAYER" = "الصلاة القادمة";
+"less than a minute" = "أقل من دقيقة";
+"Begin a quiet moment" = "ابدأ لحظة هدوء";
