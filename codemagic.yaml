@@ -108,9 +108,13 @@ workflows:
           xcode-project use-profiles
       - name: Build a signed IPA
         script: |
+          # Output is teed to a log so the status step below can quote the first compiler error back
+          # to GitHub. `pipefail` is essential here — without it the pipeline's exit code would be
+          # tee's (always 0) and a failed build would be reported as a success.
+          set -o pipefail
           xcode-project build-ipa \
             --project "$XCODE_PROJECT" \
-            --scheme "$XCODE_SCHEME"
+            --scheme "$XCODE_SCHEME" 2>&1 | tee /tmp/niyyah_build.log
 
     artifacts:
       - build/ios/ipa/*.ipa
@@ -141,20 +145,49 @@ workflows:
             fi
 
             # CM_BUILD_STEP_STATUS is "success" only when every build script above succeeded.
-            if [ "$CM_BUILD_STEP_STATUS" = "success" ]; then
-              STATE="success"
-              DESCRIPTION="Codemagic build succeeded"
-            else
-              STATE="failure"
-              DESCRIPTION="Codemagic build failed — see the Codemagic log"
-            fi
+            #
+            # On failure the first compiler error is put into the status *description* rather than a
+            # generic "build failed". GitHub caps that field at 140 characters, but one truncated
+            # "File.swift:12:5: error: ..." line is usually enough to identify and fix the problem
+            # without anyone opening the Codemagic UI and retyping it. The description is the only
+            # channel available: posting a fuller log as a commit comment would need Contents write
+            # access, and this token is deliberately scoped to commit statuses alone.
+            python3 - "$CM_BUILD_STEP_STATUS" "$CM_COMMIT" "$CM_BUILD_URL" <<'PY'
+            import json, os, re, subprocess, sys
 
-            curl -sS -X POST \
-              -H "Authorization: Bearer $GITHUB_STATUS_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/justali987/niyyah-ios/statuses/$CM_COMMIT" \
-              -d "{\"state\":\"$STATE\",\"context\":\"codemagic/build\",\"description\":\"$DESCRIPTION\",\"target_url\":\"$CM_BUILD_URL\"}" \
-              -o /dev/null -w "GitHub status POST -> HTTP %{http_code}\n"
+            step_status, commit, build_url = sys.argv[1], sys.argv[2], sys.argv[3]
+            state = "success" if step_status == "success" else "failure"
+
+            if state == "success":
+                description = "Codemagic build succeeded"
+            else:
+                description = "Codemagic build failed - see the Codemagic log"
+                try:
+                    with open("/tmp/niyyah_build.log", errors="replace") as handle:
+                        for line in handle:
+                            if re.search(r"\berror:", line):
+                                # Drop the long absolute runner path, keep File.swift:line:col: error:
+                                description = re.sub(r"^.*/(?=[^/]+\.swift)", "", line.strip())
+                                break
+                except FileNotFoundError:
+                    pass
+
+            payload = json.dumps({
+                "state": state,
+                "context": "codemagic/build",
+                "description": description[:140],
+                "target_url": build_url,
+            })
+
+            subprocess.run([
+                "curl", "-sS", "-X", "POST",
+                "-H", f"Authorization: Bearer {os.environ['GITHUB_STATUS_TOKEN']}",
+                "-H", "Accept: application/vnd.github+json",
+                f"https://api.github.com/repos/justali987/niyyah-ios/statuses/{commit}",
+                "-d", payload,
+                "-o", "/dev/null", "-w", "GitHub status POST -> HTTP %{http_code}\n",
+            ], check=True)
+            PY
 
       app_store_connect:
         auth: integration

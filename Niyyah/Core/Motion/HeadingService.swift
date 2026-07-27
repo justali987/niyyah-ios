@@ -109,7 +109,10 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
 
     /// How much each new reading moves the average. Low enough to kill jitter, high enough that the
     /// needle still tracks a deliberate turn without feeling laggy.
-    @ObservationIgnored private static let smoothingFactor = 0.15
+    ///
+    /// No `@ObservationIgnored` on the static: the `@Observable` macro only rewrites *instance* stored
+    /// properties, so the attribute is meaningless there — and applying it anyway is a compile error.
+    private static let smoothingFactor = 0.15
     @ObservationIgnored private var smoothedX: Double?
     @ObservationIgnored private var smoothedY: Double?
 
