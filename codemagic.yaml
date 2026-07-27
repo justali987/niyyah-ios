@@ -118,6 +118,44 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
 
     publishing:
+      scripts:
+        # Codemagic does not post anything back to GitHub on its own — a commit built here shows no
+        # status at all on github.com, so the only way to learn whether it compiled is to open the
+        # Codemagic web UI and read the log by hand. This step posts the outcome back as a GitHub
+        # commit status, which makes the result visible through the GitHub API (and on the commit in
+        # the GitHub UI) without needing Codemagic credentials. That matters when GitHub Actions is
+        # unavailable — e.g. the account's macOS minutes are exhausted — and Codemagic is the only
+        # thing actually compiling the project.
+        #
+        # Requires a `GITHUB_STATUS_TOKEN` environment variable in Codemagic (Environment variables →
+        # add to the `signing` group, marked Secure). A fine-grained personal access token scoped to
+        # just this repository with **Commit statuses: Read and write** is enough — it needs no code,
+        # contents or workflow access.
+        #
+        # Guarded so a missing token is skipped quietly rather than failing an otherwise good build.
+        - name: Report build status to GitHub
+          script: |
+            if [ -z "$GITHUB_STATUS_TOKEN" ]; then
+              echo "GITHUB_STATUS_TOKEN not set — skipping GitHub commit status."
+              exit 0
+            fi
+
+            # CM_BUILD_STEP_STATUS is "success" only when every build script above succeeded.
+            if [ "$CM_BUILD_STEP_STATUS" = "success" ]; then
+              STATE="success"
+              DESCRIPTION="Codemagic build succeeded"
+            else
+              STATE="failure"
+              DESCRIPTION="Codemagic build failed — see the Codemagic log"
+            fi
+
+            curl -sS -X POST \
+              -H "Authorization: Bearer $GITHUB_STATUS_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/justali987/niyyah-ios/statuses/$CM_COMMIT" \
+              -d "{\"state\":\"$STATE\",\"context\":\"codemagic/build\",\"description\":\"$DESCRIPTION\",\"target_url\":\"$CM_BUILD_URL\"}" \
+              -o /dev/null -w "GitHub status POST -> HTTP %{http_code}\n"
+
       app_store_connect:
         auth: integration
         # The build still uploads to App Store Connect and appears in TestFlight for *internal*
