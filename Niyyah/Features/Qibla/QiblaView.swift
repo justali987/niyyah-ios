@@ -1,9 +1,9 @@
 import SwiftUI
 import MapKit
 
-/// Tab 2. An original Qibla finder: a live compass (Core Location heading + Core Motion tilt), a
-/// clear confidence state, haptic confirmation on alignment, the exact bearing and distance to
-/// Makkah, and a north-up map as a non-camera fallback. No AR, no borrowed visual language.
+/// Tab 2, built to design **1c — "Qibla, tightened"**: a large title with the accuracy state as a
+/// compact pill (rather than the full-width banner it used to be, which shouted a reassurance nobody
+/// needed to read twice), the compass, a stat pair, a map showing the qibla line, and a single hint.
 struct QiblaView: View {
     @Environment(AppModel.self) private var model
     @State private var wasAligned = false
@@ -14,41 +14,36 @@ struct QiblaView: View {
 
     private var isAligned: Bool {
         guard let heading = model.heading.heading else { return false }
-        return abs(Self.angleDifference(from: heading, to: bearing)) <= 4
+        return abs(QiblaCompass.signedDelta(from: heading, to: bearing)) <= 4
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: Spacing.lg) {
-                    confidenceBanner
+                VStack(alignment: .leading, spacing: 0) {
+                    titleRow
 
-                    CompassView(
+                    QiblaCompass(
                         heading: model.heading.heading ?? 0,
                         qiblaBearing: bearing,
-                        isAligned: isAligned
+                        isHeadingAvailable: confidence != .calibrate && confidence != .unsupported
                     )
-                    .frame(maxWidth: 320)
-                    .frame(height: 320)
-                    .opacity(needsCalibration ? 0.4 : 1)
-                    .overlay {
-                        if needsCalibration {
-                            calibrateOverlay
-                        }
-                    }
+                    .padding(.top, 12)
 
-                    statsRow
+                    statPair.padding(.top, 8)
 
                     QiblaMapCard(coordinate: coordinates, bearing: bearing)
+                        .padding(.top, 10)
 
-                    guidance
+                    hintLine.padding(.top, 12)
+
+                    Color.clear.frame(height: 100)
                 }
-                .padding(.horizontal, Spacing.screenMargin)
-                .padding(.vertical, Spacing.md)
+                .padding(.horizontal, 20)
+                .padding(.top, 24)
             }
             .background(NiyyahColor.canvas.ignoresSafeArea())
-            .navigationTitle("Qibla")
-            .navigationBarTitleDisplayMode(.large)
+            .toolbar(.hidden, for: .navigationBar)
         }
         .onAppear { model.heading.start() }
         .onDisappear { model.heading.stop() }
@@ -56,26 +51,30 @@ struct QiblaView: View {
         .task { await watchForStuckCalibration() }
     }
 
-    /// If accuracy stays invalid/uncalibrated for several seconds straight, nudge CoreLocation with a
-    /// fresh heading session rather than leaving the user staring at a dimmed, unexplained dial —
-    /// see `HeadingService.restart()`. Runs only while this view is on screen; cancelled automatically
-    /// on disappear since it's a SwiftUI `.task`.
-    private func watchForStuckCalibration() async {
-        var stuckSeconds = 0
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(1))
-            if needsCalibration {
-                stuckSeconds += 1
-                if stuckSeconds == 6 {
-                    model.heading.restart()
-                }
-            } else {
-                stuckSeconds = 0
-            }
-        }
-    }
+    // MARK: - Title + accuracy
 
-    // MARK: - Confidence
+    private var titleRow: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Qibla")
+                .font(.system(size: 34, weight: .bold))
+                .tracking(-1)
+                .foregroundStyle(NiyyahColor.textPrimary)
+
+            Spacer(minLength: Spacing.xs)
+
+            HStack(spacing: 6) {
+                Image(systemName: confidence.symbol)
+                    .font(.system(size: 14))
+                Text(confidence.title)
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(confidence.tint)
+            .padding(.vertical, 7)
+            .padding(.horizontal, 13)
+            .background(confidence.tint.opacity(0.12), in: Capsule())
+        }
+        .padding(.horizontal, 4)
+    }
 
     private enum Confidence {
         case good, interference, calibrate, unsupported
@@ -83,20 +82,20 @@ struct QiblaView: View {
         var title: LocalizedStringKey {
             switch self {
             case .good: "Good accuracy"
-            case .interference: "Move away from metal or electronics"
-            case .calibrate: "Calibrate your compass"
-            case .unsupported: "Compass unavailable on this device"
+            case .interference: "Move away from metal"
+            case .calibrate: "Calibrate — move in a figure of eight"
+            case .unsupported: "Compass unavailable"
             }
         }
         var symbol: String {
             switch self {
-            case .good: "checkmark.circle.fill"
+            case .good: "checkmark"
             case .interference: "exclamationmark.triangle.fill"
             case .calibrate: "gauge.with.dots.needle.bottom.50percent"
             case .unsupported: "location.slash"
             }
         }
-        var color: Color {
+        var tint: Color {
             switch self {
             case .good: NiyyahColor.emerald
             case .interference, .calibrate: NiyyahColor.warning
@@ -113,67 +112,42 @@ struct QiblaView: View {
         return .good
     }
 
-    /// Dim the dial and show the figure-8 hint whenever the reading isn't trustworthy yet — not just
-    /// on the very first (nil) reading. Previously this only covered `heading == nil`, so once a
-    /// reading arrived the dial stayed at full confidence even while `headingAccuracy` reported an
-    /// invalid/uncalibrated value, silently pointing the wrong way.
     private var needsCalibration: Bool { confidence == .calibrate }
 
-    private var confidenceBanner: some View {
-        HStack(spacing: Spacing.xs) {
-            Image(systemName: confidence.symbol).foregroundStyle(confidence.color)
-            Text(confidence.title)
-                .font(NiyyahFont.callout)
+    // MARK: - Stats, map, hint
+
+    private var statPair: some View {
+        HStack(spacing: 10) {
+            stat(label: "From north", value: "\(Int(bearing.rounded()))°")
+            stat(label: "To Makkah", value: distanceString)
+        }
+    }
+
+    private func stat(label: LocalizedStringKey, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.system(size: 13))
+                .foregroundStyle(NiyyahColor.textSecondary)
+            Text(value)
+                .font(.system(size: 20, weight: .bold).monospacedDigit())
                 .foregroundStyle(NiyyahColor.textPrimary)
-            Spacer()
-        }
-        .padding(Spacing.sm)
-        .background(confidence.color.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
-    }
-
-    private var calibrateOverlay: some View {
-        VStack(spacing: Spacing.xs) {
-            Image(systemName: "figure.walk.motion")
-                .font(.system(size: 26))
-                .foregroundStyle(NiyyahColor.textSecondary)
-            Text("Move your phone in a figure-8")
-                .font(NiyyahFont.caption)
-                .foregroundStyle(NiyyahColor.textSecondary)
-        }
-    }
-
-    private var statsRow: some View {
-        HStack(spacing: Spacing.md) {
-            stat(value: "\(Int(bearing.rounded()))°", label: "From north", symbol: "location.north.line")
-            stat(value: distanceString, label: "To Makkah", symbol: "arrow.up.forward")
-        }
-    }
-
-    private func stat(value: String, label: LocalizedStringKey, symbol: String) -> some View {
-        NiyyahCard {
-            VStack(alignment: .leading, spacing: 2) {
-                Label { Text(label) } icon: { Image(systemName: symbol) }
-                    .font(NiyyahFont.caption)
-                    .foregroundStyle(NiyyahColor.textSecondary)
-                Text(value)
-                    .font(.system(.title2, design: .rounded).weight(.semibold).monospacedDigit())
-                    .foregroundStyle(NiyyahColor.textPrimary)
-            }
-        }
-    }
-
-    private var guidance: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            if model.heading.deviceTilt > 35 {
-                Label("Lay the phone flat for a steadier reading.", systemImage: "gyroscope")
-                    .font(NiyyahFont.caption)
-                    .foregroundStyle(NiyyahColor.warning)
-            }
-            Text("Hold your phone flat and turn slowly until the pointer meets the top marker. You'll feel a gentle tap when you're facing the Qibla.")
-                .font(NiyyahFont.caption)
-                .foregroundStyle(NiyyahColor.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .background(NiyyahColor.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private var hintLine: some View {
+        HStack(spacing: 8) {
+            Image(systemName: model.heading.deviceTilt > 35 ? "gyroscope" : "info.circle")
+                .font(.system(size: 14))
+                .foregroundStyle(NiyyahColor.textPrimary.opacity(0.4))
+            Text("Lay the phone flat for a steadier reading.")
+                .font(.system(size: 13))
+                .foregroundStyle(NiyyahColor.textTertiary)
+        }
+        .padding(.horizontal, 4)
     }
 
     private var distanceString: String {
@@ -184,6 +158,8 @@ struct QiblaView: View {
         return "\(number) km"
     }
 
+    // MARK: - Behaviour
+
     private func evaluateAlignment() {
         let aligned = isAligned
         if aligned && !wasAligned {
@@ -192,17 +168,24 @@ struct QiblaView: View {
         wasAligned = aligned
     }
 
-    /// Smallest signed angle (−180…180) to rotate from `from` to `to`.
-    static func angleDifference(from: Double, to: Double) -> Double {
-        var diff = (to - from).truncatingRemainder(dividingBy: 360)
-        if diff > 180 { diff -= 360 }
-        if diff < -180 { diff += 360 }
-        return diff
+    /// If accuracy stays invalid for several seconds, nudge CoreLocation with a fresh heading session
+    /// rather than leaving the user staring at a disabled needle — see `HeadingService.restart()`.
+    private func watchForStuckCalibration() async {
+        var stuckSeconds = 0
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            if needsCalibration {
+                stuckSeconds += 1
+                if stuckSeconds == 6 { model.heading.restart() }
+            } else {
+                stuckSeconds = 0
+            }
+        }
     }
 }
 
-/// North-up map fallback: the user's position with a fixed arrow pointing along the Qibla bearing.
-/// Non-interactive and camera-free — a calm secondary aid when the compass is uncertain.
+/// North-up map with the qibla drawn as an actual line from the user's position, replacing the
+/// free-floating arrow that used to sit over the map without being anchored to anything.
 private struct QiblaMapCard: View {
     let coordinate: Coordinates
     let bearing: Double
@@ -217,30 +200,32 @@ private struct QiblaMapCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            Map(position: $position, interactionModes: []) {
-                Marker("You", systemImage: "location.fill", coordinate: coordinate.clCoordinate)
-                    .tint(NiyyahColor.accent)
-            }
-            .frame(height: 170)
-            .overlay {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(NiyyahColor.emerald)
-                    .shadow(radius: 2)
-                    .rotationEffect(.degrees(bearing))
-                    .allowsHitTesting(false)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                    .strokeBorder(NiyyahColor.hairline, lineWidth: 1)
-            )
-
-            Text("North-up map. The arrow points toward Makkah.")
-                .font(NiyyahFont.caption)
-                .foregroundStyle(NiyyahColor.textTertiary)
+        Map(position: $position, interactionModes: []) {
+            Marker("You", systemImage: "location.fill", coordinate: coordinate.clCoordinate)
+                .tint(NiyyahColor.accent)
+            MapPolyline(coordinates: [coordinate.clCoordinate, qiblaLineEnd])
+                .stroke(NiyyahColor.emerald, lineWidth: 3)
         }
+        .frame(height: 124)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    /// A point a few kilometres along the great circle toward Makkah — far enough to read as a
+    /// direction at this zoom, short enough to stay on screen.
+    private var qiblaLineEnd: CLLocationCoordinate2D {
+        let earthRadius = 6_371_000.0
+        let distance = 4_000.0
+        let angular = distance / earthRadius
+        let bearingRad = bearing * .pi / 180
+        let lat1 = coordinate.latitude * .pi / 180
+        let lon1 = coordinate.longitude * .pi / 180
+
+        let lat2 = asin(sin(lat1) * cos(angular) + cos(lat1) * sin(angular) * cos(bearingRad))
+        let lon2 = lon1 + atan2(
+            sin(bearingRad) * sin(angular) * cos(lat1),
+            cos(angular) - sin(lat1) * sin(lat2)
+        )
+        return CLLocationCoordinate2D(latitude: lat2 * 180 / .pi, longitude: lon2 * 180 / .pi)
     }
 }
 

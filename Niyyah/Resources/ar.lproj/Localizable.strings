@@ -155,3 +155,15 @@
 "NEXT PRAYER" = "الصلاة القادمة";
 "less than a minute" = "أقل من دقيقة";
 "Begin a quiet moment" = "ابدأ لحظة هدوء";
+
+/* Qibla redesign (1c) */
+"You're facing the Qibla" = "أنت تواجه القبلة";
+"turn slightly right" = "استدر قليلاً إلى اليمين";
+"turn slightly left" = "استدر قليلاً إلى اليسار";
+"turn right" = "استدر إلى اليمين";
+"turn left" = "استدر إلى اليسار";
+"Heading unavailable" = "الاتجاه غير متاح";
+"Move away from metal" = "ابتعد عن المعادن";
+"Calibrate — move in a figure of eight" = "عايِر البوصلة — حرّك الهاتف على شكل رقم ٨";
+"Compass unavailable" = "البوصلة غير متاحة";
+"Lay the phone flat for a steadier reading." = "ضع الهاتف مستوياً لقراءة أثبت.";

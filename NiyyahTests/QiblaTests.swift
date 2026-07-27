@@ -36,9 +36,11 @@ final class QiblaTests: XCTestCase {
         }
     }
 
-    func testAngleDifferenceWrapsCorrectly() {
-        XCTAssertEqual(QiblaView.angleDifference(from: 350, to: 10), 20, accuracy: 0.0001)
-        XCTAssertEqual(QiblaView.angleDifference(from: 10, to: 350), -20, accuracy: 0.0001)
-        XCTAssertEqual(QiblaView.angleDifference(from: 90, to: 90), 0, accuracy: 0.0001)
+    /// Moved from `QiblaView.angleDifference` to `QiblaCompass.signedDelta` with the 1c redesign; the
+    /// wrap-around behaviour it guards is unchanged and still what drives the "turn left/right" nudge.
+    func testSignedDeltaWrapsCorrectly() {
+        XCTAssertEqual(QiblaCompass.signedDelta(from: 350, to: 10), 20, accuracy: 0.0001)
+        XCTAssertEqual(QiblaCompass.signedDelta(from: 10, to: 350), -20, accuracy: 0.0001)
+        XCTAssertEqual(QiblaCompass.signedDelta(from: 90, to: 90), 0, accuracy: 0.0001)
     }
 }

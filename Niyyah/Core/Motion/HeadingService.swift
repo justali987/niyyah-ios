@@ -17,6 +17,11 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
     private let motion = CMMotionManager()
 
     /// Degrees clockwise from **true** north (0…360), or nil until a valid reading arrives.
+    ///
+    /// Smoothed, not raw. The magnetometer jitters by a few degrees even when the phone is still, and
+    /// rendering that directly makes the qibla needle visibly twitch — the design handoff calls for
+    /// damping it. Smoothing is done as a vector average (below) rather than on the number itself,
+    /// because averaging degrees naively breaks across the 359°→0° wrap.
     private(set) var heading: Double?
     /// Reading accuracy in degrees; negative means invalid/uncalibrated.
     private(set) var headingAccuracy: Double = -1
@@ -56,6 +61,10 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
         manager.stopUpdatingHeading()
         heading = nil
         headingAccuracy = -1
+        // Drop the smoothing state too, so the first reading after a restart is taken as-is rather
+        // than being averaged against a stale pre-restart direction.
+        smoothedX = nil
+        smoothedY = nil
         manager.startUpdatingHeading()
     }
 
@@ -70,12 +79,39 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
             // Prefer true north (needed for a Qibla bearing measured from true north); fall back to
             // magnetic if true isn't available (e.g. location services off).
             if trueHeading >= 0 {
-                self.heading = trueHeading
+                self.apply(reading: trueHeading)
             } else if magneticHeading >= 0 {
-                self.heading = magneticHeading
+                self.apply(reading: magneticHeading)
             }
         }
     }
+
+    /// Exponential moving average over the heading's unit vector, so the 359°→0° boundary is handled
+    /// correctly (averaging the raw degrees there would swing the needle the long way round the dial).
+    /// The first reading is taken as-is so the needle doesn't visibly ease in from an arbitrary start.
+    private func apply(reading degrees: Double) {
+        let radians = degrees * .pi / 180
+        let x = cos(radians)
+        let y = sin(radians)
+
+        if let smoothedX, let smoothedY {
+            self.smoothedX = smoothedX + Self.smoothingFactor * (x - smoothedX)
+            self.smoothedY = smoothedY + Self.smoothingFactor * (y - smoothedY)
+        } else {
+            smoothedX = x
+            smoothedY = y
+        }
+
+        guard let smoothedX, let smoothedY else { return }
+        let angle = atan2(smoothedY, smoothedX) * 180 / .pi
+        heading = angle < 0 ? angle + 360 : angle
+    }
+
+    /// How much each new reading moves the average. Low enough to kill jitter, high enough that the
+    /// needle still tracks a deliberate turn without feeling laggy.
+    @ObservationIgnored private static let smoothingFactor = 0.15
+    @ObservationIgnored private var smoothedX: Double?
+    @ObservationIgnored private var smoothedY: Double?
 
     /// Let the system present its figure-8 calibration overlay when it decides it's needed.
     nonisolated func locationManagerShouldDisplayHeadingCalibration(_ manager: CLLocationManager) -> Bool {
