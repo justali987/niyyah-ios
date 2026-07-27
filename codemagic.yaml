@@ -144,33 +144,50 @@ workflows:
               exit 0
             fi
 
-            # CM_BUILD_STEP_STATUS is "success" only when every build script above succeeded.
-            #
             # On failure the first compiler error is put into the status *description* rather than a
             # generic "build failed". GitHub caps that field at 140 characters, but one truncated
             # "File.swift:12:5: error: ..." line is usually enough to identify and fix the problem
             # without anyone opening the Codemagic UI and retyping it. The description is the only
             # channel available: posting a fuller log as a commit comment would need Contents write
             # access, and this token is deliberately scoped to commit statuses alone.
-            python3 - "$CM_BUILD_STEP_STATUS" "$CM_COMMIT" "$CM_BUILD_URL" <<'PY'
-            import json, os, re, subprocess, sys
+            python3 - "$CM_COMMIT" "$CM_BUILD_URL" <<'PY'
+            import glob, json, os, re, subprocess, sys
 
-            step_status, commit, build_url = sys.argv[1], sys.argv[2], sys.argv[3]
-            state = "success" if step_status == "success" else "failure"
+            commit, build_url = sys.argv[1], sys.argv[2]
+
+            # Success is decided by whether an IPA actually exists, not by CM_BUILD_STEP_STATUS.
+            # That variable did not hold what this script assumed: a build that completed fine and
+            # produced Niyyah.ipa was still reported to GitHub as a failure, because the comparison
+            # against "success" never matched. An artifact on disk is unambiguous and needs no
+            # undocumented variable to interpret.
+            build_dir = os.environ.get("CM_BUILD_DIR", ".")
+            ipas = glob.glob(os.path.join(build_dir, "build/ios/ipa/*.ipa"))
+            state = "success" if ipas else "failure"
 
             if state == "success":
                 description = "Codemagic build succeeded"
             else:
-                description = "Codemagic build failed - see the Codemagic log"
-                try:
-                    with open("/tmp/niyyah_build.log", errors="replace") as handle:
-                        for line in handle:
-                            if re.search(r"\berror:", line):
-                                # Drop the long absolute runner path, keep File.swift:line:col: error:
-                                description = re.sub(r"^.*/(?=[^/]+\.swift)", "", line.strip())
-                                break
-                except FileNotFoundError:
-                    pass
+                description = "Codemagic build failed - no error: line found in any log"
+                # `xcode-project build-ipa` runs xcodebuild through a formatter, so raw compiler
+                # errors land in /tmp/xcodebuild_logs/ rather than on stdout — searching only the
+                # teed stdout found nothing and reported a useless generic message. Search both,
+                # xcodebuild's own logs first since that's where the real diagnostics are.
+                candidates = sorted(glob.glob("/tmp/xcodebuild_logs/*.log")) + ["/tmp/niyyah_build.log"]
+                found = None
+                for path in candidates:
+                    try:
+                        with open(path, errors="replace") as handle:
+                            for line in handle:
+                                if re.search(r"\berror:", line) and "0 errors" not in line:
+                                    # Drop the long absolute runner path, keep File.swift:line:col:
+                                    found = re.sub(r"^.*/(?=[^/]+\.swift)", "", line.strip())
+                                    break
+                    except OSError:
+                        continue
+                    if found:
+                        break
+                if found:
+                    description = found
 
             payload = json.dumps({
                 "state": state,
