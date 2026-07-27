@@ -107,6 +107,9 @@ struct PersistedSettings: Codable, Equatable {
     /// `NotificationSettingsView`'s "quiet by design" footer); playing the athan over it by default
     /// would work against that.
     var playAthanDuringFocus: Bool
+    /// The Family section's parent-controlled settings. Its own struct (rather than loose fields
+    /// here) because it carries several related knobs and its own forward-compatible decoding.
+    var family: FamilyPreferences
 
     /// Custom decoding so settings JSON persisted before newer fields existed still loads instead of
     /// failing the whole decode (which would silently reset every setting to default — see the
@@ -130,6 +133,7 @@ struct PersistedSettings: Codable, Equatable {
         adhkarWidgetEnabled = try c.decodeIfPresent(Bool.self, forKey: .adhkarWidgetEnabled) ?? true
         hadithOfDayEnabled = try c.decodeIfPresent(Bool.self, forKey: .hadithOfDayEnabled) ?? true
         playAthanDuringFocus = try c.decodeIfPresent(Bool.self, forKey: .playAthanDuringFocus) ?? false
+        family = try c.decodeIfPresent(FamilyPreferences.self, forKey: .family) ?? FamilyPreferences()
     }
 
     init(
@@ -147,7 +151,8 @@ struct PersistedSettings: Codable, Equatable {
         athanEnabled: Bool,
         adhkarWidgetEnabled: Bool = true,
         hadithOfDayEnabled: Bool = true,
-        playAthanDuringFocus: Bool = false
+        playAthanDuringFocus: Bool = false,
+        family: FamilyPreferences = FamilyPreferences()
     ) {
         self.prayer = prayer
         self.notifications = notifications
@@ -164,6 +169,7 @@ struct PersistedSettings: Codable, Equatable {
         self.adhkarWidgetEnabled = adhkarWidgetEnabled
         self.hadithOfDayEnabled = hadithOfDayEnabled
         self.playAthanDuringFocus = playAthanDuringFocus
+        self.family = family
     }
 
     static let `default` = PersistedSettings(

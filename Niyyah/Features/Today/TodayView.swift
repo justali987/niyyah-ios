@@ -67,6 +67,14 @@ struct TodayView: View {
                     )
                     .padding(.top, 26)
 
+                    if settings.familyPreferences.isEnabled {
+                        FamilyCard(
+                            statusMessage: familyStatusMessage,
+                            onOpen: { activeSheet = .family }
+                        )
+                        .padding(.top, Spacing.lg)
+                    }
+
                     if !settings.trackingEnabled {
                         trackingOffNote.padding(.top, Spacing.lg)
                     }
@@ -90,6 +98,8 @@ struct TodayView: View {
                 MethodLocationSheet()
             case .log(let prayer):
                 LogPrayerSheet(prayer: prayer, prayerDate: provider.todayTimetable.time(for: prayer))
+            case .family:
+                FamilyShelfView()
             }
         }
         .onAppear { provider.refresh() }
@@ -105,6 +115,23 @@ struct TodayView: View {
 
     private var usingPlaceholderLocation: Bool {
         settings.home == nil && !settings.isTravelling
+    }
+
+    /// Mirrors `FamilyShelfView`'s availability rules so the card can say what a tap will find.
+    /// Nil means the shelf is open.
+    private var familyStatusMessage: LocalizedStringKey? {
+        let prefs = settings.familyPreferences
+        if prefs.requirePrayerLogged, settings.trackingEnabled,
+           let journal = model.journal, journal.loggedPrayers(forDay: Date()).isEmpty {
+            return "Opens once today's prayer is logged."
+        }
+        if !model.familyWatch.hasTimeLeft(
+            limitMinutes: prefs.dailyLimitMinutes,
+            timeZone: settings.effectiveLocation.timeZone
+        ) {
+            return "Screen time is done for today."
+        }
+        return nil
     }
 
     private var setLocationCard: some View {
@@ -152,11 +179,13 @@ struct TodayView: View {
 private enum TodaySheet: Identifiable, Equatable {
     case methodLocation
     case log(Prayer)
+    case family
 
     var id: String {
         switch self {
         case .methodLocation: "methodLocation"
         case .log(let prayer): "log-\(prayer.rawValue)"
+        case .family: "family"
         }
     }
 }

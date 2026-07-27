@@ -1,0 +1,172 @@
+import XCTest
+@testable import Niyyah
+
+/// Tests for the Family section: the daily-limit ledger (the one rule a parent depends on), the
+/// settings migration, the parent-gate guarantees, and the catalog's integrity.
+final class FamilyTests: XCTestCase {
+
+    // MARK: - Watch ledger
+
+    func testLedgerAccumulatesWithinADay() {
+        var ledger = FamilyWatchLedger.empty
+        ledger = ledger.recording(60, on: "2026-07-27")
+        ledger = ledger.recording(30, on: "2026-07-27")
+        XCTAssertEqual(ledger.secondsWatched, 90)
+        XCTAssertEqual(ledger.remainingSeconds(limitMinutes: 2, on: "2026-07-27"), 30)
+    }
+
+    func testLedgerResetsOnANewDay() {
+        var ledger = FamilyWatchLedger.empty
+        ledger = ledger.recording(900, on: "2026-07-27")
+        XCTAssertFalse(ledger.hasTimeLeft(limitMinutes: 15, on: "2026-07-27"))
+        // Read on the next day: the old total must not carry over.
+        XCTAssertTrue(ledger.hasTimeLeft(limitMinutes: 15, on: "2026-07-28"))
+        XCTAssertEqual(ledger.remainingSeconds(limitMinutes: 15, on: "2026-07-28"), 900)
+    }
+
+    func testLedgerZeroLimitMeansNoLimit() {
+        var ledger = FamilyWatchLedger.empty
+        ledger = ledger.recording(10_000, on: "2026-07-27")
+        XCTAssertTrue(ledger.hasTimeLeft(limitMinutes: 0, on: "2026-07-27"))
+        XCTAssertEqual(ledger.remainingSeconds(limitMinutes: 0, on: "2026-07-27"), .infinity)
+    }
+
+    func testLedgerLoweredLimitNeverGoesNegative() {
+        // A parent lowering the limit below what's already been watched must read as "none left",
+        // not a negative balance that would need to be "paid off" tomorrow.
+        var ledger = FamilyWatchLedger.empty
+        ledger = ledger.recording(1200, on: "2026-07-27")
+        XCTAssertEqual(ledger.remainingSeconds(limitMinutes: 10, on: "2026-07-27"), 0)
+    }
+
+    func testLedgerIgnoresNegativeRecordings() {
+        var ledger = FamilyWatchLedger.empty
+        ledger = ledger.recording(-50, on: "2026-07-27")
+        XCTAssertEqual(ledger.secondsWatched, 0)
+    }
+
+    @MainActor
+    func testTrackerPersistsAndRestoresThroughInjectedDefaults() {
+        let suiteName = "test.niyyah.family.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let tz = TimeZone(identifier: "Asia/Dubai")!
+        let now = Date(timeIntervalSince1970: 1_785_000_000)
+
+        let tracker = FamilyWatchTracker(defaults: defaults)
+        tracker.record(seconds: 120, timeZone: tz, now: now)
+
+        // A fresh tracker over the same defaults (an app relaunch) must see the same total.
+        let relaunched = FamilyWatchTracker(defaults: defaults)
+        XCTAssertEqual(relaunched.remainingSeconds(limitMinutes: 15, timeZone: tz, now: now), 15 * 60 - 120)
+
+        relaunched.resetToday(timeZone: tz, now: now)
+        XCTAssertEqual(relaunched.remainingSeconds(limitMinutes: 15, timeZone: tz, now: now), 15 * 60)
+    }
+
+    // MARK: - Preferences
+
+    func testFamilyPreferencesDefaultsAreConservative() {
+        let prefs = FamilyPreferences()
+        XCTAssertFalse(prefs.isEnabled, "The section must be invisible until a parent enables it")
+        XCTAssertEqual(prefs.dailyLimitMinutes, 15, "Enabling must come with a limit already set, not unlimited")
+        XCTAssertFalse(prefs.requirePrayerLogged)
+    }
+
+    func testPersistedSettingsDecodesWithoutFamilyKey() throws {
+        // Settings JSON persisted before the Family section existed must still decode (same
+        // migration rule as every field added after v1 — see PreferencesTests).
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PersistedSettings.default)) as! [String: Any]
+        XCTAssertNotNil(json.removeValue(forKey: "family"))
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(PersistedSettings.self, from: data)
+        XCTAssertFalse(decoded.family.isEnabled)
+        XCTAssertEqual(decoded.family.dailyLimitMinutes, 15)
+    }
+
+    func testFamilyPreferencesCodableRoundTrip() throws {
+        let prefs = FamilyPreferences(
+            isEnabled: true,
+            dailyLimitMinutes: 30,
+            requirePrayerLogged: true,
+            narrationEnabled: false,
+            ageFilter: .young
+        )
+        let data = try JSONEncoder().encode(prefs)
+        let decoded = try JSONDecoder().decode(FamilyPreferences.self, from: data)
+        XCTAssertEqual(prefs, decoded)
+    }
+
+    // MARK: - Parent gate
+
+    func testParentGateAnswersAlwaysHaveTwoDigits() {
+        // Single-digit answers would be guessable by a child mashing one key; the factor pairs are
+        // chosen so this can't happen. Sampling repeatedly covers every pair in practice.
+        for _ in 0..<200 {
+            let challenge = ParentGateChallenge.random()
+            XCTAssertGreaterThanOrEqual(challenge.answer, 10)
+            XCTAssertLessThanOrEqual(challenge.answer, 99)
+        }
+    }
+
+    func testParentGateQuestionSpellsNumbersAsWords() {
+        // The gate's whole mechanism is that pre-readers can recognise numerals but not read words.
+        // A digit leaking into the question would defeat it.
+        for _ in 0..<200 {
+            let question = String(localized: ParentGateChallenge.random().question)
+            XCTAssertNil(question.rangeOfCharacter(from: .decimalDigits),
+                         "Gate question must not contain digits: \(question)")
+        }
+    }
+
+    // MARK: - Catalog integrity
+
+    func testClipIDsAreUnique() {
+        let ids = FamilyLibrary.clips.map(\.id)
+        XCTAssertEqual(ids.count, Set(ids).count)
+    }
+
+    func testEveryClipHasStepsAndSensibleDuration() {
+        for clip in FamilyLibrary.clips {
+            XCTAssertFalse(clip.steps.isEmpty, "\(clip.id) has no steps")
+            XCTAssertGreaterThanOrEqual(clip.duration, 15, "\(clip.id) is too short to be a clip")
+            XCTAssertLessThanOrEqual(clip.duration, 120, "\(clip.id) exceeds the short-clip promise")
+            for step in clip.steps {
+                XCTAssertGreaterThan(step.seconds, 0)
+            }
+        }
+    }
+
+    func testStepIDsAreSequentialWithinEachClip() {
+        // The player derives "current step" from cumulative durations and animates on step id;
+        // duplicated ids within a clip would break the transition and the dots.
+        for clip in FamilyLibrary.clips {
+            XCTAssertEqual(clip.steps.map(\.id), Array(0..<clip.steps.count), "\(clip.id) step ids not sequential")
+        }
+    }
+
+    func testPopulatedSeriesNeverIncludesAnEmptyShelf() {
+        for filter in ClipAgeFilter.allCases {
+            for series in FamilyLibrary.populatedSeries(matching: filter) {
+                XCTAssertFalse(FamilyLibrary.clips(in: series, matching: filter).isEmpty)
+            }
+        }
+    }
+
+    func testAgeFilterPartitionsTheCatalog() {
+        let all = FamilyLibrary.clips.count
+        let young = FamilyLibrary.clips.filter { $0.ageBand.matches(.young) }.count
+        let older = FamilyLibrary.clips.filter { $0.ageBand.matches(.older) }.count
+        XCTAssertEqual(young + older, all)
+        XCTAssertGreaterThan(young, 0)
+        XCTAssertGreaterThan(older, 0)
+    }
+
+    func testSceneDurationDerivesFromSteps() {
+        guard let clip = FamilyLibrary.clip(id: "ready.wudu-steps") else {
+            return XCTFail("wudu clip missing")
+        }
+        XCTAssertEqual(clip.duration, clip.steps.reduce(0) { $0 + $1.seconds })
+    }
+}

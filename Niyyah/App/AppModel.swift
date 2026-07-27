@@ -18,6 +18,12 @@ final class AppModel {
     let liveActivity = PrayerLiveActivityController()
     let athan = AthanPlayer()
     let citySearch = CitySearchService()
+    /// Today's watched-minutes ledger for the Family section (App Group UserDefaults, not SwiftData —
+    /// see its doc comment).
+    let familyWatch = FamilyWatchTracker()
+    /// One stable instance for the same reason `athan` is: it wraps an AVFoundation object that
+    /// shouldn't be recreated per-view.
+    let clipNarrator = ClipNarrator()
     let prayerTimes: PrayerTimesProvider
 
     /// Set once the SwiftData context exists (in `bootstrap`).

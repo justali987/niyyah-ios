@@ -8,6 +8,7 @@ struct MoreView: View {
     @Environment(AppModel.self) private var model
     @State private var showDeleteConfirm = false
     @State private var showMethodSheet = false
+    @State private var showFamilyGate = false
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -60,6 +61,19 @@ struct MoreView: View {
                     Text("Islamic content")
                 } footer: {
                     Text("A rotating, sourced hadith in the app, and morning/evening adhkar or a hastening-to-prayer hadith on the Home Screen widget in place of the plain countdown. Every phrase shown carries its exact reference.")
+                }
+
+                Section {
+                    Button { showFamilyGate = true } label: {
+                        settingRow(
+                            "figure.2.and.child.holdinghands",
+                            "Family",
+                            value: settings.familyPreferences.isEnabled ? String(localized: "On") : String(localized: "Off")
+                        )
+                    }
+                    .tint(NiyyahColor.textPrimary)
+                } footer: {
+                    Text("Short, narrated clips for children about wudu, prayer and everyday phrases — no ads, no autoplay, nothing tracked. Behind a grown-up question, with a daily limit you set.")
                 }
 
                 Section {
@@ -135,6 +149,9 @@ struct MoreView: View {
             }
             .sheet(isPresented: $showMethodSheet) {
                 MethodLocationSheet()
+            }
+            .sheet(isPresented: $showFamilyGate) {
+                ParentGateView { FamilySettingsView() }
             }
         }
     }

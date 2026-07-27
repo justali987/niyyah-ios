@@ -32,6 +32,9 @@ final class SettingsStore {
     var adhkarWidgetEnabled: Bool { didSet { commit() } }
     var hadithOfDayEnabled: Bool { didSet { commit() } }
     var playAthanDuringFocus: Bool { didSet { commit() } }
+    /// The Family section's parent-controlled settings (see `FamilyPreferences`). Disabled by
+    /// default: the section is invisible until a parent turns it on from More.
+    var familyPreferences: FamilyPreferences { didSet { commit() } }
 
     /// Bumped on every committed change. Views observe this (instead of the ever-changing `context`,
     /// whose `updatedAt` timestamp would fire constantly) to know when to recompute times / reschedule.
@@ -65,6 +68,7 @@ final class SettingsStore {
         adhkarWidgetEnabled = loaded.adhkarWidgetEnabled
         hadithOfDayEnabled = loaded.hadithOfDayEnabled
         playAthanDuringFocus = loaded.playAthanDuringFocus
+        familyPreferences = loaded.family
 
         isLoaded = true
         Haptics.isEnabled = hapticsEnabled
@@ -156,7 +160,8 @@ final class SettingsStore {
             athanEnabled: athanEnabled,
             adhkarWidgetEnabled: adhkarWidgetEnabled,
             hadithOfDayEnabled: hadithOfDayEnabled,
-            playAthanDuringFocus: playAthanDuringFocus
+            playAthanDuringFocus: playAthanDuringFocus,
+            family: familyPreferences
         )
         if let data = try? JSONEncoder().encode(snapshot) {
             defaults.set(data, forKey: Self.storageKey)
