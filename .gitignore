@@ -28,3 +28,4 @@ Pods/
 ## Misc
 .DS_Store
 .design-handoff/
+*.zip
