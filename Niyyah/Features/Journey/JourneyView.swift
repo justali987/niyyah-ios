@@ -31,8 +31,15 @@ struct JourneyView: View {
                     // no room for a hadith. Journey isn't covered by that design, and this is the tab
                     // for the slower, reflective content anyway.
                     if settings.hadithOfDayEnabled {
-                        NiyyahSection(title: "Hadith of the day") {
-                            HadithCard(hadith: HadithLibrary.ofTheDay(for: Date()))
+                        NiyyahSection(title: "A hadith to reflect on") {
+                            // Ticks every minute so the card actually turns over when the hour does.
+                            // `HadithLibrary.current` only changes on the hour, so the visible content
+                            // is stable within it — the minute cadence just guarantees the switch
+                            // happens promptly while the screen is open, rather than being frozen at
+                            // whatever time the view first appeared.
+                            TimelineView(.everyMinute) { context in
+                                HadithCard(hadith: HadithLibrary.current(for: context.date))
+                            }
                         }
                     }
 

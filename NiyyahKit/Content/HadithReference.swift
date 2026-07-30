@@ -84,16 +84,25 @@ public enum HadithLibrary {
     /// The two verified candidates for "prayer time approaching" — rotated rather than picking one.
     public static let prayerApproachingPool: [HadithReference] = [hasteningToPrayer, comfortUsWithPrayer]
 
-    /// The rotation for the in-app "hadith of the day" card.
-    public static let dailyPool: [HadithReference] = [
+    /// The rotation shown on the in-app hadith card.
+    public static let rotationPool: [HadithReference] = [
         intention, hasteningToPrayer, comfortUsWithPrayer, loveForYourBrother, speakGoodOrBeSilent
     ]
 
-    /// Deterministic daily pick so the card is stable across a day's redraws (mirrors
-    /// `SampleContent.ramadanCard(for:)`'s pattern).
-    public static func ofTheDay(for date: Date, calendar: Calendar = .current) -> HadithReference {
+    /// Deterministic pick that advances every hour, and is stable within that hour so the card doesn't
+    /// change while it's being read.
+    ///
+    /// Derived from the local hour rather than `Date.timeIntervalSince1970 / 3600`, so the change lands
+    /// on the clock hour the user actually sees (some zones are offset by :30 or :45, where a UTC-based
+    /// bucket would flip mid-hour).
+    ///
+    /// Note the pool currently holds five entries, so the cycle repeats every five hours and each
+    /// hadith recurs several times a day. That's a content question rather than a code one: widen
+    /// `rotationPool` to lengthen the cycle, verifying each addition against sunnah.com first.
+    public static func current(for date: Date, calendar: Calendar = .current) -> HadithReference {
         let day = calendar.ordinality(of: .day, in: .era, for: date) ?? 0
-        return dailyPool[day % dailyPool.count]
+        let hour = calendar.component(.hour, from: date)
+        return rotationPool[(day * 24 + hour) % rotationPool.count]
     }
 
     /// Deterministic pick between the prayer-approaching candidates, varied by which prayer it is so

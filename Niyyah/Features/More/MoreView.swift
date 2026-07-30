@@ -51,8 +51,11 @@ struct MoreView: View {
                 }
 
                 Section {
+                    // Storage key stays `hadithOfDayEnabled` deliberately even though the card now
+                    // rotates hourly rather than daily — renaming it would fail to decode every
+                    // already-saved settings blob. Only the visible label changed.
                     Toggle(isOn: $settings.hadithOfDayEnabled) {
-                        Label("Hadith of the day", systemImage: "text.book.closed")
+                        Label("Rotating hadith", systemImage: "text.book.closed")
                     }
                     Toggle(isOn: $settings.adhkarWidgetEnabled) {
                         Label("Supplications on widget", systemImage: "rectangle.on.rectangle")
@@ -60,7 +63,7 @@ struct MoreView: View {
                 } header: {
                     Text("Islamic content")
                 } footer: {
-                    Text("A rotating, sourced hadith in the app, and morning/evening adhkar or a hastening-to-prayer hadith on the Home Screen widget in place of the plain countdown. Every phrase shown carries its exact reference.")
+                    Text("A sourced hadith in Journey that changes every hour, and morning/evening adhkar or a hastening-to-prayer hadith on the Home Screen widget in place of the plain countdown. Every phrase shown carries its exact reference.")
                 }
 
                 Section {
