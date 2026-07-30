@@ -43,11 +43,19 @@ struct TimetableWidgetView: View {
                     Text(entry.timeString(item.time))
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(isNext(item) ? WidgetPalette.accent : .primary)
+                        // A fixed trailing column, not just a Spacer. monospacedDigit equalises digit
+                        // widths but not string lengths: "4:17 AM" is a character shorter than
+                        // "12:28 PM", so flush-right times put their colons in different columns and
+                        // the list reads as ragged. Reserving the column aligns them properly.
+                        .frame(width: Self.timeColumnWidth, alignment: .trailing)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
+
+    /// Wide enough for the longest 12-hour time ("12:28 PM") at footnote size, so no time truncates.
+    private static let timeColumnWidth: CGFloat = 68
 
     private func isNext(_ item: PrayerItem) -> Bool {
         item.prayer == entry.next.prayer && item.prayer.isSalah

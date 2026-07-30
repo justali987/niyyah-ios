@@ -94,7 +94,13 @@ struct QiblaCompass: View {
         .frame(height: stage)
     }
 
-    /// A bar anchored at the hub, rotated to the qibla, with the brand star at its far end.
+    /// A bar running from the hub outward, with the brand star at its far end.
+    ///
+    /// The container is forced to the full stage size so its centre coincides with the hub, and the
+    /// rotation then uses the default centre anchor. An earlier version rotated about `.leading`
+    /// instead: because a ZStack sizes itself to its children (offsets don't affect layout), that
+    /// container was only `needleLength` wide, so its leading edge sat ~56pt to the *left* of the hub
+    /// and the needle visibly swung off-centre as it turned rather than pivoting on the hub.
     private var needle: some View {
         ZStack {
             Capsule()
@@ -106,10 +112,10 @@ struct QiblaCompass: View {
                 .frame(width: 34, height: 34)
                 .offset(x: needleLength)
         }
-        // Rotating about the leading edge makes the bar a radius from the hub rather than a diameter
-        // through it, matching the handoff's `transform-origin: 0 50%`.
-        .rotationEffect(.degrees(relativeBearing - 90), anchor: .leading)
-        .offset(x: 0)
+        .frame(width: stage, height: stage)
+        // Content points along +x at 0°, so −90° puts the needle at the top of the dial when the
+        // qibla is straight ahead.
+        .rotationEffect(.degrees(relativeBearing - 90))
         .opacity(isHeadingAvailable ? 1 : 0.25)
         .saturation(isHeadingAvailable ? 1 : 0)
     }

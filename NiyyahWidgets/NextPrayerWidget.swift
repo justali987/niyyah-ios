@@ -121,7 +121,12 @@ struct NextPrayerWidgetView: View {
                     HStack {
                         Text(item.prayer.widgetName).font(.caption)
                         Spacer()
-                        Text(entry.timeString(item.time)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(entry.timeString(item.time))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            // Fixed column so times align — see TimetableWidget for why a Spacer
+                            // alone leaves them ragged.
+                            .frame(width: 58, alignment: .trailing)
                     }
                 }
             }
