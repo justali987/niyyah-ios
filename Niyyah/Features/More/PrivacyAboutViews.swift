@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Plain-language account of how Niyyah handles data — the "privacy first" principle, stated where a
+/// Plain-language account of how Rahmah handles data — the "privacy first" principle, stated where a
 /// user can actually read it.
 struct PrivacyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 privacyPoint("iphone", "Everything stays on your device",
-                             "Your prayer logs, reflections and settings are stored locally with SwiftData. There is no Niyyah account and no server — nothing is uploaded.")
+                             "Your prayer logs, reflections and settings are stored locally with SwiftData. There is no Rahmah account and no server — nothing is uploaded.")
                 privacyPoint("location", "Location is used, not stored elsewhere",
                              "Your location powers prayer times and the Qibla. It's used on-device and never sent anywhere. You can use a searched city instead of GPS.")
                 privacyPoint("rectangle.stack", "Widgets read a shared copy",
@@ -15,9 +15,9 @@ struct PrivacyView: View {
                 privacyPoint("checkmark.seal", "Tracking is yours to switch off",
                              "Turn off prayer logging any time. Times, Qibla and reminders keep working — only the pattern insights pause.")
                 privacyPoint("hand.raised", "No ads, no analytics SDKs, no tracking",
-                             "Niyyah has no advertising, no third-party trackers, and no attention-grabbing feed.")
+                             "Rahmah has no advertising, no third-party trackers, and no attention-grabbing feed.")
                 privacyPoint("book.pages", "The Quran section needs the internet",
-                             "Everything else in Niyyah works fully offline. Opening a surah fetches its text, translation and recitation from a free public Quran API (alquran.cloud). No account, prayer log, or personal data is attached to that request.")
+                             "Everything else in Rahmah works fully offline. Opening a surah fetches its text, translation and recitation from a free public Quran API (alquran.cloud). No account, prayer log, or personal data is attached to that request.")
                 privacyPoint("mappin.and.ellipse", "Nearby prayer spaces uses OpenStreetMap",
                              "Finding mosques and musallas near you sends your current location coordinates (only, nothing else) to the free OpenStreetMap Overpass API to find what's mapped nearby. This data isn't linked to you or stored by that service in connection with your identity.")
             }
@@ -49,13 +49,13 @@ struct AboutView: View {
                     GlowBehind(tint: NiyyahColor.accent, diameter: 130) {
                         EightPointStar().stroke(NiyyahColor.accent, lineWidth: 1.5).frame(width: 64, height: 64)
                     }
-                    Text("Niyyah").font(.system(.title, design: .serif).weight(.medium)).foregroundStyle(NiyyahColor.textPrimary)
+                    Text("Rahmah").font(.system(.title, design: .serif).weight(.medium)).foregroundStyle(NiyyahColor.textPrimary)
                     Text("A calm, private daily prayer companion.").font(NiyyahFont.callout).foregroundStyle(NiyyahColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity)
 
                 aboutSection("How times are calculated",
-                             "Niyyah computes prayer times on your device from the sun's position for your exact location, using standard astronomical formulas and your chosen calculation method and madhhab. You can see and adjust every input — method, angles, high-latitude rule and per-prayer offsets — under Calculation.")
+                             "Rahmah computes prayer times on your device from the sun's position for your exact location, using standard astronomical formulas and your chosen calculation method and madhhab. You can see and adjust every input — method, angles, high-latitude rule and per-prayer offsets — under Calculation.")
 
                 aboutSection("A note on accuracy",
                              "Calculated times can differ slightly from a local mosque's published timetable, which may use specific conventions or rounding. If they differ, adjust the method or add a small offset. For religiously significant timing, follow your local authority.")

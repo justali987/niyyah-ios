@@ -63,7 +63,7 @@ struct OnboardingView: View {
             }
             .padding(.bottom, Spacing.xs)
 
-            Text("Niyyah")
+            Text("Rahmah")
                 .font(.system(.largeTitle, design: .serif).weight(.medium))
                 .foregroundStyle(NiyyahColor.textPrimary)
 
@@ -85,7 +85,7 @@ struct OnboardingView: View {
         stepScaffold(
             symbol: "location.circle",
             title: "Where are you?",
-            message: "Niyyah uses your location to calculate accurate prayer times and the Qibla direction. It never leaves your device."
+            message: "Rahmah uses your location to calculate accurate prayer times and the Qibla direction. It never leaves your device."
         ) {
             VStack(spacing: Spacing.sm) {
                 if let home = model.settings.home {

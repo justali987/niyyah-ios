@@ -45,7 +45,7 @@ struct ZakatCalculatorView: View {
             } header: {
                 Text("Nisab")
             } footer: {
-                Text("Zakat is only due once your zakatable wealth reaches the nisab — traditionally the value of 87.48g of gold or 612.36g of silver. Prices change daily, so enter today's value yourself from your local zakat authority or a current gold/silver price source; Niyyah doesn't fetch live market data.")
+                Text("Zakat is only due once your zakatable wealth reaches the nisab — traditionally the value of 87.48g of gold or 612.36g of silver. Prices change daily, so enter today's value yourself from your local zakat authority or a current gold/silver price source; Rahmah doesn't fetch live market data.")
             }
 
             Section {

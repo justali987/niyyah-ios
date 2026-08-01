@@ -48,7 +48,7 @@ targets:
     info:
       path: Generated/Niyyah-Info.plist
       properties:
-        CFBundleDisplayName: Niyyah
+        CFBundleDisplayName: Rahmah
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, ar]
         UILaunchScreen:
@@ -67,9 +67,9 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         # Location powers prayer-time accuracy and the Qibla bearing. Plain-language string, per
         # App Review guidance — no jargon, states the user benefit.
-        NSLocationWhenInUseUsageDescription: "Niyyah uses your location to calculate accurate prayer times and the direction of the Qibla. Your location stays on your device."
+        NSLocationWhenInUseUsageDescription: "Rahmah uses your location to calculate accurate prayer times and the direction of the Qibla. Your location stays on your device."
         # Core Motion (device attitude) drives the calibration / level hint on the Qibla screen.
-        NSMotionUsageDescription: "Niyyah reads device motion to steady the compass and guide Qibla calibration. This never leaves your device."
+        NSMotionUsageDescription: "Rahmah reads device motion to steady the compass and guide Qibla calibration. This never leaves your device."
         # Required for the app to start Live Activities at all (Settings > Live Activity toggle,
         # off by default). Without this key, Activity.request throws even with the toggle on.
         NSSupportsLiveActivities: true
@@ -82,7 +82,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.niyyah.Niyyah
-        INFOPLIST_KEY_CFBundleDisplayName: Niyyah
+        INFOPLIST_KEY_CFBundleDisplayName: Rahmah
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: YES
         # Required for `agvtool` (codemagic.yaml's build-number bump) to have anything to act on —
@@ -100,7 +100,7 @@ targets:
     info:
       path: Generated/NiyyahWidgets-Info.plist
       properties:
-        CFBundleDisplayName: Niyyah
+        CFBundleDisplayName: Rahmah
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

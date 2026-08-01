@@ -27,6 +27,13 @@ struct JourneyView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Spacing.lg) {
+                    // Destinations first. These were previously fourth — below the hadith card, the
+                    // reflection card and the whole rhythm grid — which put Tasbih, Zakat, Learn and
+                    // the prayer-space finder two or three screens down. They're the things people
+                    // open this tab to *do*; the reflective content is what they linger on once
+                    // they're here, so it reads better underneath.
+                    seasonalCards
+
                     // Moved here from Today: the 1b Today design is a dial, a band and one card, with
                     // no room for a hadith. Journey isn't covered by that design, and this is the tab
                     // for the slower, reflective content anyway.
@@ -50,8 +57,6 @@ struct JourneyView: View {
                     } else {
                         trackingOffCard
                     }
-
-                    seasonalCards
                 }
                 .padding(.horizontal, Spacing.screenMargin)
                 .padding(.vertical, Spacing.md)

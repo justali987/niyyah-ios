@@ -44,10 +44,23 @@ struct MoreView: View {
                         }
                         .padding(.leading, Spacing.md)
                     }
+                    // Was its own section seven rows further down, which made the one always-available
+                    // way to start a Focus session hard to find — the Prepare card's button only
+                    // appears in the 30 minutes before a prayer.
+                    Button {
+                        model.shouldStartFocus = true
+                    } label: {
+                        Label("Start Prayer Focus", systemImage: "moon.circle")
+                    }
+                    .tint(NiyyahColor.accent)
                 } header: {
                     Text("Today")
                 } footer: {
-                    Text("Live Activity shows the next prayer's countdown on the Lock Screen and Dynamic Island; it only refreshes when you open Niyyah. The athan plays in full when Niyyah is open at prayer time — like the Live Activity, it can't fire in the background without a push server. It also sounds through a short notification even when Niyyah is closed. Prayer Focus stays quiet by default, even at prayer time, unless you turn this on.")
+                    // Condensed from a five-sentence paragraph. Both honest limitations are kept —
+                    // the Live Activity's staleness and the athan's foreground-only full playback —
+                    // because they're things a user would otherwise experience as bugs. The rest was
+                    // implementation detail (no push server) that doesn't change what to expect.
+                    Text("Live Activity only refreshes when you open Rahmah. The full athan plays while the app is open; otherwise you'll hear a short one through the notification.")
                 }
 
                 Section {
@@ -63,7 +76,7 @@ struct MoreView: View {
                 } header: {
                     Text("Islamic content")
                 } footer: {
-                    Text("A sourced hadith in Journey that changes every hour, and morning/evening adhkar or a hastening-to-prayer hadith on the Home Screen widget in place of the plain countdown. Every phrase shown carries its exact reference.")
+                    Text("Every phrase shown carries its exact source reference.")
                 }
 
                 Section {
@@ -76,13 +89,7 @@ struct MoreView: View {
                     }
                     .tint(NiyyahColor.textPrimary)
                 } footer: {
-                    Text("Short, narrated clips for children about wudu, prayer and everyday phrases — no ads, no autoplay, nothing tracked. Behind a grown-up question, with a daily limit you set.")
-                }
-
-                Section {
-                    ShareLink(item: shareMessage) {
-                        Label("Share Niyyah", systemImage: "square.and.arrow.up")
-                    }
+                    Text("Narrated clips for children. Behind a grown-up question, with a daily limit you set.")
                 }
 
                 Section("Appearance") {
@@ -101,15 +108,6 @@ struct MoreView: View {
                     }
                 }
 
-                Section {
-                    Button {
-                        model.shouldStartFocus = true
-                    } label: {
-                        Label("Start Prayer Focus", systemImage: "moon.circle")
-                    }
-                    .tint(NiyyahColor.accent)
-                }
-
                 Section("Privacy") {
                     Toggle(isOn: $settings.trackingEnabled) {
                         Label("Prayer logging & patterns", systemImage: "checkmark.seal")
@@ -120,18 +118,23 @@ struct MoreView: View {
                         Label("Delete prayer history", systemImage: "trash")
                     }
                     NavigationLink { PrivacyView() } label: {
-                        Label("How Niyyah handles your data", systemImage: "lock.shield")
+                        Label("How Rahmah handles your data", systemImage: "lock.shield")
                     }
                 }
 
                 Section("About") {
                     NavigationLink { AboutView() } label: {
-                        Label("About Niyyah", systemImage: "info.circle")
+                        Label("About Rahmah", systemImage: "info.circle")
+                    }
+                    // Folded in from its own single-row section — it doesn't warrant a section of its
+                    // own, and grouping it here shortens the list without hiding it.
+                    ShareLink(item: shareMessage) {
+                        Label("Share Rahmah", systemImage: "square.and.arrow.up")
                     }
                 }
 
                 Section {
-                    Text("Niyyah \(appVersion) · Made with care")
+                    Text("Rahmah \(appVersion) · Made with care")
                         .font(NiyyahFont.caption)
                         .foregroundStyle(NiyyahColor.textTertiary)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -174,7 +177,7 @@ struct MoreView: View {
     /// Text-only for now — there's no public App Store/TestFlight link yet to include. Update this
     /// once one exists rather than shipping a placeholder URL that would break.
     private var shareMessage: String {
-        String(localized: "Try Niyyah — a calm, private prayer companion. No ads, no account, nothing tracked.")
+        String(localized: "Try Rahmah — a calm, private prayer companion. No ads, no account, nothing tracked.")
     }
 }
 

@@ -43,7 +43,7 @@ struct NextPrayerIntent: AppIntent {
 /// Opens the app straight into a Prayer Focus session.
 struct StartFocusIntent: AppIntent {
     static var title: LocalizedStringResource { "Start prayer focus" }
-    static var description: IntentDescription { "Opens Niyyah and begins a calm Prayer Focus session." }
+    static var description: IntentDescription { "Opens Rahmah and begins a calm Prayer Focus session." }
     static var openAppWhenRun: Bool { true }
 
     func perform() async throws -> some IntentResult {
@@ -56,7 +56,7 @@ struct StartFocusIntent: AppIntent {
 /// Opens the app and pre-opens the log sheet for the chosen prayer.
 struct LogPrayerIntent: AppIntent {
     static var title: LocalizedStringResource { "Log a prayer" }
-    static var description: IntentDescription { "Opens Niyyah to log the prayer you performed." }
+    static var description: IntentDescription { "Opens Rahmah to log the prayer you performed." }
     static var openAppWhenRun: Bool { true }
 
     @Parameter(title: "Prayer")

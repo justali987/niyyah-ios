@@ -23,7 +23,7 @@ struct NotificationSettingsView: View {
             } footer: {
                 if systemStatus == .denied {
                     VStack(alignment: .leading, spacing: Spacing.xs) {
-                        Text("Notifications are turned off for Niyyah in iOS Settings.")
+                        Text("Notifications are turned off for Rahmah in iOS Settings.")
                         Button("Open Settings") { openSystemSettings() }
                             .font(NiyyahFont.caption)
                     }
