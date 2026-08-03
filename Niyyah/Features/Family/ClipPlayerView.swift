@@ -1,20 +1,26 @@
+import AVFoundation
 import SwiftUI
 
-/// Plays one clip.
+/// Plays one clip — a native scene or a licensed remote video.
 ///
 /// ## The rules that make this a kids' player and not a feed
 /// - **No up-next.** Finishing a clip lands on a still card with one way out: back to the shelf.
 ///   There is no queue, no recommendation and no autoplay. The child chooses the next clip, or
 ///   doesn't.
-/// - **No scrubber.** Step back and step forward exist so a child can re-hear something; there is no
-///   timeline to drag, so there's nothing to skip to the end of.
+/// - **No scrubber.** Step back/forward (scenes) or a bounded ±10s skip (video) exist so a child
+///   can re-hear something; there is no timeline to drag, so there's nothing to drag to the end of.
+///   This is also why the video path uses a bare `AVPlayerLayer` and not `VideoPlayer` — see
+///   `ClipVideoSurface`.
 /// - **The limit is enforced here, mid-clip.** If today's minutes run out while a clip is playing it
 ///   stops and says so, rather than letting the clip finish and checking afterwards. A limit that
-///   only applies between clips isn't a limit.
+///   only applies between clips isn't a limit. For video, time is billed only while the player is
+///   actually playing — buffering and pauses are free.
 ///
 /// Rendering is driven by `TimelineView`, matching how the rest of the app animates against time
-/// (`CountdownDial`, `PrepareCard`, `AthanTicker`). Elapsed time is accumulated from tick deltas
-/// rather than derived from a start date, so pausing genuinely pauses.
+/// (`CountdownDial`, `PrepareCard`, `AthanTicker`). For scenes, elapsed time is accumulated from
+/// tick deltas rather than derived from a start date, so pausing genuinely pauses; for video, the
+/// same ticks read the player's own clock instead, so `elapsed` never disagrees with what's on
+/// screen.
 struct ClipPlayerView: View {
     let clip: FamilyClip
 
@@ -27,13 +33,18 @@ struct ClipPlayerView: View {
     @State private var lastTick: Date?
     @State private var unflushedSeconds: Double = 0
     @State private var spokenStepID: Int?
+    /// Present only for a `.remote` clip.
+    @State private var videoPlayer: AVPlayer?
 
     private var settings: SettingsStore { model.settings }
     /// Owned by `AppModel` rather than held in `@State` here, for the same reason `AthanPlayer` is:
     /// it wraps a UIKit/AVFoundation object that wants one stable, main-actor-bound instance.
     private var narrator: ClipNarrator { model.clipNarrator }
     private var steps: [ClipStep] { clip.steps }
-    private var isFinished: Bool { elapsed >= clip.duration }
+    private var isRemote: Bool { if case .remote = clip.source { true } else { false } }
+    /// The 0.3s grace on video keeps a stream whose real duration is a frame or two short of the
+    /// declared one from hanging one tick before the end card.
+    private var isFinished: Bool { elapsed >= clip.duration - (isRemote ? 0.3 : 0) }
 
     var body: some View {
         ZStack {
@@ -72,6 +83,7 @@ struct ClipPlayerView: View {
         .background(clock)
         .onDisappear {
             narrator.stop()
+            videoPlayer?.pause()
             flushWatchTime()
         }
     }
@@ -96,8 +108,17 @@ struct ClipPlayerView: View {
         // time they weren't watching, and don't jump the clip forward past several steps.
         guard delta < 2 else { return }
 
-        elapsed += delta
-        unflushedSeconds += delta
+        if isRemote {
+            // Video: the player's clock is the truth for position, and billing counts only while
+            // it's genuinely playing — a stalled buffer isn't the child's screen time.
+            guard let videoPlayer else { return }
+            elapsed = videoPlayer.currentTime().seconds
+            guard videoPlayer.timeControlStatus == .playing else { return }
+            unflushedSeconds += delta
+        } else {
+            elapsed += delta
+            unflushedSeconds += delta
+        }
 
         // Flush periodically as well as on dismiss, so a force-quit mid-clip doesn't hand back
         // unlimited free minutes.
@@ -109,12 +130,14 @@ struct ClipPlayerView: View {
         ) {
             limitReached = true
             narrator.stop()
+            videoPlayer?.pause()
             flushWatchTime()
             return
         }
 
         if isFinished {
             narrator.stop()
+            videoPlayer?.pause()
             flushWatchTime()
             Haptics.success()
         } else {
@@ -170,6 +193,29 @@ struct ClipPlayerView: View {
         Haptics.light()
     }
 
+    /// The video counterpart of `jump(to:)`: a bounded skip, clamped to the start. Skipping forward
+    /// repeatedly can reach the end — that's fine; it's bounded and deliberate, unlike a scrubber.
+    private func skip(by seconds: Double) {
+        guard let videoPlayer else { return }
+        let target = max(0, videoPlayer.currentTime().seconds + seconds)
+        videoPlayer.seek(
+            to: CMTime(seconds: target, preferredTimescale: 600),
+            toleranceBefore: .zero,
+            toleranceAfter: .zero
+        )
+        Haptics.light()
+    }
+
+    private func setPaused(_ paused: Bool) {
+        isPaused = paused
+        if isRemote {
+            paused ? videoPlayer?.pause() : videoPlayer?.play()
+        } else if paused {
+            narrator.stop()
+        }
+        Haptics.light()
+    }
+
     // MARK: - Pieces
 
     private var topBar: some View {
@@ -205,28 +251,48 @@ struct ClipPlayerView: View {
         switch clip.source {
         case .scene:
             sceneStage
-        case .remote:
-            // No clip uses this yet. When commissioned animation lands, this branch becomes an
-            // AVPlayer — everything around it (limits, gate, shelf, progress) stays as it is.
-            endCard(
-                symbol: "film",
-                title: "Not available yet",
-                message: "This one arrives with the next update."
-            )
+        case .remote(let url, _):
+            videoStage(url: url)
+        }
+    }
+
+    private func videoStage(url: URL) -> some View {
+        VStack(spacing: Spacing.lg) {
+            Group {
+                if let videoPlayer {
+                    ClipVideoSurface(player: videoPlayer)
+                } else {
+                    ProgressView()
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .background(Color.black, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+
+            // Licensed content is always credited where it plays, not only in a settings screen —
+            // typically a condition of the permission, and the honest thing regardless.
+            if let credit = clip.credit {
+                Text(credit)
+                    .font(NiyyahFont.caption)
+                    .foregroundStyle(NiyyahColor.textTertiary)
+            }
+        }
+        .onAppear {
+            guard videoPlayer == nil else { return }
+            let player = AVPlayer(url: url)
+            // The one autoplay in this player: the clip the child just chose. Not a feed.
+            player.play()
+            videoPlayer = player
         }
     }
 
     private var sceneStage: some View {
         VStack(spacing: Spacing.xl) {
-            ZStack {
-                Circle()
-                    .fill(NiyyahColor.emeraldSoft)
-                    .frame(width: 220, height: 220)
-                Image(systemName: currentStep?.symbol ?? clip.posterSymbol)
-                    .font(.system(size: 96, weight: .light))
-                    .foregroundStyle(NiyyahColor.emerald)
-                    .symbolRenderingMode(.hierarchical)
-                    .contentTransition(.opacity)
+            Group {
+                if let step = currentStep {
+                    ClipStepIllustration(step: step, fallbackSymbol: clip.posterSymbol)
+                }
             }
             .id(currentStep?.id)
             .transition(.opacity)
@@ -272,12 +338,14 @@ struct ClipPlayerView: View {
 
     private var controls: some View {
         HStack(spacing: Spacing.lg) {
-            controlButton("arrow.left", label: "Previous step") { jump(to: currentIndex - 1) }
+            if isRemote {
+                controlButton("gobackward.10", label: "Back ten seconds") { skip(by: -10) }
+            } else {
+                controlButton("arrow.left", label: "Previous step") { jump(to: currentIndex - 1) }
+            }
 
             Button {
-                isPaused.toggle()
-                if isPaused { narrator.stop() }
-                Haptics.light()
+                setPaused(!isPaused)
             } label: {
                 Image(systemName: isPaused ? "play.fill" : "pause.fill")
                     .font(.system(size: 24, weight: .semibold))
@@ -287,7 +355,11 @@ struct ClipPlayerView: View {
             }
             .accessibilityLabel(isPaused ? "Play" : "Pause")
 
-            controlButton("arrow.right", label: "Next step") { jump(to: currentIndex + 1) }
+            if isRemote {
+                controlButton("goforward.10", label: "Forward ten seconds") { skip(by: 10) }
+            } else {
+                controlButton("arrow.right", label: "Next step") { jump(to: currentIndex + 1) }
+            }
         }
     }
 

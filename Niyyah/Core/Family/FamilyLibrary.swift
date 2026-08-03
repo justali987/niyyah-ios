@@ -2,12 +2,12 @@ import Foundation
 
 /// The Family catalog.
 ///
-/// ## Scope of this first batch
-/// Fourteen clips: all ten of *Getting Ready* plus the first four of *Small Words*. That's the
-/// highest-intent content — "how do I teach my child wudu" is what a parent actually goes looking
-/// for — and it maps directly onto what the app already does. The remaining twenty-six clips of
-/// *The Five Times*, *Small Words* and *The Year* are deliberately not stubbed out here: an empty
-/// shelf reads as broken, so a series appears only once it has clips.
+/// ## Scope
+/// Thirty-five clips across all four series. *Getting Ready* is the highest-intent content — "how
+/// do I teach my child wudu" is what a parent actually goes looking for — and every series maps
+/// onto something the app already does. A handful of steps carry bundled Lottie animations
+/// (see `ClipStep.lottie`); the rest render their symbol, and more animations can be added
+/// step-by-step without touching any code but this file.
 ///
 /// ## Islamic content
 /// Same principle the rest of the app follows (see README §Islamic content): describe what is taught
@@ -114,10 +114,10 @@ enum FamilyLibrary {
             title: "Standing: the takbir",
             ageBand: .young,
             steps: [
-                ClipStep(0, symbol: "figure.stand", caption: "Prayer begins standing up, facing the Qibla."),
+                ClipStep(0, symbol: "figure.stand", lottie: "family-praying", caption: "Prayer begins standing up, facing the Qibla."),
                 ClipStep(1, symbol: "hands.sparkles", caption: "You raise your hands and say Allahu Akbar — Allah is the Greatest.", arabic: "اللَّٰهُ أَكْبَر", seconds: 6),
                 ClipStep(2, symbol: "moon", caption: "From that moment, you are in prayer."),
-                ClipStep(3, symbol: "book.closed", caption: "Then you read from the Quran, starting with Surah Al-Fatiha.", seconds: 6)
+                ClipStep(3, symbol: "book.closed", lottie: "family-boy-quran", caption: "Then you read from the Quran, starting with Surah Al-Fatiha.", seconds: 6)
             ]
         ),
         FamilyClip(
@@ -167,7 +167,7 @@ enum FamilyLibrary {
                 ClipStep(0, symbol: "questionmark.circle", caption: "Sometimes you're praying and you forget which rakah you're on."),
                 ClipStep(1, symbol: "heart", caption: "That's normal. It happens to grown-ups too."),
                 ClipStep(2, symbol: "arrow.counterclockwise", caption: "You don't start again from the beginning."),
-                ClipStep(3, symbol: "arrow.down", caption: "There is a way to fix it, with two extra sujud at the end. An adult can show you how.", seconds: 7),
+                ClipStep(3, symbol: "arrow.down", lottie: "family-father-teaching", caption: "There is a way to fix it, with two extra sujud at the end. An adult can show you how.", seconds: 7),
                 ClipStep(4, symbol: "sparkles", caption: "Forgetting doesn't ruin your prayer.")
             ]
         )
@@ -187,7 +187,7 @@ enum FamilyLibrary {
             title: "Why we pray five times",
             ageBand: .young,
             steps: [
-                ClipStep(0, symbol: "sun.horizon", caption: "Muslims pray five times every day."),
+                ClipStep(0, symbol: "sun.horizon", lottie: "family-praying", caption: "Muslims pray five times every day."),
                 ClipStep(1, symbol: "clock", caption: "The five times are spread right across the day, from before sunrise until night."),
                 ClipStep(2, symbol: "heart", caption: "So no matter how busy the day gets, we keep coming back."),
                 ClipStep(3, symbol: "sparkles", caption: "Each prayer is a small pause. A moment to stop and remember Allah.", seconds: 6)
@@ -200,7 +200,7 @@ enum FamilyLibrary {
             ageBand: .young,
             steps: [
                 ClipStep(0, symbol: "bell", caption: "When a prayer time begins, the adhan is called."),
-                ClipStep(1, symbol: "building.columns", caption: "You might hear it from a mosque, or from an app like this one."),
+                ClipStep(1, symbol: "building.columns", lottie: "family-mosque", caption: "You might hear it from a mosque, or from an app like this one."),
                 ClipStep(2, symbol: "ear", caption: "It's a call — a way of telling everyone that it's time."),
                 ClipStep(3, symbol: "figure.walk", caption: "When we hear it, we finish what we're doing and get ready to pray.", seconds: 6)
             ]
@@ -410,7 +410,7 @@ enum FamilyLibrary {
             title: "Ramadan",
             ageBand: .young,
             steps: [
-                ClipStep(0, symbol: "moon.stars", caption: "Ramadan is the ninth month of the Islamic year."),
+                ClipStep(0, symbol: "moon.stars", lottie: "family-ramadan-dua", caption: "Ramadan is the ninth month of the Islamic year."),
                 ClipStep(1, symbol: "sunrise", caption: "Grown-ups fast — no food or drink from dawn until sunset."),
                 ClipStep(2, symbol: "fork.knife", caption: "Before dawn there's suhoor, and at sunset the fast is broken at iftar."),
                 ClipStep(3, symbol: "house", caption: "Families eat together, and the whole month feels different."),
@@ -435,7 +435,7 @@ enum FamilyLibrary {
             title: "Eid al-Fitr",
             ageBand: .young,
             steps: [
-                ClipStep(0, symbol: "party.popper", caption: "When Ramadan ends, it's Eid al-Fitr."),
+                ClipStep(0, symbol: "party.popper", lottie: "family-eid-lanterns", caption: "When Ramadan ends, it's Eid al-Fitr."),
                 ClipStep(1, symbol: "moon", caption: "It begins on the first day of the next month, Shawwal."),
                 ClipStep(2, symbol: "figure.2.and.child.holdinghands", caption: "There's a special prayer in the morning, and everyone dresses up."),
                 ClipStep(3, symbol: "gift", caption: "Families visit each other. Children are given gifts."),
@@ -453,6 +453,44 @@ enum FamilyLibrary {
                 ClipStep(2, symbol: "person.3", caption: "Millions of people go, from everywhere in the world, all at once."),
                 ClipStep(3, symbol: "tshirt", caption: "They wear simple white clothes, so nobody can tell who is rich or poor."),
                 ClipStep(4, symbol: "sparkles", caption: "Every Muslim who is able tries to go once in their life.", seconds: 7)
+            ]
+        ),
+        FamilyClip(
+            id: "year.laylat-al-qadr",
+            series: .theYear,
+            title: "Laylat al-Qadr",
+            ageBand: .older,
+            steps: [
+                ClipStep(0, symbol: "moon.stars", caption: "In the last ten nights of Ramadan there is one very special night: Laylat al-Qadr, the Night of Decree.", seconds: 8),
+                ClipStep(1, symbol: "book.closed", lottie: "family-quran-reading", caption: "It's the night the Quran first began to be revealed."),
+                ClipStep(2, symbol: "sparkles", caption: "The Quran itself says this night is better than a thousand months.", seconds: 6),
+                ClipStep(3, symbol: "questionmark.circle", caption: "Nobody knows exactly which night it is — so people stay up praying on several of them."),
+                ClipStep(4, symbol: "moon", caption: "A quiet night, when something enormous happened.", seconds: 6)
+            ]
+        ),
+        FamilyClip(
+            id: "year.jumuah",
+            series: .theYear,
+            title: "Jumu'ah — Friday",
+            ageBand: .young,
+            steps: [
+                ClipStep(0, symbol: "calendar", caption: "Friday is the special day of the week for Muslims."),
+                ClipStep(1, symbol: "building.columns", lottie: "family-going-to-mosque", caption: "In the middle of the day, people gather at the mosque."),
+                ClipStep(2, symbol: "person.wave.2", caption: "The imam gives a talk, called the khutbah. Everyone listens quietly."),
+                ClipStep(3, symbol: "person.3", caption: "Then everyone prays together, side by side, in rows."),
+                ClipStep(4, symbol: "heart", caption: "For many families it's the one prayer of the week everyone goes to together.", seconds: 7)
+            ]
+        ),
+        FamilyClip(
+            id: "year.zakat",
+            series: .theYear,
+            title: "Zakat — sharing what we have",
+            ageBand: .young,
+            steps: [
+                ClipStep(0, symbol: "hands.sparkles", caption: "Once a year, Muslims who have savings give a part of them away."),
+                ClipStep(1, symbol: "gift", lottie: "family-zakat", caption: "This giving is called zakat. It goes to people who need it."),
+                ClipStep(2, symbol: "heart", caption: "The idea is simple: what we have isn't only for us."),
+                ClipStep(3, symbol: "sparkles", caption: "Giving some away is part of keeping the rest.", seconds: 6)
             ]
         ),
         FamilyClip(

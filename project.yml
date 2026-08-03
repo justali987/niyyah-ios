@@ -24,6 +24,15 @@ configs:
   Debug: debug
   Release: release
 
+# lottie-spm is the Swift-Package wrapper around lottie-ios that ships a prebuilt XCFramework —
+# chosen over the source package deliberately: nothing of Lottie's to compile on CI, so it adds
+# almost nothing to build time. Linked into the app target only; the widget never renders clips
+# and must not carry the framework.
+packages:
+  Lottie:
+    url: https://github.com/airbnb/lottie-spm
+    from: 4.5.0
+
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -45,6 +54,7 @@ targets:
     dependencies:
       - target: NiyyahWidgets
         embed: true
+      - package: Lottie
     info:
       path: Generated/Niyyah-Info.plist
       properties:

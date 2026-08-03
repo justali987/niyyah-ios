@@ -169,4 +169,53 @@ final class FamilyTests: XCTestCase {
         }
         XCTAssertEqual(clip.duration, clip.steps.reduce(0) { $0 + $1.seconds })
     }
+
+    // MARK: - Bundled animations
+
+    func testEveryReferencedLottieAnimationIsBundled() {
+        // A `lottie:` name in the catalog with no matching file in the app bundle would silently
+        // render the fallback symbol forever — legal at runtime, but always a mistake in the
+        // catalog. These tests are hosted by the app, so Bundle.main here IS the app bundle the
+        // player loads from.
+        for clip in FamilyLibrary.clips {
+            for step in clip.steps {
+                guard let name = step.lottie else { continue }
+                XCTAssertFalse(name.isEmpty, "\(clip.id) step \(step.id) has an empty lottie name")
+                XCTAssertNotNil(
+                    Bundle.main.url(forResource: name, withExtension: "lottie"),
+                    "\(clip.id) step \(step.id) references '\(name).lottie' but it is not in the app bundle"
+                )
+            }
+        }
+    }
+
+    func testAtLeastOneStepCarriesAnAnimation() {
+        // Guards against the catalog and the bundle drifting apart in the other direction — if the
+        // assets are removed wholesale (or renamed), this fails rather than the section quietly
+        // reverting to symbols everywhere.
+        let animated = FamilyLibrary.clips.flatMap(\.steps).compactMap(\.lottie)
+        XCTAssertGreaterThanOrEqual(Set(animated).count, 5)
+    }
+
+    // MARK: - Remote clips (licensed video)
+
+    func testRemoteClipsAlwaysCarryHTTPSAndACredit() {
+        // No remote clips exist yet; this pins the rules for the day one is added: streamed over
+        // TLS, and visibly credited — content someone else made is never shown uncredited.
+        for clip in FamilyLibrary.clips {
+            if case .remote(let url, _) = clip.source {
+                XCTAssertEqual(url.scheme, "https", "\(clip.id) must stream over https")
+                XCTAssertFalse((clip.credit ?? "").isEmpty, "\(clip.id) has no credit line")
+                XCTAssertGreaterThan(clip.duration, 0, "\(clip.id) must declare its duration")
+            }
+        }
+    }
+
+    func testSceneClipsCarryNoCredit() {
+        for clip in FamilyLibrary.clips {
+            if case .scene = clip.source {
+                XCTAssertNil(clip.credit, "\(clip.id) is Niyyah's own content and should not credit anyone")
+            }
+        }
+    }
 }

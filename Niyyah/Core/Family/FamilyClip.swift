@@ -22,8 +22,15 @@ import Foundation
 /// how long it stays on screen.
 struct ClipStep: Identifiable, Sendable {
     let id: Int
-    /// SF Symbol name. Chosen for legibility at large sizes — these are drawn ~120pt.
+    /// SF Symbol name. Chosen for legibility at large sizes — these are drawn ~120pt. Always
+    /// present, even when `lottie` is set: it's the fallback if the animation fails to load, the
+    /// stand-in under Reduce Motion, and what previews/tests render without the framework.
     let symbol: String
+    /// Name of a bundled dotLottie file (no extension) from `Resources/Lottie/` — a free animation
+    /// from LottieFiles (Lottie Simple License; see docs/family-content-credits.md). Optional: steps
+    /// without one render the symbol. Never a URL — animations ship in the bundle so clips stay
+    /// fully offline.
+    let lottie: String?
     /// The line shown as a caption and, when narration is on, spoken aloud.
     let caption: LocalizedStringResource
     /// An Arabic phrase shown alongside the caption. **Never** passed to speech synthesis — see
@@ -31,9 +38,10 @@ struct ClipStep: Identifiable, Sendable {
     let arabic: String?
     let seconds: Double
 
-    init(_ id: Int, symbol: String, caption: LocalizedStringResource, arabic: String? = nil, seconds: Double = 5) {
+    init(_ id: Int, symbol: String, lottie: String? = nil, caption: LocalizedStringResource, arabic: String? = nil, seconds: Double = 5) {
         self.id = id
         self.symbol = symbol
+        self.lottie = lottie
         self.caption = caption
         self.arabic = arabic
         self.seconds = seconds
@@ -131,6 +139,11 @@ struct FamilyClip: Identifiable, Sendable {
     /// the player having been opened; carried explicitly for a `.remote` clip.
     let duration: TimeInterval
 
+    /// Attribution line shown under licensed video (e.g. "Zaky & Friends — One4Kids"). Required for
+    /// every `.remote` clip: content someone else made is always credited where it plays. Scene
+    /// clips are Niyyah's own and carry none.
+    let credit: String?
+
     init(id: String, series: ClipSeries, title: LocalizedStringResource, ageBand: AgeBand, steps: [ClipStep]) {
         self.id = id
         self.series = series
@@ -138,15 +151,17 @@ struct FamilyClip: Identifiable, Sendable {
         self.ageBand = ageBand
         self.source = .scene(steps)
         self.duration = steps.reduce(0) { $0 + $1.seconds }
+        self.credit = nil
     }
 
-    init(id: String, series: ClipSeries, title: LocalizedStringResource, ageBand: AgeBand, url: URL, poster: String, duration: TimeInterval) {
+    init(id: String, series: ClipSeries, title: LocalizedStringResource, ageBand: AgeBand, url: URL, poster: String, duration: TimeInterval, credit: String) {
         self.id = id
         self.series = series
         self.title = title
         self.ageBand = ageBand
         self.source = .remote(url: url, poster: poster)
         self.duration = duration
+        self.credit = credit
     }
 
     var steps: [ClipStep] {
