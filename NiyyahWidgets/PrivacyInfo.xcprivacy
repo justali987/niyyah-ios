@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Privacy manifest for the widget extension.
+
+  A separate file from the app's on purpose: Apple evaluates each bundle in the
+  archive independently, and the extension runs in its own process. It reads the
+  App Group defaults directly (SharedStore) to compute the same prayer times the
+  app shows, so it touches the same one required-reason API and must say so
+  itself — inheriting the app's declaration is not a thing.
+
+  Like the app, it collects nothing and does no tracking. It makes no network
+  requests at all: everything it renders is computed on-device from the shared
+  context.
+-->
+<plist version="1.0">
+<dict>
+    <key>NSPrivacyTracking</key>
+    <false/>
+
+    <key>NSPrivacyTrackingDomains</key>
+    <array/>
+
+    <key>NSPrivacyCollectedDataTypes</key>
+    <array/>
+
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <!-- 1C8F.1 — App Group defaults shared with the containing app. -->
+                <string>1C8F.1</string>
+                <!-- CA92.1 — the per-process fallback when no App Group container exists. -->
+                <string>CA92.1</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Privacy manifest for the Rahmah app target.
+
+  Apple has required this since spring 2024 and rejects builds that touch a
+  "required reason" API without declaring it. Rahmah touches exactly one:
+  UserDefaults. Everything else on Apple's list (file timestamps, system boot
+  time, free disk space, active keyboard) is genuinely unused — verified by
+  searching the source, not assumed.
+
+  The collected-data list is empty because the app really does collect nothing:
+  no account, no analytics, no third-party trackers, and prayer logs and
+  reflections never leave the device. The two network calls it makes (the Quran
+  text/audio from alquran.cloud, and nearby prayer spaces from the OpenStreetMap
+  Overpass API) send no identifier and no personal data — a surah number and a
+  coordinate respectively — so neither is "data collection" in Apple's sense.
+  Both are disclosed in the app's own Privacy screen.
+
+  NSPrivacyTracking is false: nothing here is linked to third-party data for
+  advertising, and there are no tracking domains to list.
+
+  The widget extension carries its own manifest (NiyyahWidgets/PrivacyInfo.xcprivacy)
+  because it reads the same App Group defaults in its own process, and Apple
+  evaluates each bundle separately.
+-->
+<plist version="1.0">
+<dict>
+    <key>NSPrivacyTracking</key>
+    <false/>
+
+    <key>NSPrivacyTrackingDomains</key>
+    <array/>
+
+    <key>NSPrivacyCollectedDataTypes</key>
+    <array/>
+
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <!--
+                  1C8F.1 — reading and writing defaults shared with the app's own
+                  extensions through an App Group. This is how SettingsStore hands
+                  the widget and the App Intents the location, calculation method
+                  and preferences (see SharedStore).
+                -->
+                <string>1C8F.1</string>
+                <!--
+                  CA92.1 — the app's own defaults, used when the App Group container
+                  is unavailable (an unsigned simulator or CI build), where the code
+                  falls back to UserDefaults.standard.
+                -->
+                <string>CA92.1</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>
