@@ -29,3 +29,6 @@ Pods/
 .DS_Store
 .design-handoff/
 *.zip
+
+## Raw device screenshots staged for the App Store — not build inputs.
+screenshots/

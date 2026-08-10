@@ -7,16 +7,28 @@ struct PrepareCard: View {
     let snapshotAt: (Date) -> TimelineSnapshot
     let timeZone: TimeZone
     /// Minutes before the prayer at which the card starts showing.
-    var windowMinutes: Int = 30
+    var windowMinutes: Int = defaultWindowMinutes
     var onStartFocus: () -> Void
+
+    static let defaultWindowMinutes = 30
+
+    /// The single source of truth for "is Prepare on screen right now". Today asks this so
+    /// `RemembranceCard` can take the slot the moment Prepare falls silent, without the two ever
+    /// disagreeing about the window and leaving the screen empty — or briefly showing both.
+    static func isShowing(
+        _ snapshot: TimelineSnapshot,
+        windowMinutes: Int = defaultWindowMinutes
+    ) -> Bool {
+        let remaining = snapshot.timeUntilNext
+        return remaining <= Double(windowMinutes) * 60 && remaining > 0 && snapshot.next.prayer.isSalah
+    }
 
     var body: some View {
         // A coarse 15s tick is plenty for a "minutes before" card.
         TimelineView(.periodic(from: .now, by: 15)) { context in
             let snapshot = snapshotAt(context.date)
-            let remaining = snapshot.timeUntilNext
-            if remaining <= Double(windowMinutes) * 60, remaining > 0, snapshot.next.prayer.isSalah {
-                card(for: snapshot, remaining: remaining)
+            if Self.isShowing(snapshot, windowMinutes: windowMinutes) {
+                card(for: snapshot, remaining: snapshot.timeUntilNext)
                     .transition(.opacity)
             }
         }

@@ -8,21 +8,30 @@ public enum DhikrCategory: String, Sendable {
 }
 
 /// A single authentic remembrance: Arabic, transliteration, translation, and its exact hadith/Quran
-/// reference. Every entry here is drawn from *Ḥiṣn al-Muslim* as hosted on sunnah.com, itself sourced
-/// from Bukhari/Muslim/Abu Dawud/Tirmidhi/Nasa'i — never app-authored wording.
-public struct Dhikr: Identifiable, Sendable {
+/// reference. Every entry is drawn from *Ḥiṣn al-Muslim*, itself sourced from
+/// Bukhari/Muslim/Abu Dawud/Tirmidhi/Nasa'i — never app-authored wording.
+///
+/// `translation` and `citation` are plain `String`, not `LocalizedStringResource`, and that is
+/// deliberate: these are *published* translations of scripture and hadith. Routing them through the
+/// app's string catalogue would invite them to be re-translated per language by whoever edits it
+/// next, which is exactly what must never happen to religious text. When Rahmah gains a second
+/// language, these fields need a published translation in that language — not a translated key.
+public struct Dhikr: Identifiable, Sendable, Hashable {
     public let id: String
     public let category: DhikrCategory
     public let arabic: String
     public let transliteration: String
-    public let translation: LocalizedStringResource
-    public let citation: LocalizedStringResource
+    public let translation: String
+    /// The hadith/Quran reference. Never empty — a dhikr without its source doesn't ship.
+    public let citation: String
+    /// The narrated virtue (*faḍl*) of saying it, where the source reports one.
+    public let virtue: String?
     /// How many times it's traditionally recited (1 when not repeated).
     public let repeatCount: Int
 
     public init(
         id: String, category: DhikrCategory, arabic: String, transliteration: String,
-        translation: LocalizedStringResource, citation: LocalizedStringResource, repeatCount: Int = 1
+        translation: String, citation: String, virtue: String? = nil, repeatCount: Int = 1
     ) {
         self.id = id
         self.category = category
@@ -30,106 +39,43 @@ public struct Dhikr: Identifiable, Sendable {
         self.transliteration = transliteration
         self.translation = translation
         self.citation = citation
+        self.virtue = virtue
         self.repeatCount = repeatCount
     }
 }
 
-/// A small, curated selection from *Ḥiṣn al-Muslim* — not the full ~267-item book, which would
-/// overwhelm a "calm, not exhaustive" app (see Niyyah's founding principle in the README). Chosen for
-/// being both short enough to read on a Home Screen widget and among the best-known/most-cited in the
-/// collection. Extendable later; keep each new addition sourced the same way (Hisn al-Muslim number
-/// cross-checked against sunnah.com).
+extension DhikrCategory {
+    /// Keeps the rotation of one category from moving in lockstep with another's. Without it, morning
+    /// and evening would advance on the same index and you'd see the paired "aṣbaḥnā"/"amsaynā" forms
+    /// of the same dua on the same day, every day.
+    var rotationOffset: Int {
+        switch self {
+        case .morning: 0
+        case .evening: 11
+        case .beforeSleep: 5
+        case .wakingUp: 2
+        case .leavingHome: 7
+        case .enteringHome: 3
+        }
+    }
+}
+
+/// The adhkar Rahmah ships.
+///
+/// `morning` and `evening` are the **complete** Hisn al-Muslim sittings — 26 and 24 respectively —
+/// generated from the dataset named in AdhkarLibrary+Generated.swift. That is a deliberate exception
+/// to the app's "calm, not exhaustive" principle: the morning and evening adhkar are recited as a set,
+/// in order, and an app that shows five of the twenty-six isn't being calm, it's being incomplete.
+///
+/// The remaining categories below are still a small curated selection, and are the ones to extend
+/// next. Keep every addition sourced the same way: exact wording and an exact reference, verified
+/// against sunnah.com, never paraphrased.
 public enum AdhkarLibrary {
 
-    public static let morning: [Dhikr] = [
-        Dhikr(
-            id: "morning.ayatKursi",
-            category: .morning,
-            arabic: "اللّهُ لاَ إِلَـهَ إِلاَّ هُوَ الْحَيُّ الْقَيُّومُ لاَ تَأْخُذُهُ سِنَةٌ وَلاَ نَوْمٌ",
-            transliteration: "Allāhu lā ilāha illā huwal-Ḥayyul-Qayyūm, lā ta'khudhuhu sinatun wa lā nawm...",
-            translation: "Allah! There is none worthy of worship but He, the Ever-Living, the Sustainer. Neither slumber nor sleep overtakes Him... (Ayat al-Kursi)",
-            citation: "Al-Qur'an 2:255 — Hisn al-Muslim 75"
-        ),
-        Dhikr(
-            id: "morning.newDay",
-            category: .morning,
-            arabic: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لاَ إِلَهَ إلاَّ اللَّهُ وَحْدَهُ لاَ شَرِيكَ لَهُ",
-            transliteration: "Aṣbaḥnā wa aṣbaḥal-mulku lillāh, walḥamdu lillāh, lā ilāha illallāhu waḥdahu lā sharīka lah...",
-            translation: "We have entered a new day and with it all dominion is Allah's. Praise is to Allah. None has the right to be worshipped but Allah alone.",
-            citation: "Ṣaḥīḥ Muslim 4/2088 — Hisn al-Muslim 77"
-        ),
-        Dhikr(
-            id: "morning.byYouWeLive",
-            category: .morning,
-            arabic: "اللّهُـمَّ بِكَ أَصْـبَحْنا وَبِكَ أَمْسَـينا، وَبِكَ نَحْـيا وَبِكَ نَمـوتُ وَإِلَـيْكَ النِّـشور",
-            transliteration: "Allāhumma bika aṣbaḥnā, wa bika amsaynā, wa bika naḥyā, wa bika namūt, wa ilaykan-nushūr.",
-            translation: "O Allah, by You we enter the morning, by You we live and by You we die, and to You is the Final Return.",
-            citation: "Sahih At-Tirmidhi 3/142 — Hisn al-Muslim 78"
-        ),
-        Dhikr(
-            id: "morning.sayyidulIstighfar",
-            category: .morning,
-            arabic: "اللّهـمَّ أَنْتَ رَبِّـي لا إلهَ إلاّ أَنْتَ، خَلَقْتَنـي وَأَنا عَبْـدُك",
-            transliteration: "Allāhumma anta Rabbī lā ilāha illā ant, khalaqtanī wa anā ʿabduk...",
-            translation: "O Allah, You are my Lord, there is none worthy of worship but You. You created me and I am Your slave. (Sayyid al-Istighfar — the best form of seeking forgiveness)",
-            citation: "Ṣaḥīḥ al-Bukhārī 7/150 — Hisn al-Muslim 79"
-        ),
-        Dhikr(
-            id: "morning.subhanallah",
-            category: .morning,
-            arabic: "سُبْحـانَ اللهِ وَبِحَمْـدِهِ",
-            transliteration: "Subḥānallāhi wa biḥamdih.",
-            translation: "Glory is to Allah and praise is to Him.",
-            citation: "Ṣaḥīḥ al-Bukhārī 4/2071 — Hisn al-Muslim 91",
-            repeatCount: 100
-        )
-    ]
-
-    /// The same five moments, in their evening wording (Hisn al-Muslim gives most morning duas a
-    /// paired evening form — swapping "aṣbaḥnā" for "amsaynā" and similar).
-    public static let evening: [Dhikr] = [
-        Dhikr(
-            id: "evening.ayatKursi",
-            category: .evening,
-            arabic: "اللّهُ لاَ إِلَـهَ إِلاَّ هُوَ الْحَيُّ الْقَيُّومُ لاَ تَأْخُذُهُ سِنَةٌ وَلاَ نَوْمٌ",
-            transliteration: "Allāhu lā ilāha illā huwal-Ḥayyul-Qayyūm, lā ta'khudhuhu sinatun wa lā nawm...",
-            translation: "Allah! There is none worthy of worship but He, the Ever-Living, the Sustainer. Neither slumber nor sleep overtakes Him... (Ayat al-Kursi — recited morning and evening alike)",
-            citation: "Al-Qur'an 2:255 — Hisn al-Muslim 75"
-        ),
-        Dhikr(
-            id: "evening.newNight",
-            category: .evening,
-            arabic: "أَمْسَيْـنا وَأَمْسـى المُـلكُ للهِ رَبِّ العـالَمـين، لاَ إِلَهَ إلاَّ اللَّهُ وَحْدَهُ لاَ شَرِيكَ لَهُ",
-            transliteration: "Amsaynā wa amsal-mulku lillāhi Rabbil-ʿālamīn, lā ilāha illallāhu waḥdahu lā sharīka lah...",
-            translation: "We have entered the evening and with it all dominion belongs to Allah, Lord of all that exists. None has the right to be worshipped but Allah alone.",
-            citation: "Ṣaḥīḥ Muslim 4/2088 — Hisn al-Muslim 77"
-        ),
-        Dhikr(
-            id: "evening.byYouWeLive",
-            category: .evening,
-            arabic: "اللهم بك أمسينا وبك أصبحنا وبك نحيا وبك نموت وإليك المصير",
-            transliteration: "Allāhumma bika amsaynā wa bika aṣbaḥnā, wa bika naḥyā, wa bika namūt, wa ilaykal-maṣīr.",
-            translation: "O Allah, by You we enter the evening, by You we live and by You we die, and to You is our fate.",
-            citation: "Sahih At-Tirmidhi 3/142 — Hisn al-Muslim 78"
-        ),
-        Dhikr(
-            id: "evening.sayyidulIstighfar",
-            category: .evening,
-            arabic: "اللّهـمَّ أَنْتَ رَبِّـي لا إلهَ إلاّ أَنْتَ، خَلَقْتَنـي وَأَنا عَبْـدُك",
-            transliteration: "Allāhumma anta Rabbī lā ilāha illā ant, khalaqtanī wa anā ʿabduk...",
-            translation: "O Allah, You are my Lord, there is none worthy of worship but You. You created me and I am Your slave. (Sayyid al-Istighfar, recited with conviction in the evening)",
-            citation: "Ṣaḥīḥ al-Bukhārī 7/150 — Hisn al-Muslim 79"
-        ),
-        Dhikr(
-            id: "evening.subhanallah",
-            category: .evening,
-            arabic: "سُبْحـانَ اللهِ وَبِحَمْـدِهِ",
-            transliteration: "Subḥānallāhi wa biḥamdih.",
-            translation: "Glory is to Allah and praise is to Him.",
-            citation: "Ṣaḥīḥ al-Bukhārī 4/2071 — Hisn al-Muslim 91",
-            repeatCount: 100
-        )
-    ]
+    // `morning` and `evening` live in AdhkarLibrary+Generated.swift — 26 and 24 entries taken
+    // verbatim from the Hisn al-Muslim dataset, replacing the five hand-typed excerpts that used to
+    // sit here with their Arabic truncated mid-verse (Ayat al-Kursi stopped after two clauses, which
+    // is no use to anyone actually reciting from it).
 
     public static let beforeSleep: [Dhikr] = [
         Dhikr(
@@ -143,10 +89,15 @@ public enum AdhkarLibrary {
         Dhikr(
             id: "sleep.ayatKursi",
             category: .beforeSleep,
-            arabic: "اللَّهُ لاَ إِلَهَ إِلاَّ هُوَ الْحَيُّ الْقَيُّومُ",
-            transliteration: "Allāhu lā ilāha illā huwal-Ḥayyul-Qayyūm...",
-            translation: "Allah! There is none worthy of worship but He, the Ever-Living, the Sustainer... Whoever reads this before sleep will have a guardian from Allah, and Satan will not come near until morning.",
-            citation: "Al-Qur'an 2:255 — Hisn al-Muslim 100"
+            // Previously cut off after "al-Ḥayyul-Qayyūm", which is unusable if you're reciting from
+            // it. Full verse, matching the text used for the morning/evening entries.
+            arabic: "اللَّهُ لاَ إِلَهَ إِلاَّ هُوَ الْحَيُّ الْقَيُّومُ لاَ تَأْخُذُهُ سِنَةٌ وَلاَ نَوْمٌ لَّهُ مَا فِي السَّمَوَاتِ وَمَا فِي الأَرْضِ مَن ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلاَّ بِإِذْنِهِ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ وَلاَ يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلاَّ بِمَا شَاء وَسِعَ كُرْسِيُّهُ السَّمَوَاتِ وَالْأَرْضَ وَلاَ يَؤُودُهُ حِفْظُهُمَا وَهُوَ الْعَلِيُّ الْعَظِيمُ",
+            transliteration: "Allāhu lā ilāha illā huwa 'l-Ḥayyul-Qayyūm, lā ta'khudhuhu sinatun wa lā nawm, lahu mā fis-samāwāti wa mā fil-arḍ, man dhal-ladhī yashfaʿu ʿindahu illā bi'idhnih, yaʿlamu mā bayna aydīhim wa mā khalfahum, wa lā yuḥīṭūna bishay'im-min ʿilmihi illā bimā shā', wasiʿa kursiyyuhus-samāwāti wal-arḍ, wa lā ya'ūduhu ḥifẓuhumā, wa huwal-ʿAliyyul-ʿAẓīm.",
+            // The "guardian until morning" promise was previously appended to the *translation*, which
+            // presented a hadith as though it were part of the Qur'anic verse. It belongs in `virtue`.
+            translation: "Allah! There is none worthy of worship but He, the Ever-Living, the One Who sustains and protects all that exists. Neither slumber nor sleep overtakes Him. To Him belongs whatever is in the heavens and whatever is on the earth. Who is he that can intercede with Him except with His Permission? He knows what happens to them in this world, and what will happen to them in the Hereafter. And they will never encompass anything of His Knowledge except that which He wills. His Throne extends over the heavens and the earth, and He feels no fatigue in guarding and preserving them. And He is the Most High, the Most Great.",
+            citation: "Al-Qur'an 2:255; the virtue below is narrated in Ṣaḥīḥ al-Bukhārī 2311 — Hisn al-Muslim 100",
+            virtue: "Whoever reads this when he goes to bed will have a guardian from Allah, and no devil will come near him until morning."
         ),
         Dhikr(
             id: "sleep.myLordYouCreatedMySoul",
@@ -202,11 +153,20 @@ public enum AdhkarLibrary {
         }
     }
 
-    /// Deterministic pick within a category so it's stable across a day's redraws, varied by day so
-    /// consecutive days don't repeat the same one.
-    public static func ofTheDay(in category: DhikrCategory, for date: Date, calendar: Calendar = .current) -> Dhikr {
+    /// The dhikr to show at `date`, rotating **hourly**.
+    ///
+    /// It used to advance once per day (`pool[day % count]`) over a pool of five, so a whole morning
+    /// showed one dua and the same five came round every working week. With 26 morning and 24 evening
+    /// entries, an hourly step walks the full collection instead: a Fajr-to-Dhuhr morning surfaces
+    /// seven or eight different adhkar, and the cycle doesn't repeat for just over a day.
+    ///
+    /// Deterministic, so every redraw inside the same hour agrees — the widget, the Today card and the
+    /// reader can't disagree about what "now" is showing.
+    public static func current(in category: DhikrCategory, for date: Date, calendar: Calendar = .current) -> Dhikr {
         let pool = dhikr(for: category)
         let day = calendar.ordinality(of: .day, in: .era, for: date) ?? 0
-        return pool[day % pool.count]
+        let hour = calendar.component(.hour, from: date)
+        let slot = day * 24 + hour + category.rotationOffset
+        return pool[((slot % pool.count) + pool.count) % pool.count]
     }
 }

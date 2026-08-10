@@ -60,11 +60,24 @@ struct TodayView: View {
                         setLocationCard.padding(.top, Spacing.lg)
                     }
 
-                    PrepareCard(
-                        snapshotAt: { provider.snapshot(at: $0) },
-                        timeZone: settings.effectiveLocation.timeZone,
-                        onStartFocus: { model.shouldStartFocus = true }
-                    )
+                    // One card slot, always occupied. Prepare owns it in the half-hour before a
+                    // prayer; the rest of the day a remembrance does, rather than the screen simply
+                    // ending. See RemembranceCard for why the empty state was the common case.
+                    TimelineView(.everyMinute) { context in
+                        if PrepareCard.isShowing(provider.snapshot(at: context.date)) {
+                            PrepareCard(
+                                snapshotAt: { provider.snapshot(at: $0) },
+                                timeZone: settings.effectiveLocation.timeZone,
+                                onStartFocus: { model.shouldStartFocus = true }
+                            )
+                        } else {
+                            RemembranceCard(
+                                timetable: provider.todayTimetable,
+                                onOpenTasbih: { activeSheet = .tasbih },
+                                onReadAll: { activeSheet = .adhkar($0) }
+                            )
+                        }
+                    }
                     .padding(.top, 26)
 
                     if settings.familyPreferences.isEnabled {
@@ -100,6 +113,10 @@ struct TodayView: View {
                 LogPrayerSheet(prayer: prayer, prayerDate: provider.todayTimetable.time(for: prayer))
             case .family:
                 FamilyShelfView()
+            case .tasbih:
+                NavigationStack { TasbihCounterView() }
+            case .adhkar(let category):
+                NavigationStack { AdhkarListView(category: category) }
             }
         }
         .onAppear { provider.refresh() }
@@ -180,12 +197,16 @@ private enum TodaySheet: Identifiable, Equatable {
     case methodLocation
     case log(Prayer)
     case family
+    case tasbih
+    case adhkar(DhikrCategory)
 
     var id: String {
         switch self {
         case .methodLocation: "methodLocation"
         case .log(let prayer): "log-\(prayer.rawValue)"
         case .family: "family"
+        case .tasbih: "tasbih"
+        case .adhkar(let category): "adhkar-\(category.rawValue)"
         }
     }
 }

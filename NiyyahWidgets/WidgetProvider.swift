@@ -34,10 +34,10 @@ enum WidgetContent: Sendable {
             return .hadith(HadithLibrary.prayerApproaching(for: date))
         }
         if date >= today.fajr, date < today.sunrise {
-            return .dhikr(AdhkarLibrary.ofTheDay(in: .morning, for: date))
+            return .dhikr(AdhkarLibrary.current(in: .morning, for: date))
         }
         if date >= today.asr, date < today.maghrib {
-            return .dhikr(AdhkarLibrary.ofTheDay(in: .evening, for: date))
+            return .dhikr(AdhkarLibrary.current(in: .evening, for: date))
         }
         return .countdown
     }
