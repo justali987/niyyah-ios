@@ -77,11 +77,12 @@ struct QiblaView: View {
     }
 
     private enum Confidence {
-        case good, interference, calibrate, unsupported
+        case good, magneticOnly, interference, calibrate, unsupported
 
         var title: LocalizedStringKey {
             switch self {
             case .good: "Good accuracy"
+            case .magneticOnly: "Approximate — magnetic north"
             case .interference: "Move away from metal"
             case .calibrate: "Calibrate — move in a figure of eight"
             case .unsupported: "Compass unavailable"
@@ -90,6 +91,7 @@ struct QiblaView: View {
         var symbol: String {
             switch self {
             case .good: "checkmark"
+            case .magneticOnly: "location.slash"
             case .interference: "exclamationmark.triangle.fill"
             case .calibrate: "gauge.with.dots.needle.bottom.50percent"
             case .unsupported: "location.slash"
@@ -98,17 +100,22 @@ struct QiblaView: View {
         var tint: Color {
             switch self {
             case .good: NiyyahColor.emerald
-            case .interference, .calibrate: NiyyahColor.warning
+            case .magneticOnly, .interference, .calibrate: NiyyahColor.warning
             case .unsupported: NiyyahColor.attention
             }
         }
     }
 
+    /// Order matters: an unusable reading outranks a merely-approximate one, so a phone that is both
+    /// uncalibrated *and* on magnetic north is told to calibrate first.
     private var confidence: Confidence {
         if !model.heading.isSupported { return .unsupported }
         let accuracy = model.heading.headingAccuracy
         if model.heading.heading == nil || accuracy < 0 { return .calibrate }
         if accuracy > 20 { return .interference }
+        // The Qibla bearing is measured from true north. If CoreLocation could only give magnetic,
+        // the needle is off by the local declination, and saying "Good accuracy" would be a lie.
+        if !model.heading.isTrueNorth { return .magneticOnly }
         return .good
     }
 
@@ -138,16 +145,35 @@ struct QiblaView: View {
         .background(NiyyahColor.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
+    /// Says the one thing that would most improve the current reading. It used to show the same
+    /// "lay the phone flat" line permanently — including when the phone was already flat — which
+    /// trained people to ignore it.
     private var hintLine: some View {
-        HStack(spacing: 8) {
-            Image(systemName: model.heading.deviceTilt > 35 ? "gyroscope" : "info.circle")
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: hintSymbol)
                 .font(.system(size: 14))
                 .foregroundStyle(NiyyahColor.textPrimary.opacity(0.4))
-            Text("Lay the phone flat for a steadier reading.")
+            Text(hintText)
                 .font(.system(size: 13))
                 .foregroundStyle(NiyyahColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 4)
+    }
+
+    private var hintSymbol: String {
+        if confidence == .magneticOnly { return "location.slash" }
+        return model.heading.deviceTilt > 35 ? "gyroscope" : "info.circle"
+    }
+
+    private var hintText: LocalizedStringKey {
+        if confidence == .magneticOnly {
+            return "Allow location for a true-north reading. Without it the compass uses magnetic north, which is a few degrees off."
+        }
+        if model.heading.deviceTilt > 35 {
+            return "Lay the phone flat for a steadier reading."
+        }
+        return "Line the needle up with the marker at the top."
     }
 
     private var distanceString: String {

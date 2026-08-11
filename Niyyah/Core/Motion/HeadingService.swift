@@ -25,6 +25,12 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
     private(set) var heading: Double?
     /// Reading accuracy in degrees; negative means invalid/uncalibrated.
     private(set) var headingAccuracy: Double = -1
+    /// True when `heading` is measured from **true** north. False means CoreLocation could not supply
+    /// a true heading and we are showing magnetic north instead, which is off by the local magnetic
+    /// declination — ~2° in Dubai, but 15–20° in parts of North America and New Zealand. The Qibla
+    /// bearing is computed from true north, so the difference is a real pointing error and the UI has
+    /// to admit to it rather than keep claiming "Good accuracy".
+    private(set) var isTrueNorth = false
     /// Approximate tilt from flat, in degrees (0 = lying flat). From Core Motion gravity.
     private(set) var deviceTilt: Double = 0
     private(set) var isRunning = false
@@ -36,11 +42,21 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
         super.init()
         manager.delegate = self
         manager.headingFilter = 1 // degrees between updates
+        // Coarse is deliberate. Location is running here only so CoreLocation can work out the local
+        // magnetic declination (see `start()`); a kilometre is far more precision than declination
+        // needs, and the cheapest fix is the one that doesn't wake the GPS.
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
     func start() {
         guard isSupported, !isRunning else { return }
         isRunning = true
+        // `startUpdatingLocation` is not optional here, despite this class never reading a location.
+        // CLHeading.trueHeading is only valid while location updates are running — without it the
+        // property stays at -1 and we silently fall back to magnetic north, which is a different
+        // reference frame from the Qibla bearing. That was the bug: a confidently-drawn needle,
+        // "Good accuracy" in the pill, and the whole dial rotated by the local declination.
+        manager.startUpdatingLocation()
         manager.startUpdatingHeading()
         startMotion()
     }
@@ -49,6 +65,7 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
         guard isRunning else { return }
         isRunning = false
         manager.stopUpdatingHeading()
+        manager.stopUpdatingLocation()
         motion.stopDeviceMotionUpdates()
     }
 
@@ -61,6 +78,7 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
         manager.stopUpdatingHeading()
         heading = nil
         headingAccuracy = -1
+        isTrueNorth = false
         // Drop the smoothing state too, so the first reading after a restart is taken as-is rather
         // than being averaged against a stale pre-restart direction.
         smoothedX = nil
@@ -77,14 +95,25 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
         Task { @MainActor in
             self.headingAccuracy = accuracy
             // Prefer true north (needed for a Qibla bearing measured from true north); fall back to
-            // magnetic if true isn't available (e.g. location services off).
+            // magnetic if true isn't available (location denied, or no fix yet). The fallback is
+            // recorded, not hidden — `isTrueNorth` is what lets the Qibla screen say the reading is
+            // approximate instead of asserting an accuracy it doesn't have.
             if trueHeading >= 0 {
+                self.isTrueNorth = true
                 self.apply(reading: trueHeading)
             } else if magneticHeading >= 0 {
+                self.isTrueNorth = false
                 self.apply(reading: magneticHeading)
             }
         }
     }
+
+    /// Required by the delegate now that location updates are running. Nothing here needs the
+    /// coordinates — `SettingsStore` owns location — but CoreLocation will not deliver a valid
+    /// `trueHeading` unless a location session is live, so the updates are the point, not the values.
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {}
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 
     /// Exponential moving average over the heading's unit vector, so the 359°→0° boundary is handled
     /// correctly (averaging the raw degrees there would swing the needle the long way round the dial).
