@@ -10,12 +10,22 @@ enum QuranServiceError: Error {
 /// bundling the full Quran text/audio on-device was the alternative, traded off deliberately for a
 /// much smaller app size. Results are cached in memory for the session so re-opening a surah you've
 /// already read doesn't refetch it.
+///
+/// The IndoPak script comes from a second source (api.quran.com), because Al Quran Cloud publishes
+/// only Uthmani-family Arabic editions. See `surahDetail(number:script:)` for how the two are joined
+/// and what happens when the second source is unavailable.
 actor QuranService {
     static let shared = QuranService()
 
     private let baseURL = URL(string: "https://api.alquran.cloud/v1")!
+    private let quranComURL = URL(string: "https://api.quran.com/api/v4")!
     private var surahListCache: [SurahSummary]?
-    private var surahDetailCache: [Int: SurahDetail] = [:]
+    private var surahDetailCache: [CacheKey: SurahDetail] = [:]
+
+    private struct CacheKey: Hashable {
+        let number: Int
+        let script: QuranScript
+    }
 
     func surahList() async throws -> [SurahSummary] {
         if let surahListCache { return surahListCache }
@@ -26,11 +36,52 @@ actor QuranService {
         return decoded.data
     }
 
+    /// A surah in the requested script, with translation and recitation attached.
+    ///
+    /// Uthmani is one request. IndoPak is two, and the Uthmani request still happens first — the
+    /// translation, the audio URLs and the surah's names all come from Al Quran Cloud regardless of
+    /// script, so the second call only supplies replacement Arabic lines. That ordering is also the
+    /// safety net: if api.quran.com is down, slow, or returns a different number of ayahs, the reader
+    /// falls back to a complete Uthmani surah instead of failing. A wrong script is a preference not
+    /// honoured; an error screen is a Quran the user cannot read.
+    func surahDetail(number: Int, script: QuranScript) async throws -> SurahDetail {
+        if let cached = surahDetailCache[CacheKey(number: number, script: script)] { return cached }
+
+        let base = try await fetchBase(number: number)
+        surahDetailCache[CacheKey(number: number, script: .uthmani)] = base
+
+        guard script == .indopak else { return base }
+
+        guard let lines = try? await fetchIndoPakLines(number: number),
+              lines.count == base.ayahs.count
+        else {
+            // Deliberately not cached under the IndoPak key. This is a degraded result, and the next
+            // time the surah is opened it should try the real thing again rather than serving
+            // Uthmani for the rest of the session because of one flaky request.
+            return base
+        }
+
+        let merged = SurahDetail(
+            number: base.number,
+            arabicName: base.arabicName,
+            englishName: base.englishName,
+            englishNameTranslation: base.englishNameTranslation,
+            ayahs: zip(base.ayahs, lines).map { ayah, arabic in
+                AyahDisplay(
+                    id: ayah.id,
+                    arabic: arabic,
+                    translation: ayah.translation,
+                    audioURL: ayah.audioURL
+                )
+            }
+        )
+        surahDetailCache[CacheKey(number: number, script: .indopak)] = merged
+        return merged
+    }
+
     /// One request, three editions at once: `quran-uthmani` (Arabic), `en.sahih` (Saheeh
     /// International translation), `ar.alafasy` (Mishary Alafasy recitation, for the audio URLs).
-    func surahDetail(number: Int) async throws -> SurahDetail {
-        if let cached = surahDetailCache[number] { return cached }
-
+    private func fetchBase(number: Int) async throws -> SurahDetail {
         let url = baseURL.appendingPathComponent("surah/\(number)/editions/quran-uthmani,en.sahih,ar.alafasy")
         let (data, _) = try await URLSession.shared.data(from: url)
         let decoded = try JSONDecoder().decode(QuranAPIResponse<[SurahEditionDTO]>.self, from: data)
@@ -52,14 +103,27 @@ actor QuranService {
             )
         }
 
-        let detail = SurahDetail(
+        return SurahDetail(
             number: arabic.number,
             arabicName: arabic.name,
             englishName: arabic.englishName,
             englishNameTranslation: arabic.englishNameTranslation,
             ayahs: ayahs
         )
-        surahDetailCache[number] = detail
-        return detail
+    }
+
+    /// The surah's ayahs in IndoPak orthography, in order. Text only — this endpoint carries no
+    /// translation or audio, which is why it is merged onto the Al Quran Cloud result rather than
+    /// replacing it.
+    private func fetchIndoPakLines(number: Int) async throws -> [String] {
+        var components = URLComponents(
+            url: quranComURL.appendingPathComponent("quran/verses/indopak"),
+            resolvingAgainstBaseURL: false
+        )!
+        components.queryItems = [URLQueryItem(name: "chapter_number", value: String(number))]
+        guard let url = components.url else { throw QuranServiceError.invalidResponse }
+
+        let (data, _) = try await URLSession.shared.data(from: url)
+        return try JSONDecoder().decode(QuranComVersesDTO.self, from: data).verses.map(\.textIndopak)
     }
 }

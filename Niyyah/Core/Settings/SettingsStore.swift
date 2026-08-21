@@ -35,6 +35,8 @@ final class SettingsStore {
     /// The Family section's parent-controlled settings (see `FamilyPreferences`). Disabled by
     /// default: the section is invisible until a parent turns it on from More.
     var familyPreferences: FamilyPreferences { didSet { commit() } }
+    /// Quran reader presentation — text size, script, translation visibility.
+    var quranPreferences: QuranPreferences { didSet { commit() } }
 
     /// Bumped on every committed change. Views observe this (instead of the ever-changing `context`,
     /// whose `updatedAt` timestamp would fire constantly) to know when to recompute times / reschedule.
@@ -69,6 +71,7 @@ final class SettingsStore {
         hadithOfDayEnabled = loaded.hadithOfDayEnabled
         playAthanDuringFocus = loaded.playAthanDuringFocus
         familyPreferences = loaded.family
+        quranPreferences = loaded.quran
 
         isLoaded = true
         Haptics.isEnabled = hapticsEnabled
@@ -161,7 +164,8 @@ final class SettingsStore {
             adhkarWidgetEnabled: adhkarWidgetEnabled,
             hadithOfDayEnabled: hadithOfDayEnabled,
             playAthanDuringFocus: playAthanDuringFocus,
-            family: familyPreferences
+            family: familyPreferences,
+            quran: quranPreferences
         )
         if let data = try? JSONEncoder().encode(snapshot) {
             defaults.set(data, forKey: Self.storageKey)

@@ -4,13 +4,21 @@ import AVFoundation
 /// One surah: Arabic text, an English translation per ayah, and a tap-to-play recitation (Mishary
 /// Alafasy). Deliberately left at the default `AVAudioSession` category (respects the silent switch,
 /// unlike the athan) — a Quran recitation isn't a time-sensitive alert the way a call to prayer is.
+///
+/// Presentation (text size, script, whether the translation shows) lives in `QuranPreferences` so it
+/// survives closing the app — someone who needs large type needs it every time, not once.
 struct SurahReaderView: View {
     let surahNumber: Int
+
+    @Environment(AppModel.self) private var model
 
     @State private var detail: SurahDetail?
     @State private var errorMessage: String?
     @State private var player: AVPlayer?
     @State private var playingAyahID: Int?
+    @State private var showingDisplayOptions = false
+
+    private var prefs: QuranPreferences { model.settings.quranPreferences }
 
     var body: some View {
         Group {
@@ -25,16 +33,38 @@ struct SurahReaderView: View {
         .navigationTitle(detail?.englishName ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .background(NiyyahColor.canvas.ignoresSafeArea())
-        .task(id: surahNumber) { await load() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showingDisplayOptions = true
+                } label: {
+                    Image(systemName: "textformat.size")
+                }
+                .accessibilityLabel(Text("Reading options"))
+            }
+        }
+        .sheet(isPresented: $showingDisplayOptions) {
+            QuranDisplayOptionsSheet()
+                // `.large` stays available because the sample line grows with the slider and the
+                // sheet should be able to show it rather than clipping at the biggest sizes.
+                .presentationDetents([.height(460), .large])
+                .presentationDragIndicator(.visible)
+        }
+        // Keyed on the script too: changing it has to refetch, because the Arabic comes from a
+        // different source per script.
+        .task(id: reloadKey) { await load() }
         .onDisappear { stop() }
     }
+
+    /// Changing either the surah or the script invalidates what's on screen.
+    private var reloadKey: String { "\(surahNumber)-\(prefs.script.rawValue)" }
 
     private func reader(_ detail: SurahDetail) -> some View {
         List {
             Section {
                 VStack(spacing: 4) {
                     Text(detail.arabicName)
-                        .font(.system(size: 26, weight: .medium))
+                        .font(.system(size: prefs.surahTitleSize, weight: .medium))
                         .foregroundStyle(NiyyahColor.textPrimary)
                         .environment(\.layoutDirection, .rightToLeft)
                     Text(detail.englishNameTranslation)
@@ -59,14 +89,19 @@ struct SurahReaderView: View {
                                 .foregroundStyle(NiyyahColor.textTertiary)
                         }
                         Text(ayah.arabic)
-                            .font(.system(size: 21, weight: .medium))
+                            .font(.system(size: prefs.arabicSize, weight: .medium))
+                            .lineSpacing(prefs.arabicLineSpacing)
                             .foregroundStyle(NiyyahColor.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .environment(\.layoutDirection, .rightToLeft)
-                        Text(ayah.translation)
-                            .font(NiyyahFont.callout)
-                            .foregroundStyle(NiyyahColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
+
+                        if prefs.showTranslation {
+                            Text(ayah.translation)
+                                .font(.system(size: prefs.translationSize))
+                                .foregroundStyle(NiyyahColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 .buttonStyle(.plain)
@@ -90,7 +125,7 @@ struct SurahReaderView: View {
     private func load() async {
         errorMessage = nil
         do {
-            detail = try await QuranService.shared.surahDetail(number: surahNumber)
+            detail = try await QuranService.shared.surahDetail(number: surahNumber, script: prefs.script)
         } catch {
             errorMessage = String(localized: "Couldn't load this surah. Check your connection and try again.")
         }
@@ -125,6 +160,92 @@ struct SurahReaderView: View {
     }
 }
 
+/// Text size, script and translation visibility, with a live sample so the effect of each control is
+/// visible without dismissing the sheet — which matters most to the people who need this screen, who
+/// should not have to guess and re-open.
+private struct QuranDisplayOptionsSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    /// The scale currently under the user's thumb. Kept local because every write to `SettingsStore`
+    /// re-encodes the settings JSON and reloads every widget timeline — fine for a toggle, wrong for
+    /// a slider, which would do it dozens of times per drag. Committed once the drag ends.
+    @State private var draftScale: Double = 1.0
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        let prefs = settings.quranPreferences
+
+        NavigationStack {
+            List {
+                Section("Sample") {
+                    Text(prefs.script.sampleLine)
+                        .font(.system(size: QuranPreferences.arabicSize(for: draftScale), weight: .medium))
+                        .lineSpacing(QuranPreferences.arabicLineSpacing(for: draftScale))
+                        .foregroundStyle(NiyyahColor.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .environment(\.layoutDirection, .rightToLeft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Section("Text size") {
+                    HStack(spacing: Spacing.sm) {
+                        Text(verbatim: "A").font(.system(size: 13)).foregroundStyle(NiyyahColor.textTertiary)
+                        Slider(
+                            value: $draftScale,
+                            in: QuranPreferences.minimumFontScale...QuranPreferences.maximumFontScale,
+                            // Reaches through `model` rather than the local `@Bindable` wrapper: a
+                            // property-wrapper local captured by an escaping closure is a needless
+                            // thing to ask the compiler to reason about.
+                            onEditingChanged: { isEditing in
+                                if !isEditing { model.settings.quranPreferences.fontScale = draftScale }
+                            }
+                        )
+                        .tint(NiyyahColor.accent)
+                        Text(verbatim: "A").font(.system(size: 24)).foregroundStyle(NiyyahColor.textTertiary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(Text("Text size"))
+                    .accessibilityValue(Text(verbatim: "\(Int(draftScale * 100))%"))
+                }
+
+                Section {
+                    Toggle("Show translation", isOn: $settings.quranPreferences.showTranslation)
+                        .tint(NiyyahColor.accent)
+                } footer: {
+                    Text("Turn this off to read the Arabic alone.")
+                }
+
+                Section {
+                    Picker("Script", selection: $settings.quranPreferences.script) {
+                        ForEach(QuranScript.allCases) { script in
+                            Text(script.displayName).tag(script)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Script")
+                } footer: {
+                    // Both scripts are the same revelation; only the spelling conventions differ.
+                    // Said plainly here so choosing one never reads as choosing a different Quran.
+                    Text(prefs.script.explanation)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(NiyyahColor.canvas.ignoresSafeArea())
+            .navigationTitle("Reading options")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .onAppear { draftScale = prefs.fontScale }
+        }
+    }
+}
+
 #Preview {
     NavigationStack { SurahReaderView(surahNumber: 1) }
+        .environment(AppModel.preview)
 }

@@ -1,6 +1,6 @@
 # Privacy Policy — Rahmah
 
-**Last updated: 1 August 2026**
+**Last updated: 11 August 2026**
 
 Rahmah is a prayer companion for iPhone: prayer times, Qibla direction, Quran,
 supplications, and a section of narrated clips for children.
@@ -65,6 +65,7 @@ identifier, account, or personal information — there is nothing to send.
 | Feature | Service | What is sent |
 |---|---|---|
 | Quran reading and recitation | [alquran.cloud](https://alquran.cloud) | The surah number you opened |
+| Quran in the IndoPak script | [quran.com](https://quran.com) | The surah number you opened, only while that script is selected |
 | Nearby prayer spaces | [OpenStreetMap Overpass API](https://overpass-api.de) | Your approximate coordinates, to find mosques nearby |
 
 If you never open the Quran tab or the prayer-space finder, the app makes no

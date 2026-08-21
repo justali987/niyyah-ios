@@ -44,11 +44,26 @@ struct AyahDisplay: Identifiable, Sendable {
 }
 
 /// A fully assembled surah — Arabic + translation + audio merged from the three parallel editions
-/// fetched together. See `QuranService.surahDetail(number:)`.
+/// fetched together, with the Arabic optionally replaced by the IndoPak script. See
+/// `QuranService.surahDetail(number:script:)`.
 struct SurahDetail: Sendable {
     let number: Int
     let arabicName: String
     let englishName: String
     let englishNameTranslation: String
     let ayahs: [AyahDisplay]
+}
+
+/// api.quran.com's `/quran/verses/indopak` payload. A separate shape from the Al Quran Cloud DTOs
+/// above because it is a different API — verses only, no translation, no audio, no surah metadata.
+struct QuranComVersesDTO: Decodable {
+    struct Verse: Decodable {
+        let textIndopak: String
+
+        enum CodingKeys: String, CodingKey {
+            case textIndopak = "text_indopak"
+        }
+    }
+
+    let verses: [Verse]
 }
