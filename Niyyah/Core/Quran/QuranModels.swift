@@ -52,6 +52,10 @@ struct SurahDetail: Sendable {
     let englishName: String
     let englishNameTranslation: String
     let ayahs: [AyahDisplay]
+    /// The script actually rendered, which is not always the one asked for: if the IndoPak source is
+    /// unreachable the reader falls back to Uthmani. Carried on the result so the screen can say so.
+    /// Silently serving a different script than the one selected reads to the user as a broken toggle.
+    let scriptShown: QuranScript
 }
 
 /// api.quran.com's `/quran/verses/indopak` payload. A separate shape from the Al Quran Cloud DTOs

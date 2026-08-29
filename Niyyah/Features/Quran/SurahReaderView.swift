@@ -17,6 +17,9 @@ struct SurahReaderView: View {
     @State private var player: AVPlayer?
     @State private var playingAyahID: Int?
     @State private var showingDisplayOptions = false
+    /// True while a script change is refetching. Without a visible sign, switching script over a slow
+    /// connection looks like a toggle that did nothing — the old text simply stays on screen.
+    @State private var isReloading = false
 
     private var prefs: QuranPreferences { model.settings.quranPreferences }
 
@@ -41,6 +44,9 @@ struct SurahReaderView: View {
                     Image(systemName: "textformat.size")
                 }
                 .accessibilityLabel(Text("Reading options"))
+            }
+            ToolbarItem(placement: .topBarLeading) {
+                if isReloading { ProgressView() }
             }
         }
         .sheet(isPresented: $showingDisplayOptions) {
@@ -72,6 +78,22 @@ struct SurahReaderView: View {
                         .foregroundStyle(NiyyahColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+            }
+
+            // The IndoPak source can be unreachable, in which case a complete Uthmani surah is
+            // shown instead. Saying so matters: silently rendering a different script than the one
+            // selected is indistinguishable from a toggle that does nothing.
+            if detail.scriptShown != prefs.script {
+                HStack(alignment: .top, spacing: Spacing.xs) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.system(size: 13))
+                        .foregroundStyle(NiyyahColor.warning)
+                    Text("Showing the Uthmani script — the IndoPak text couldn't be loaded. Pull to refresh, or check your connection.")
+                        .font(NiyyahFont.caption)
+                        .foregroundStyle(NiyyahColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 .listRowBackground(Color.clear)
             }
 
@@ -109,6 +131,9 @@ struct SurahReaderView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        // Makes the fallback notice above actionable: a failed IndoPak fetch isn't cached, so a
+        // refresh genuinely retries it rather than re-serving the same degraded result.
+        .refreshable { await load() }
     }
 
     private func retryState(_ message: String) -> some View {
@@ -124,6 +149,8 @@ struct SurahReaderView: View {
 
     private func load() async {
         errorMessage = nil
+        isReloading = true
+        defer { isReloading = false }
         do {
             detail = try await QuranService.shared.surahDetail(number: surahNumber, script: prefs.script)
         } catch {

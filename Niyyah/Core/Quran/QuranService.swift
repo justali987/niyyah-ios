@@ -73,7 +73,8 @@ actor QuranService {
                     translation: ayah.translation,
                     audioURL: ayah.audioURL
                 )
-            }
+            },
+            scriptShown: .indopak
         )
         surahDetailCache[CacheKey(number: number, script: .indopak)] = merged
         return merged
@@ -108,7 +109,8 @@ actor QuranService {
             arabicName: arabic.name,
             englishName: arabic.englishName,
             englishNameTranslation: arabic.englishNameTranslation,
-            ayahs: ayahs
+            ayahs: ayahs,
+            scriptShown: .uthmani
         )
     }
 
@@ -124,6 +126,27 @@ actor QuranService {
         guard let url = components.url else { throw QuranServiceError.invalidResponse }
 
         let (data, _) = try await URLSession.shared.data(from: url)
-        return try JSONDecoder().decode(QuranComVersesDTO.self, from: data).verses.map(\.textIndopak)
+        return try JSONDecoder().decode(QuranComVersesDTO.self, from: data)
+            .verses
+            .map { Self.strippingPrivateUseMarks($0.textIndopak) }
+    }
+
+    /// Removes Unicode Private Use Area characters from Quranic text.
+    ///
+    /// quran.com's IndoPak edition encodes its waqf (pause) marks in the PUA — U+E01A through
+    /// U+E022 appear 35 times in Al-Kahf alone. Those codepoints have no standard meaning; they
+    /// render only in quran.com's own bundled font. On iOS the system falls back to whichever
+    /// installed font claims them, which is the emoji font — so the surah rendered with hearts,
+    /// cars, trams and boats scattered through the text of the Quran.
+    ///
+    /// They are dropped rather than translated to the standard Arabic waqf marks (U+06D6…U+06DC),
+    /// because the PUA-to-meaning mapping is quran.com's private convention and is not published.
+    /// A guessed mapping would put *wrong* pause marks into scripture, and a waqf mark in the wrong
+    /// place changes where a reciter stops, which can change the sense of the verse. An omitted
+    /// recitation aid is a small loss; an invented one is not a loss but an error.
+    private static func strippingPrivateUseMarks(_ text: String) -> String {
+        var scalars = text.unicodeScalars
+        scalars.removeAll { (0xE000...0xF8FF).contains($0.value) }
+        return String(scalars)
     }
 }
