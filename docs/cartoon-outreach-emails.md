@@ -7,18 +7,18 @@ branding and a link back to their own app/site. No exclusivity, no money, revoca
 That's the easiest possible "yes" — paid licensing can grow out of it later if the section works.
 
 One rule when replies come in: whatever is agreed, get it in writing (even one line in an email —
-"you may stream episodes X, Y, Z in the Niyyah iOS app until further notice") before anything
+"you may stream episodes X, Y, Z in the Rahmah iOS app until further notice") before anything
 ships. A verbal yes is not a licence.
 
 ---
 
 ## 1 — One4Kids (Zaky & Friends) — info@one4kids.net
 
-**Subject: Featuring free Zaky episodes in Niyyah, a UAE prayer app for families**
+**Subject: Featuring free Zaky episodes in Rahmah, a UAE prayer app for families**
 
 Assalamu alaykum,
 
-My name is Ali Arshad. I'm the developer of Niyyah, an iOS prayer companion app built in the UAE —
+My name is Ali Arshad. I'm the developer of Rahmah, an iOS prayer companion app built in the UAE —
 calm, private, ad-free, with no accounts and nothing tracked. It has a Family section for children:
 short lessons on wudu, salah and everyday duas, with a parental daily limit and no autoplay.
 
@@ -34,14 +34,14 @@ To be clear about the ask:
 - No exclusivity, no payment either way, and you can withdraw permission at any time
 - Our app shows children no ads and collects no data, in line with Apple's Kids rules
 
-Niyyah's audience is practicing parents in the UAE and Gulf — exactly the families One4Kids serves.
+Rahmah's audience is practicing parents in the UAE and Gulf — exactly the families One4Kids serves.
 I'd be glad to send TestFlight access so you can see the Family section and the parental controls
 before deciding anything.
 
 JazakAllahu khayran for the work you do — Zaky is loved in a lot of homes here.
 
 Ali Arshad
-Niyyah — [TestFlight/App Store link]
+Rahmah — [TestFlight/App Store link]
 
 ---
 
@@ -51,7 +51,7 @@ Niyyah — [TestFlight/App Store link]
 
 Assalamu alaykum,
 
-I'm Ali Arshad, developer of Niyyah, an iOS prayer companion built in the UAE — ad-free, private,
+I'm Ali Arshad, developer of Rahmah, an iOS prayer companion built in the UAE — ad-free, private,
 no accounts. Its Family section teaches children wudu, salah and daily duas in short clips, with
 parental time limits and no autoplay or recommendations.
 
@@ -72,7 +72,7 @@ Happy to send TestFlight access so you can see exactly how and where episodes wo
 JazakAllahu khayran,
 
 Ali Arshad
-Niyyah — [TestFlight/App Store link]
+Rahmah — [TestFlight/App Store link]
 
 ---
 
@@ -82,7 +82,7 @@ Niyyah — [TestFlight/App Store link]
 
 Assalamu alaykum,
 
-I'm Ali Arshad, developer of Niyyah, an iOS prayer-companion app built in the UAE. It's a calm,
+I'm Ali Arshad, developer of Rahmah, an iOS prayer-companion app built in the UAE. It's a calm,
 ad-free, tracking-free app for practicing families, with a children's section covering wudu, salah
 and everyday duas under parental time controls.
 
@@ -100,13 +100,13 @@ I can send TestFlight access so you can see the section and its parental control
 Terima kasih and JazakAllahu khayran,
 
 Ali Arshad
-Niyyah — [TestFlight/App Store link]
+Rahmah — [TestFlight/App Store link]
 
 ---
 
 ## 4 — Durioo+ (platform, not studio) — hold for now
 
 Durioo+ licenses content *in* rather than out, so the natural pitch to them is cross-promotion
-("Niyyah features a Durioo+ shelf that deep-links into your app") — a different, bigger
+("Rahmah features a Durioo+ shelf that deep-links into your app") — a different, bigger
 conversation than the three above. Worth having only after at least one studio yes proves the
 section works. No draft needed yet.

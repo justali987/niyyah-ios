@@ -1,8 +1,10 @@
-# Niyyah
+# Rahmah
 
 **A calm, private daily prayer companion for iOS.**
 
-Niyyah helps a Muslim move from *"What time is the next prayer?"* to *"I am prepared and present for it."* It is quiet, fast, ad-free, account-free, and local-first. Built for busy routines in the UAE and internationally.
+Rahmah helps a Muslim move from *"What time is the next prayer?"* to *"I am prepared and present for it."* It is quiet, fast, ad-free, account-free, and local-first. Built for busy routines in the UAE and internationally.
+
+> **Naming:** the user-facing app name is **Rahmah** (renamed from *Niyyah*, display name only). The repository, targets (`Niyyah`, `NiyyahKit`, `NiyyahWidgets`, `NiyyahTests`), bundle identifiers (`app.niyyah.Niyyah`) and the App Group (`group.app.niyyah.shared`) deliberately keep the Niyyah name — a bundle id cannot be renamed, so changing it would mean a new App Store record, a reset TestFlight history and a re-established app↔widget link, for nothing a user can see. Wherever this README uses `Niyyah` in code, paths or target names, that is the technical name; the product is Rahmah.
 
 - **Platform:** Swift 6, SwiftUI, iOS 17+, Apple-native frameworks only (no third-party dependencies).
 - **Architecture:** feature-based, with the prayer-time engine abstracted behind a protocol.
@@ -175,8 +177,8 @@ Times are computed **on-device** from the sun's position, using a faithful Swift
 Because the developer is on Windows, everything below is written to be exercised in the **Simulator** (via CI logs or a cloud Mac) or through **SwiftUI previews**, which use mock/demo data so every screen renders without sensors.
 
 - **Previews without sensors:** every screen has a `#Preview` backed by `AppModel.preview` (Dubai home, onboarding complete) and an in-memory SwiftData container. No location or compass required.
-- **Simulate location:** in the Simulator, *Features ▸ Location ▸ Custom Location…* (or a city preset). Niyyah takes a one-shot fix and reverse-geocodes it to a place + time zone.
-- **Denied location:** *Settings ▸ Privacy ▸ Location ▸ Niyyah ▸ Never*, or decline the prompt. Onboarding and the Today "Set location" card both fall back to **manual city search** (`CitySearchView`). Times keep working on the Dubai placeholder until a city is chosen.
+- **Simulate location:** in the Simulator, *Features ▸ Location ▸ Custom Location…* (or a city preset). Rahmah takes a one-shot fix and reverse-geocodes it to a place + time zone.
+- **Denied location:** *Settings ▸ Privacy ▸ Location ▸ Rahmah ▸ Never*, or decline the prompt. Onboarding and the Today "Set location" card both fall back to **manual city search** (`CitySearchView`). Times keep working on the Dubai placeholder until a city is chosen.
 - **Compass:** the iOS Simulator has **no magnetometer**, so the Qibla screen shows the *"Calibrate your compass"* state and the figure-8 hint there. On device, `HeadingService` publishes a heading + accuracy that drive the confidence banner ("Good accuracy" / "Move away from metal" / "Calibrate"), with a haptic when aligned. The north-up **map fallback** and the bearing/distance readouts work regardless of magnetometer.
 - **Notifications:** enabling reminders requests permission at that moment; `NotificationPlanner` (pure, unit-tested) decides what to schedule and `NotificationScheduler` registers calendar triggers for the next 7 days.
 - **Travel/time zones:** set a travel city in *Journey ▸ Travel*; times, Qibla and widgets switch to that city's coordinates and time zone until you *Return home*.
@@ -206,4 +208,4 @@ Because the developer is on Windows, everything below is written to be exercised
 
 ## Attribution
 
-Prayer-time computation follows the well-established astronomical method popularised by the open *PrayTimes* project; the implementation here is an original Swift port. No competitor code, assets, copy, or visual language was used — the design (warm-neutral / midnight-blue / emerald palette, eight-point-star motif) is original to Niyyah.
+Prayer-time computation follows the well-established astronomical method popularised by the open *PrayTimes* project; the implementation here is an original Swift port. No competitor code, assets, copy, or visual language was used — the design (warm-neutral / midnight-blue / emerald palette, eight-point-star motif) is original to Rahmah.

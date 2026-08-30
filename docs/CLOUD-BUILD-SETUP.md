@@ -1,5 +1,7 @@
 # Cloud-Mac build setup (Codemagic → TestFlight)
 
+> **Naming note:** this doc predates the app's rename to **Rahmah** (display name only). Every identifier below — App IDs, the App Group, the repo and workflow names — correctly keeps the Niyyah name and must not change. The one thing the rename *does* affect is the App Store Connect app **name** (see step 2 and production checklist §5).
+
 The decision: same shape as the Relay project's — **native Swift app, built on a cloud Mac, no local
 Mac purchase.** `codemagic.yaml` (repo root) is the pipeline; this is the one-time account/config work
 only you can do (payment, Apple identity, secrets). Do them in order — each unblocks the next.
@@ -28,6 +30,8 @@ plus an App Group so they can share data.
 - **App Store Connect → Apps → +** → New App. Platform **iOS**, bundle ID **`app.niyyah.Niyyah`**
   (must match `project.yml` and the identifier above). App name had to be something other than plain
   "Niyyah" (already taken on the Store) — went with **"Niyyah : Prayer Times & Qibla"**.
+  **Still pending after the Rahmah rename:** update this store name to Rahmah (it's editable
+  metadata, unlike the bundle id) — check availability first; a qualifier may again be needed.
 
 ✅ **Done** (2026-07-24) — both App IDs registered, App Group assigned to each, app record created.
 

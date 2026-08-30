@@ -1,6 +1,8 @@
-# Niyyah — Production Readiness Checklist
+# Rahmah — Production Readiness Checklist
 
-What's ready in this v1 foundation, and what must be validated by a human (or completed for release) before Niyyah ships. Ordered roughly by importance.
+What's ready in this v1 foundation, and what must be validated by a human (or completed for release) before Rahmah ships. Ordered roughly by importance.
+
+*(The app was renamed **Niyyah → Rahmah** — display name only. Bundle ids, the App Group, the repo and target names keep the Niyyah name; see the README's naming note.)*
 
 Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validation before release
 
@@ -46,9 +48,10 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
 - ✅ App Group declared in entitlements (`group.app.niyyah.shared`) for app ↔ widget.
 - ✅ **Cloud-Mac release pipeline written and run successfully.** One-time account setup done (2026-07-24): both App IDs + `group.app.niyyah.shared` registered and assigned in the Developer Portal, app record created in App Store Connect as **"Niyyah : Prayer Times & Qibla"** (plain "Niyyah" was already taken), repo connected to Codemagic reusing Relay's existing `RelayASCKey` integration. Two real bugs found and fixed via actual CI failures, not guessed in advance:
   - `fetch-signing-files` only accepts one bundle id per call, not both at once (`codemagic.yaml`).
-  - App Store Connect rejected the upload with error 90474 ("must support all orientations for iPad multitasking") even though Niyyah is iPhone-only — caused by the widget extension being iPad-Home-Screen-eligible regardless of `TARGETED_DEVICE_FAMILY`. Fixed with an iPad-only `UISupportedInterfaceOrientations~ipad` key (all 4 orientations) that doesn't touch the iPhone runtime's portrait lock.
-  - **First signed build uploaded to TestFlight successfully.** This is the first time Niyyah has run as a real compiled app anywhere, on any hardware.
-- 🟡 Add a **Privacy Manifest** (`PrivacyInfo.xcprivacy`) — Niyyah collects no data, but the manifest and any "required reason" API declarations (e.g. `UserDefaults`) should be present for App Review.
+  - App Store Connect rejected the upload with error 90474 ("must support all orientations for iPad multitasking") even though the app is iPhone-only — caused by the widget extension being iPad-Home-Screen-eligible regardless of `TARGETED_DEVICE_FAMILY`. Fixed with an iPad-only `UISupportedInterfaceOrientations~ipad` key (all 4 orientations) that doesn't touch the iPhone runtime's portrait lock.
+  - **First signed build uploaded to TestFlight successfully.** This is the first time the app has run as a real compiled app anywhere, on any hardware.
+- 🟡 **Rename the App Store Connect record to Rahmah.** The record was created as "Niyyah : Prayer Times & Qibla" before the rename; the store *name* is editable metadata (unlike the bundle id, which stays `app.niyyah.Niyyah`). Check whether "Rahmah" is available as a store name — a qualifier like "Rahmah : Prayer Times & Qibla" may be needed, exactly as happened with plain "Niyyah".
+- 🟡 Add a **Privacy Manifest** (`PrivacyInfo.xcprivacy`) — Rahmah collects no data, but the manifest and any "required reason" API declarations (e.g. `UserDefaults`) should be present for App Review.
 - 🟡 App Store metadata: screenshots (light/dark, en/ar), description, keywords, privacy "nutrition label" (No Data Collected), age rating.
 
 ## 6. Notifications — 🟡

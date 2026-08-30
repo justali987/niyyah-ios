@@ -1,6 +1,6 @@
 # Family section — third-party content credits
 
-All clips' words, structure and scene design are Niyyah's own. The animated illustrations inside
+All clips' words, structure and scene design are Rahmah's own. The animated illustrations inside
 some steps are free assets from LottieFiles, each published under the **Lottie Simple License
 (FL 9.13.21)** — free for commercial use, no attribution required. Credited here anyway, both as a
 courtesy and so there is exactly one place recording where every bundled asset came from and under
