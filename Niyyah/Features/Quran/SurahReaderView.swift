@@ -65,6 +65,14 @@ struct SurahReaderView: View {
     /// Changing either the surah or the script invalidates what's on screen.
     private var reloadKey: String { "\(surahNumber)-\(prefs.script.rawValue)" }
 
+    /// Names whichever sources are actually on screen — the translator drops out when the
+    /// translation is hidden, because crediting something the reader cannot see is just noise.
+    private var sourceLine: LocalizedStringKey {
+        prefs.showTranslation
+            ? "Translation: Saheeh International · Recitation: Mishary Rashid Alafasy"
+            : "Recitation: Mishary Rashid Alafasy"
+    }
+
     private func reader(_ detail: SurahDetail) -> some View {
         List {
             Section {
@@ -128,6 +136,18 @@ struct SurahReaderView: View {
                 }
                 .buttonStyle(.plain)
                 .listRowBackground(NiyyahColor.surface)
+            }
+
+            // Attribution at the point of use, not only on the Credits screen. alquran.cloud's terms
+            // ask that a republished translation name its translator, and a reader comparing a
+            // rendering against a printed copy needs to know which rendering this is.
+            Section {
+                Text(sourceLine)
+                    .font(NiyyahFont.caption)
+                    .foregroundStyle(NiyyahColor.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .listRowBackground(Color.clear)
             }
         }
         .scrollContentBackground(.hidden)

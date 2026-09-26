@@ -128,6 +128,12 @@ struct MoreView: View {
                     }
                     // Folded in from its own single-row section — it doesn't warrant a section of its
                     // own, and grouping it here shortens the list without hiding it.
+                    // Required, not decorative: alquran.cloud's terms ask that a republished
+                    // translation name its translator, and the app quotes scripture, hadith and a
+                    // published translation it did not write.
+                    NavigationLink { CreditsView() } label: {
+                        Label("Credits", systemImage: "text.book.closed")
+                    }
                     ShareLink(item: shareMessage) {
                         Label("Share Rahmah", systemImage: "square.and.arrow.up")
                     }
