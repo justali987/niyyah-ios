@@ -69,13 +69,20 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
         motion.stopDeviceMotionUpdates()
     }
 
-    /// Stops and restarts the heading session. CoreLocation only offers its figure-8 calibration UI
-    /// on its own heuristics, which don't reliably re-trigger once a session is already delivering
-    /// (bad) readings — a fresh `startUpdatingHeading()` call re-enters CoreLocation's calibration
-    /// heuristics and gives it another chance to recognize interference and prompt again.
+    /// Tears the whole sensor session down and builds it again.
+    ///
+    /// Two reasons this exists. CoreLocation only offers its figure-8 calibration UI on its own
+    /// heuristics, which don't reliably re-trigger once a session is already delivering bad
+    /// readings; a fresh start re-enters those heuristics. And iOS suspends sensor updates while
+    /// the app is backgrounded — coming back to the foreground does not resume them on its own, and
+    /// `start()` is a no-op at that point because `isRunning` is still true, so the needle simply
+    /// sits frozen. That was a real, reproducible freeze, not a theoretical one.
+    ///
+    /// Restarts location and motion as well as heading, rather than heading alone: after a suspend
+    /// all three are stale, and a heading-only restart leaves `trueHeading` at -1 because the
+    /// location session it depends on is no longer live.
     func restart() {
-        guard isRunning else { start(); return }
-        manager.stopUpdatingHeading()
+        stop()
         heading = nil
         headingAccuracy = -1
         isTrueNorth = false
@@ -83,7 +90,7 @@ final class HeadingService: NSObject, CLLocationManagerDelegate {
         // than being averaged against a stale pre-restart direction.
         smoothedX = nil
         smoothedY = nil
-        manager.startUpdatingHeading()
+        start()
     }
 
     // MARK: - Heading delegate (nonisolated)

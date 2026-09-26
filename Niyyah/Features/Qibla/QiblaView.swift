@@ -6,7 +6,9 @@ import MapKit
 /// needed to read twice), the compass, a stat pair, a map showing the qibla line, and a single hint.
 struct QiblaView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var wasAligned = false
+    @State private var isRecalibrating = false
 
     private var coordinates: Coordinates { model.settings.effectiveLocation.coordinates }
     private var bearing: Double { QiblaCalculator.bearing(from: coordinates) }
@@ -47,6 +49,13 @@ struct QiblaView: View {
         }
         .onAppear { model.heading.start() }
         .onDisappear { model.heading.stop() }
+        // iOS suspends sensor updates in the background, and returning to the foreground does not
+        // resume them — `onAppear` never fires again because this view never left the hierarchy, and
+        // `start()` would no-op anyway since it still believes it is running. Without this the
+        // needle is simply frozen after every trip to the Home Screen.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, model.heading.isRunning { model.heading.restart() }
+        }
         .onChange(of: model.heading.heading) { _, _ in evaluateAlignment() }
         .task { await watchForStuckCalibration() }
     }
@@ -62,18 +71,50 @@ struct QiblaView: View {
 
             Spacer(minLength: Spacing.xs)
 
-            HStack(spacing: 6) {
-                Image(systemName: confidence.symbol)
-                    .font(.system(size: 14))
-                Text(confidence.title)
-                    .font(.system(size: 13, weight: .semibold))
+            // The pill is the control, not just a readout. When a compass is wrong this is exactly
+            // where you look, so recalibrating is one tap on the thing you are already staring at
+            // rather than a setting somewhere else.
+            Button {
+                recalibrate()
+            } label: {
+                HStack(spacing: 6) {
+                    if isRecalibrating {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: confidence.symbol)
+                            .font(.system(size: 14))
+                    }
+                    Text(isRecalibrating ? "Recalibrating…" : confidence.title)
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(confidence.tint)
+                .padding(.vertical, 7)
+                .padding(.horizontal, 13)
+                .background(confidence.tint.opacity(0.12), in: Capsule())
             }
-            .foregroundStyle(confidence.tint)
-            .padding(.vertical, 7)
-            .padding(.horizontal, 13)
-            .background(confidence.tint.opacity(0.12), in: Capsule())
+            .buttonStyle(.plain)
+            .disabled(isRecalibrating)
+            // Label and hint kept separate: `confidence.title` is a LocalizedStringKey and cannot
+            // be interpolated into another one.
+            .accessibilityLabel(confidence.title)
+            .accessibilityHint(Text("Tap to recalibrate the compass"))
+            .accessibilityAddTraits(.isButton)
         }
         .padding(.horizontal, 4)
+    }
+
+    /// Rebuilds the sensor session and tells the user something happened. Without the brief
+    /// "Recalibrating…" state a tap looks like it did nothing, because a healthy compass recovers
+    /// faster than the eye registers.
+    private func recalibrate() {
+        guard !isRecalibrating else { return }
+        isRecalibrating = true
+        Haptics.align()
+        model.heading.restart()
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            isRecalibrating = false
+        }
     }
 
     private enum Confidence {
@@ -198,13 +239,25 @@ struct QiblaView: View {
     /// rather than leaving the user staring at a disabled needle — see `HeadingService.restart()`.
     private func watchForStuckCalibration() async {
         var stuckSeconds = 0
+        var attempts = 0
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
-            if needsCalibration {
-                stuckSeconds += 1
-                if stuckSeconds == 6 { model.heading.restart() }
-            } else {
+            guard needsCalibration else {
                 stuckSeconds = 0
+                attempts = 0
+                continue
+            }
+            stuckSeconds += 1
+            // Was `== 6`, which fired exactly once and then never again: `restart()` nils the
+            // heading, so the condition stays true while the counter climbs past 6 forever. One
+            // failed retry left the needle dead with no further attempt.
+            //
+            // Capped at three tries. Past that it isn't a transient glitch — it's interference or a
+            // denied permission, and hammering the sensors won't fix either. The pill is a button
+            // by then, so the user has the manual route.
+            if stuckSeconds % 8 == 0, attempts < 3 {
+                attempts += 1
+                model.heading.restart()
             }
         }
     }
