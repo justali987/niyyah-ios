@@ -36,6 +36,8 @@ struct QuranView: View {
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
                             .foregroundStyle(NiyyahColor.accent)
                     }
+                    // English stays left-to-right inside the mirrored row — the layout flips, the
+                    // English does not.
                     VStack(alignment: .leading, spacing: 1) {
                         Text(surah.englishName)
                             .font(NiyyahFont.cardTitle)
@@ -44,15 +46,18 @@ struct QuranView: View {
                             .font(NiyyahFont.caption)
                             .foregroundStyle(NiyyahColor.textSecondary)
                     }
+                    .environment(\.layoutDirection, .leftToRight)
                     Spacer()
                     Text(surah.name)
                         .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(NiyyahColor.textPrimary)
-                        .environment(\.layoutDirection, .rightToLeft)
                 }
             }
             .listRowBackground(NiyyahColor.surface)
         }
+        // The surah list reads right-to-left like the reader it leads into: the number sits on the
+        // right where an Arabic reader starts, the disclosure arrow points the way the page turns.
+        .environment(\.layoutDirection, .rightToLeft)
         .scrollContentBackground(.hidden)
         .refreshable { await load(force: true) }
     }

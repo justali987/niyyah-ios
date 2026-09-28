@@ -108,9 +108,30 @@ struct PrayerProvider: TimelineProvider {
             dates.append(contentsOf: [today.fajr, today.sunrise, today.asr, today.maghrib])
         }
 
+        // A safety net of routine entries every half hour for the next day, on top of the boundaries
+        // above.
+        //
+        // Boundary-only timelines have no way to recover: between Fajr and Dhuhr there is a gap of
+        // several hours with nothing scheduled, so if one entry is missed, wrong, or built from a
+        // context that has since changed, the widget shows that stale state for the whole gap. A
+        // user reported exactly this — a Lock Screen widget still naming Fajr as the next prayer
+        // five hours after Fajr had passed, its countdown ticking upward instead of down.
+        //
+        // These entries cost nothing at runtime (WidgetKit renders from the timeline without waking
+        // the extension) and they bound the error: whatever goes wrong, the widget is correct again
+        // within thirty minutes rather than at the next prayer.
+        for halfHour in 1...48 {
+            dates.append(now.addingTimeInterval(Double(halfHour) * 30 * 60))
+        }
+
         let entries = dates
             .filter { $0 >= now }
             .sorted()
+            // Boundary dates and half-hour dates can land on the same instant; duplicate entries at
+            // one date are wasted work and make the timeline harder to reason about.
+            .reduce(into: [Date]()) { unique, date in
+                if unique.last != date { unique.append(date) }
+            }
             .map { makeEntry(at: $0, shared: shared) }
         completion(Timeline(entries: entries.isEmpty ? [makeEntry(at: now, shared: shared)] : entries, policy: .atEnd))
     }

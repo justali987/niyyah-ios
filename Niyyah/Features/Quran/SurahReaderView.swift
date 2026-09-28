@@ -1,13 +1,77 @@
 import SwiftUI
 import AVFoundation
 
+/// The mushaf as one swipeable volume. The tapped surah opens, and swiping moves between all 114 —
+/// right-to-left, the direction a printed mushaf turns.
+///
+/// A paging `TabView` rather than a drag gesture bolted onto the list: the reader scrolls
+/// vertically, and a custom horizontal gesture would spend its life fighting that scroll for the
+/// same touches. Each page is its own `SurahPage` owning its own fetch and its own audio, which is
+/// also what makes swiping away from a playing ayah stop it.
+struct SurahReaderView: View {
+    let surahNumber: Int
+
+    @Environment(AppModel.self) private var model
+    @State private var current: Int
+    @State private var names: [Int: String] = [:]
+    @State private var showingDisplayOptions = false
+
+    init(surahNumber: Int) {
+        self.surahNumber = surahNumber
+        _current = State(initialValue: surahNumber)
+    }
+
+    var body: some View {
+        TabView(selection: $current) {
+            ForEach(1...114, id: \.self) { number in
+                SurahPage(surahNumber: number)
+                    .tag(number)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        // The pager itself is right-to-left, which is what makes the swipe match the page turn of a
+        // printed mushaf instead of running backwards through it.
+        .environment(\.layoutDirection, .rightToLeft)
+        .navigationTitle(names[current] ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .background(NiyyahColor.canvas.ignoresSafeArea())
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showingDisplayOptions = true
+                } label: {
+                    Image(systemName: "textformat.size")
+                }
+                .accessibilityLabel(Text("Reading options"))
+            }
+        }
+        .sheet(isPresented: $showingDisplayOptions) {
+            QuranDisplayOptionsSheet()
+                // `.large` stays available because the sample line grows with the slider and the
+                // sheet should be able to show it rather than clipping at the biggest sizes.
+                .presentationDetents([.height(460), .large])
+                .presentationDragIndicator(.visible)
+        }
+        .task { await loadNames() }
+    }
+
+    /// Surah names for the title bar, so it keeps up as you swipe rather than going blank until each
+    /// page's own fetch lands. `QuranService` caches the list in memory for the session, so after the
+    /// surah list screen this costs nothing; it only really fetches on a cold launch straight into a
+    /// reader. Failure is silent on purpose — an empty title is not worth an error over.
+    private func loadNames() async {
+        guard names.isEmpty, let list = try? await QuranService.shared.surahList() else { return }
+        names = Dictionary(uniqueKeysWithValues: list.map { ($0.number, $0.englishName) })
+    }
+}
+
 /// One surah: Arabic text, an English translation per ayah, and a tap-to-play recitation (Mishary
 /// Alafasy). Deliberately left at the default `AVAudioSession` category (respects the silent switch,
 /// unlike the athan) — a Quran recitation isn't a time-sensitive alert the way a call to prayer is.
 ///
 /// Presentation (text size, script, whether the translation shows) lives in `QuranPreferences` so it
 /// survives closing the app — someone who needs large type needs it every time, not once.
-struct SurahReaderView: View {
+private struct SurahPage: View {
     let surahNumber: Int
 
     @Environment(AppModel.self) private var model
@@ -16,7 +80,6 @@ struct SurahReaderView: View {
     @State private var errorMessage: String?
     @State private var player: AVPlayer?
     @State private var playingAyahID: Int?
-    @State private var showingDisplayOptions = false
     /// True while a script change is refetching. Without a visible sign, switching script over a slow
     /// connection looks like a toggle that did nothing — the old text simply stays on screen.
     @State private var isReloading = false
@@ -33,28 +96,15 @@ struct SurahReaderView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle(detail?.englishName ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .background(NiyyahColor.canvas.ignoresSafeArea())
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showingDisplayOptions = true
-                } label: {
-                    Image(systemName: "textformat.size")
-                }
-                .accessibilityLabel(Text("Reading options"))
+        .overlay(alignment: .top) {
+            // The refetch indicator moved here from the navigation bar: the bar belongs to the
+            // pager now, and this state belongs to a single page.
+            if isReloading, detail != nil {
+                ProgressView()
+                    .padding(9)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.top, 6)
             }
-            ToolbarItem(placement: .topBarLeading) {
-                if isReloading { ProgressView() }
-            }
-        }
-        .sheet(isPresented: $showingDisplayOptions) {
-            QuranDisplayOptionsSheet()
-                // `.large` stays available because the sample line grows with the slider and the
-                // sheet should be able to show it rather than clipping at the biggest sizes.
-                .presentationDetents([.height(460), .large])
-                .presentationDragIndicator(.visible)
         }
         // Keyed on the script too: changing it has to refetch, because the Arabic comes from a
         // different source per script.
@@ -102,6 +152,8 @@ struct SurahReaderView: View {
                         .foregroundStyle(NiyyahColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // English prose, so it keeps its own direction inside the mirrored list.
+                .environment(\.layoutDirection, .leftToRight)
                 .listRowBackground(Color.clear)
             }
 
@@ -109,6 +161,8 @@ struct SurahReaderView: View {
                 Button {
                     toggle(ayah)
                 } label: {
+                    // The whole row runs right-to-left, like the mushaf: the play control sits on
+                    // the right where the reading starts, the ayah number on the left.
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         HStack(alignment: .top) {
                             Image(systemName: playingAyahID == ayah.id ? "pause.circle.fill" : "play.circle")
@@ -118,18 +172,25 @@ struct SurahReaderView: View {
                                 .font(NiyyahFont.caption)
                                 .foregroundStyle(NiyyahColor.textTertiary)
                         }
+                        // `.leading`, not `.trailing`: inside a right-to-left layout leading *is*
+                        // the right edge, and writing `.trailing` here would push the Arabic left.
                         Text(ayah.arabic)
                             .font(.system(size: prefs.arabicSize, weight: .medium))
                             .lineSpacing(prefs.arabicLineSpacing)
                             .foregroundStyle(NiyyahColor.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .environment(\.layoutDirection, .rightToLeft)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
 
+                        // The English translation is forced back to left-to-right. Mirroring the
+                        // layout should move the furniture around the text, not set English ragged
+                        // from the wrong edge.
                         if prefs.showTranslation {
                             Text(ayah.translation)
                                 .font(.system(size: prefs.translationSize))
                                 .foregroundStyle(NiyyahColor.textSecondary)
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .environment(\.layoutDirection, .leftToRight)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -150,6 +211,7 @@ struct SurahReaderView: View {
                     .listRowBackground(Color.clear)
             }
         }
+        .environment(\.layoutDirection, .rightToLeft)
         .scrollContentBackground(.hidden)
         // Makes the fallback notice above actionable: a failed IndoPak fetch isn't cached, so a
         // refresh genuinely retries it rather than re-serving the same degraded result.

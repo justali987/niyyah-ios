@@ -110,6 +110,13 @@ final class SettingsStore {
     // MARK: - Mutations that need care
 
     func setHome(_ snapshot: LocationSnapshot) {
+        // Writing an identical snapshot is not free. `home` commits on every set, and a commit
+        // re-encodes the settings JSON and calls `WidgetCenter.reloadAllTimelines()`. This is called
+        // from every resolved GPS fix, and the app requests a fix on launch and on every return to
+        // the foreground — so without this guard, simply opening the app repeatedly spends WidgetKit
+        // reload budget on a location that has not moved. That budget is finite per day, and once it
+        // is gone the widget stops refreshing until the next window.
+        guard snapshot != home || travel != nil else { return }
         home = snapshot
         // Arriving somewhere new as "home" implicitly ends any travel override.
         if travel != nil { travel = nil }
