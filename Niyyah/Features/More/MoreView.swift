@@ -108,7 +108,7 @@ struct MoreView: View {
                         }
                     }
                 } footer: {
-                    Text("In development. A shell only \u2014 it finds nothing yet.")
+                    Text("In development. A shell only — it finds nothing yet.")
                 }
 
                 Section("Appearance") {
