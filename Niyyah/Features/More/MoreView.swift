@@ -99,8 +99,16 @@ struct MoreView: View {
                     Toggle(isOn: $settings.prayerIntelligencePreferences.isEnabled) {
                         Label("Prayer Intelligence", systemImage: "location.magnifyingglass")
                     }
+                    // The feature's single gate. Everything Prayer Intelligence ever adds hangs off
+                    // this one condition, so turning the flag off removes the feature entirely rather
+                    // than leaving parts of it behind.
+                    if settings.prayerIntelligencePreferences.isEnabled {
+                        NavigationLink { PrayerIntelligenceView() } label: {
+                            Label("Prayer Assistant", systemImage: "sparkles")
+                        }
+                    }
                 } footer: {
-                    Text("In development. Turning this on does nothing yet.")
+                    Text("In development. A shell only \u2014 it finds nothing yet.")
                 }
 
                 Section("Appearance") {

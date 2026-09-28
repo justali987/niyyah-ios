@@ -153,6 +153,36 @@ final class PreferencesTests: XCTestCase {
         XCTAssertTrue(decoded.prayerIntelligence.isEnabled)
     }
 
+    func testEnablingPrayerIntelligenceTouchesNothingElse() {
+        // The gating claim, tested where it can actually be tested. Turning the feature on must be a
+        // leaf change: if enabling it altered any other preference, "flag off == the app as it
+        // shipped" would stop being true the moment someone toggled it on and off again.
+        let off = PersistedSettings.default
+        var on = off
+        on.prayerIntelligence.isEnabled = true
+
+        XCTAssertTrue(on.prayerIntelligence.isEnabled)
+        XCTAssertFalse(off.prayerIntelligence.isEnabled)
+
+        XCTAssertEqual(on.prayer, off.prayer)
+        XCTAssertEqual(on.notifications, off.notifications)
+        XCTAssertEqual(on.family, off.family)
+        XCTAssertEqual(on.quran, off.quran)
+        XCTAssertEqual(on.language, off.language)
+        XCTAssertEqual(on.colorScheme, off.colorScheme)
+        XCTAssertEqual(on.trackingEnabled, off.trackingEnabled)
+        XCTAssertEqual(on.athanEnabled, off.athanEnabled)
+        XCTAssertEqual(on.liveActivityEnabled, off.liveActivityEnabled)
+        XCTAssertEqual(on.adhkarWidgetEnabled, off.adhkarWidgetEnabled)
+        XCTAssertEqual(on.hadithOfDayEnabled, off.hadithOfDayEnabled)
+        XCTAssertEqual(on.playAthanDuringFocus, off.playAthanDuringFocus)
+        XCTAssertEqual(on.prepareCardEnabled, off.prepareCardEnabled)
+
+        // Turning it back off returns the settings to exactly what shipped.
+        on.prayerIntelligence.isEnabled = false
+        XCTAssertEqual(on, off)
+    }
+
     func testSharedPrayerContextDecodesWithoutAdhkarWidgetEnabledKey() throws {
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(SharedPrayerContext())) as! [String: Any]
         XCTAssertNotNil(json.removeValue(forKey: "adhkarWidgetEnabled"))
