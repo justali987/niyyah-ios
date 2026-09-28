@@ -8,7 +8,7 @@ import SwiftUI
 struct PrayerLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PrayerLiveActivityAttributes.self) { context in
-            LockScreenLiveActivityView(state: context.state)
+            LockScreenLiveActivityView(state: context.state, isStale: context.isStale)
                 .activitySystemActionForegroundColor(WidgetPalette.accent)
                 .widgetURL(URL(string: "niyyah://today"))
         } dynamicIsland: { context in
@@ -27,15 +27,22 @@ struct PrayerLiveActivityWidget: Widget {
                         .font(.system(.headline, design: .rounded))
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(context.state.targetTime, style: .timer)
-                        .font(.system(.title3, design: .rounded).monospacedDigit())
-                        .foregroundStyle(WidgetPalette.accent)
+                    if context.isStale {
+                        Text("Open Rahmah to refresh")
+                            .font(.system(.footnote, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(context.state.targetTime, style: .timer)
+                            .font(.system(.title3, design: .rounded).monospacedDigit())
+                            .foregroundStyle(WidgetPalette.accent)
+                    }
                 }
             } compactLeading: {
                 Image(systemName: context.state.prayer.symbolName)
                     .foregroundStyle(WidgetPalette.accent)
             } compactTrailing: {
-                Text(context.state.targetTime, style: .timer)
+                // Past the target there is nothing truthful to count, so it shows the time itself.
+                Text(context.state.targetTime, style: context.isStale ? .time : .timer)
                     .font(.caption.monospacedDigit())
                     .frame(width: 44)
             } minimal: {
@@ -47,20 +54,31 @@ struct PrayerLiveActivityWidget: Widget {
     }
 }
 
+/// Note `isStale`. This Live Activity has no push server behind it (see
+/// `PrayerLiveActivityController`), so it cannot advance to the next prayer on its own - it changes
+/// only when Rahmah is actually opened. The controller sets `staleDate` to the prayer time, and
+/// ActivityKit reports `isStale` once that moment has passed.
+///
+/// Ignoring that flag was actively misleading rather than merely out of date: `Text(_, style: .timer)`
+/// past its target does not stop, it reverses and counts upward. So a card reading "NEXT Maghrib,
+/// 6:12 PM" sat on the Lock Screen at 9:18 PM showing "3:06:43" - a number that looks exactly like
+/// time remaining and was in fact time elapsed. Better to admit the card is out of date than to show
+/// a confident countdown to a prayer already prayed.
 private struct LockScreenLiveActivityView: View {
     let state: PrayerLiveActivityAttributes.ContentState
+    let isStale: Bool
 
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: state.prayer.symbolName)
                 .font(.system(size: 26))
-                .foregroundStyle(WidgetPalette.accent)
+                .foregroundStyle(isStale ? Color.secondary : WidgetPalette.accent)
                 .frame(width: 36)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("NEXT · \(state.placeName)")
+                Text(isStale ? "WAS · \(state.placeName)" : "NEXT · \(state.placeName)")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(WidgetPalette.accent)
+                    .foregroundStyle(isStale ? Color.secondary : WidgetPalette.accent)
                     .lineLimit(1)
                 Text(state.prayer.widgetName)
                     .font(.system(.title3, design: .rounded).weight(.semibold))
@@ -69,12 +87,21 @@ private struct LockScreenLiveActivityView: View {
             Spacer(minLength: 8)
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text(state.targetTime, style: .timer)
-                    .font(.system(.title2, design: .rounded).monospacedDigit())
-                    .foregroundStyle(WidgetPalette.accent)
-                Text(state.targetTime, style: .time)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if isStale {
+                    Text(state.targetTime, style: .time)
+                        .font(.system(.title3, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Text("Open to refresh")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(state.targetTime, style: .timer)
+                        .font(.system(.title2, design: .rounded).monospacedDigit())
+                        .foregroundStyle(WidgetPalette.accent)
+                    Text(state.targetTime, style: .time)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .padding(16)
