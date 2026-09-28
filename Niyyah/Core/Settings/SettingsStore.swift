@@ -37,6 +37,8 @@ final class SettingsStore {
     var familyPreferences: FamilyPreferences { didSet { commit() } }
     /// Quran reader presentation — text size, script, translation visibility.
     var quranPreferences: QuranPreferences { didSet { commit() } }
+    /// Prayer Intelligence. Off by default; the feature is gated once, at its entry point.
+    var prayerIntelligencePreferences: PrayerIntelligencePreferences { didSet { commit() } }
 
     /// Bumped on every committed change. Views observe this (instead of the ever-changing `context`,
     /// whose `updatedAt` timestamp would fire constantly) to know when to recompute times / reschedule.
@@ -72,6 +74,7 @@ final class SettingsStore {
         playAthanDuringFocus = loaded.playAthanDuringFocus
         familyPreferences = loaded.family
         quranPreferences = loaded.quran
+        prayerIntelligencePreferences = loaded.prayerIntelligence
 
         isLoaded = true
         Haptics.isEnabled = hapticsEnabled
@@ -172,7 +175,8 @@ final class SettingsStore {
             hadithOfDayEnabled: hadithOfDayEnabled,
             playAthanDuringFocus: playAthanDuringFocus,
             family: familyPreferences,
-            quran: quranPreferences
+            quran: quranPreferences,
+            prayerIntelligence: prayerIntelligencePreferences
         )
         if let data = try? JSONEncoder().encode(snapshot) {
             defaults.set(data, forKey: Self.storageKey)

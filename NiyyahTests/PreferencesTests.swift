@@ -113,6 +113,46 @@ final class PreferencesTests: XCTestCase {
         XCTAssertFalse(decoded.playAthanDuringFocus)
     }
 
+    // MARK: - Prayer Intelligence (Milestone 1: the flag only)
+
+    func testPrayerIntelligenceDefaultsOff() {
+        // The feature must arrive switched off for everyone, including on a fresh install. This is
+        // the whole point of adding the flag before the feature: anything built on top of it is
+        // invisible until someone deliberately turns it on.
+        XCTAssertFalse(PrayerIntelligencePreferences().isEnabled)
+        XCTAssertFalse(PersistedSettings.default.prayerIntelligence.isEnabled)
+    }
+
+    func testPersistedSettingsDecodesWithoutPrayerIntelligenceKey() throws {
+        // The real risk in Milestone 1. Every existing install has settings JSON written by a build
+        // that has never heard of Prayer Intelligence; if the new key were decoded strictly, that
+        // whole blob would fail to decode and silently reset the user's calculation method, their
+        // reminders and their Family limits. Same migration guarantee the athan and companion-feature
+        // keys already have.
+        var json = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(PersistedSettings.default)
+        ) as! [String: Any]
+        XCTAssertNotNil(json.removeValue(forKey: "prayerIntelligence"))
+
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(PersistedSettings.self, from: data)
+
+        XCTAssertFalse(decoded.prayerIntelligence.isEnabled)
+        // And nothing else was disturbed on the way through.
+        XCTAssertEqual(decoded.prayer.method, PersistedSettings.default.prayer.method)
+        XCTAssertEqual(decoded.family, PersistedSettings.default.family)
+        XCTAssertEqual(decoded.quran, PersistedSettings.default.quran)
+    }
+
+    func testPrayerIntelligenceSurvivesARoundTrip() throws {
+        var settings = PersistedSettings.default
+        settings.prayerIntelligence.isEnabled = true
+        let decoded = try JSONDecoder().decode(
+            PersistedSettings.self, from: JSONEncoder().encode(settings)
+        )
+        XCTAssertTrue(decoded.prayerIntelligence.isEnabled)
+    }
+
     func testSharedPrayerContextDecodesWithoutAdhkarWidgetEnabledKey() throws {
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(SharedPrayerContext())) as! [String: Any]
         XCTAssertNotNil(json.removeValue(forKey: "adhkarWidgetEnabled"))
