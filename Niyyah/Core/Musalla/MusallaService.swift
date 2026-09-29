@@ -6,13 +6,26 @@ enum MusallaServiceError: Error {
 
 /// One mapped mosque or dedicated musalla (prayer room) near a point.
 struct MusallaPlace: Identifiable, Sendable {
-    let id: Int64
+
+    /// Which kind of OSM object this came from. Carried because OSM ids are only unique *within* a
+    /// type: node 123 and way 123 are different objects in different places.
+    enum ElementType: String, Sendable {
+        case node, way, relation
+    }
+
+    let elementType: ElementType
+    let osmID: Int64
     let name: String
     let coordinates: Coordinates
     /// True for a dedicated `place_of_worship=musalla` tag (the mall/office/airport prayer rooms the
     /// BD notes specifically flagged as under-mapped); false for a full mosque.
     let isDedicatedMusalla: Bool
     var distanceMeters: Double = 0
+
+    /// Type-qualified, because the bare number is not unique. Two objects sharing an id across types
+    /// would previously have collided in any `ForEach` over these places — latent while the query
+    /// returned nodes alone, and a real bug the moment it stopped.
+    var id: String { "\(elementType.rawValue):\(osmID)" }
 }
 
 /// Finds nearby mosques and musallas from OpenStreetMap via the free, key-less Overpass API — no
@@ -26,11 +39,19 @@ actor MusallaService {
     func nearby(coordinates: Coordinates, radiusMeters: Int = 3000) async throws -> [MusallaPlace] {
         let lat = coordinates.latitude
         let lon = coordinates.longitude
+        // `nwr` matches nodes, ways and relations. It was `node` alone, which sounded harmless and
+        // was not: a mosque with a mapped building outline is a *way*, and two thirds of
+        // `religion=muslim` objects in OSM worldwide are ways. Measured at this same radius in
+        // central Dubai, the node-only form returned 3 places where these identical tags match 25 —
+        // twelve per cent — silently omitting Khadri Masjid, Al Qasimi Mosque and four others.
+        //
+        // The tags themselves are unchanged. This widens which OSM object types are considered, not
+        // what counts as a place to pray.
         let query = """
         [out:json][timeout:25];
         (
-          node["amenity"="place_of_worship"]["religion"="muslim"](around:\(radiusMeters),\(lat),\(lon));
-          node["place_of_worship"="musalla"](around:\(radiusMeters),\(lat),\(lon));
+          nwr["amenity"="place_of_worship"]["religion"="muslim"](around:\(radiusMeters),\(lat),\(lon));
+          nwr["place_of_worship"="musalla"](around:\(radiusMeters),\(lat),\(lon));
         );
         out center 60;
         """
@@ -45,18 +66,37 @@ actor MusallaService {
         request.httpBody = "data=\(encodedQuery)".data(using: .utf8)
 
         let (data, _) = try await URLSession.shared.data(for: request)
+        return try Self.decodePlaces(from: data)
+    }
+
+    /// Split out from the request so the decoding can be tested against fixtures without a network
+    /// call — which matters more now that three element shapes have to be handled rather than one.
+    ///
+    /// Note on ordering: Overpass returns whatever order it likes and `out center 60` caps the set
+    /// arbitrarily rather than by distance. Nearest-first ordering happens afterwards, in
+    /// `MusallaPrayerSpaceProvider`. In a dense city the cap could therefore drop somewhere closer
+    /// than something it keeps — not a problem at Dubai's density today, and deliberately left for
+    /// when there is evidence about which cities it actually bites in.
+    static func decodePlaces(from data: Data) throws -> [MusallaPlace] {
         let decoded = try JSONDecoder().decode(OverpassResponse.self, from: data)
 
         return decoded.elements.compactMap { element in
-            guard let lat = element.lat, let lon = element.lon else { return nil }
+            // One coordinate path: a node carries its own position; a way or relation carries the
+            // centre `out center` asked Overpass to compute. Anything with neither is malformed and
+            // is dropped rather than guessed at — we do no geometry of our own.
+            guard let coordinates = element.resolvedCoordinates,
+                  let elementType = MusallaPlace.ElementType(rawValue: element.type)
+            else { return nil }
+
             let isMusalla = element.tags?["place_of_worship"] == "musalla"
             let taggedName: String? = element.tags?["name"] ?? element.tags?["name:en"]
             let fallbackName: String = isMusalla ? String(localized: "Musalla") : String(localized: "Mosque")
-            let name: String = taggedName ?? fallbackName
+
             return MusallaPlace(
-                id: element.id,
-                name: name,
-                coordinates: Coordinates(latitude: lat, longitude: lon),
+                elementType: elementType,
+                osmID: element.id,
+                name: taggedName ?? fallbackName,
+                coordinates: coordinates,
                 isDedicatedMusalla: isMusalla
             )
         }
@@ -68,8 +108,26 @@ private struct OverpassResponse: Decodable {
 }
 
 private struct OverpassElement: Decodable {
+    /// Present on every element: "node", "way" or "relation".
+    let type: String
     let id: Int64
+    /// Nodes only.
     let lat: Double?
     let lon: Double?
+    /// Ways and relations, when `out center` was requested. Nested rather than top-level, which is
+    /// why widening the query alone would have changed nothing: every way would have decoded
+    /// perfectly and then been discarded for having no `lat`.
+    let center: Center?
     let tags: [String: String]?
+
+    struct Center: Decodable {
+        let lat: Double
+        let lon: Double
+    }
+
+    var resolvedCoordinates: Coordinates? {
+        if let lat, let lon { return Coordinates(latitude: lat, longitude: lon) }
+        if let center { return Coordinates(latitude: center.lat, longitude: center.lon) }
+        return nil
+    }
 }

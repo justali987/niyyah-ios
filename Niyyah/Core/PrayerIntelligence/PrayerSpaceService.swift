@@ -36,8 +36,8 @@ struct MusallaPrayerSpaceProvider: PrayerSpaceService {
     /// Pure, so the mapping can be tested without a network call.
     ///
     /// The kind comes only from `isDedicatedMusalla`, which `MusallaService` sets from the structured
-    /// `place_of_worship=musalla` tag. Nothing is inferred from a name. `.unknown` is therefore not
-    /// reachable from this provider — it exists for providers that can genuinely be unsure, and
+    /// `place_of_worship=musalla` tag, identically for nodes, ways and relations. Nothing is inferred
+    /// from a name. `.unknown` is therefore not reachable from this provider — it exists for providers that can genuinely be unsure, and
     /// leaving it unused here is more honest than manufacturing an ambiguity OSM's tagging does not
     /// actually express.
     static func normalise(_ places: [MusallaPlace], from origin: Coordinates) -> [PrayerSpace] {
@@ -50,6 +50,9 @@ struct MusallaPrayerSpaceProvider: PrayerSpaceService {
                     longitude: place.coordinates.longitude
                 )
                 return PrayerSpace(
+                    // `place.id` is already type-qualified ("way:123"), so this reads
+                    // "osm:way:123". OSM ids repeat across element types, and a bare number would
+                    // let a node and a way collide.
                     id: "osm:\(place.id)",
                     name: place.name,
                     kind: place.isDedicatedMusalla ? .musalla : .mosque,

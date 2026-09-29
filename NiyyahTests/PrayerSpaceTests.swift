@@ -12,6 +12,7 @@ final class PrayerSpaceTests: XCTestCase {
     private let origin = Coordinates(latitude: 25.1972, longitude: 55.2744)
 
     private func place(
+        type: MusallaPlace.ElementType = .node,
         id: Int64 = 1,
         name: String = "Test",
         musalla: Bool = false,
@@ -19,7 +20,8 @@ final class PrayerSpaceTests: XCTestCase {
         lon: Double = 55.2744
     ) -> MusallaPlace {
         MusallaPlace(
-            id: id,
+            elementType: type,
+            osmID: id,
             name: name,
             coordinates: Coordinates(latitude: lat, longitude: lon),
             isDedicatedMusalla: musalla
@@ -54,7 +56,7 @@ final class PrayerSpaceTests: XCTestCase {
         let spaces = MusallaPrayerSpaceProvider.normalise(
             [place(id: 987654, lat: 25.2048, lon: 55.2708)], from: origin
         )
-        XCTAssertEqual(spaces[0].id, "osm:987654", "namespaced so a second provider cannot collide")
+        XCTAssertEqual(spaces[0].id, "osm:node:987654", "namespaced and type-qualified")
         XCTAssertEqual(spaces[0].coordinates.latitude, 25.2048, accuracy: 0.000001)
         XCTAssertEqual(spaces[0].coordinates.longitude, 55.2708, accuracy: 0.000001)
     }
