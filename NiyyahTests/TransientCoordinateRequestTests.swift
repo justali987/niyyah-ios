@@ -49,6 +49,9 @@ final class TransientCoordinateRequestTests: XCTestCase {
         XCTAssertNotEqual(DeviceLocationError.timedOut, .unavailable)
     }
 
+    // `timeout` is a static constant on a @MainActor type, so it is main-actor isolated and an
+    // XCTAssert autoclosure cannot read it from a nonisolated test.
+    @MainActor
     func testTimeoutIsFiniteAndReasonable() {
         // A one-shot foreground request must not leave someone watching a spinner forever, and must
         // not give up before an indoor Wi-Fi fix can land.
