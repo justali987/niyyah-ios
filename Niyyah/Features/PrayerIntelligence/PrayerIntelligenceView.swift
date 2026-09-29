@@ -8,8 +8,12 @@ import SwiftUI
 /// drift from Today: if the user changes method, madhhab or an offset, both screens move together
 /// because there is only one thing to move.
 ///
-/// Deliberately still not here: location, prayer spaces, recommendations, notifications. The app
-/// currently knows *when*, which is not yet enough to advise anyone about *where*.
+/// Milestone 4 adds where Rahmah thinks the user is — read from the same settings the prayer times
+/// were computed from, never from a second lookup. Opening this screen asks iOS for nothing: the
+/// permission prompt appears only if someone presses the button for it.
+///
+/// Deliberately still not here: prayer spaces, recommendations, notifications. Knowing *when* and
+/// *where the user is* is still not enough to advise anyone about *where to pray*.
 ///
 /// The wording is deliberately flat. It names the next marker and the time until it, and stops there
 /// — "Maghrib · 6:02 PM", never "Asr ends at 6:02 PM". Those are not the same claim: the second one
@@ -18,6 +22,18 @@ import SwiftUI
 /// app has no religious reasoning behind it.
 struct PrayerIntelligenceView: View {
     @Environment(AppModel.self) private var model
+
+    /// Where Rahmah currently thinks the user is, and how it came to think so. Assembled from state
+    /// the app already holds — no fix is requested to build it, so reading this costs nothing and
+    /// prompts nobody.
+    private var locationContext: PrayerAssistantLocationContext {
+        PrayerAssistantLocationContext(
+            effectiveLocation: model.settings.effectiveLocation,
+            hasHome: model.settings.home != nil,
+            isTravelling: model.settings.isTravelling,
+            authorization: model.location.authorizationStatus
+        )
+    }
 
     /// The timetable's own zone, not the location service's. Prayer times are already computed for a
     /// place, and the timetable records which one, so formatting them needs nothing from
@@ -79,12 +95,73 @@ struct PrayerIntelligenceView: View {
                 .foregroundStyle(NiyyahColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            locationSection
+
             Text("Prayer Intelligence is under development. Times come from Rahmah's own prayer engine — the same ones shown on Today.")
                 .font(NiyyahFont.caption)
                 .foregroundStyle(NiyyahColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var locationSection: some View {
+        let context = locationContext
+
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Location")
+                .font(NiyyahFont.caption)
+                .foregroundStyle(NiyyahColor.textTertiary)
+
+            if context.isPlaceholder {
+                Text("Not set")
+                    .font(NiyyahFont.sectionTitle)
+                    .foregroundStyle(NiyyahColor.textPrimary)
+            } else {
+                Text(context.placeName)
+                    .font(NiyyahFont.sectionTitle)
+                    .foregroundStyle(NiyyahColor.textPrimary)
+            }
+
+            Text(locationDetail(for: context))
+                .font(NiyyahFont.caption)
+                .foregroundStyle(NiyyahColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            // The only thing on this screen that can produce a system prompt, and only when pressed.
+            // Absent once granted (nothing to gain) and once denied (iOS will not ask again, so the
+            // button would do nothing) — the denied case is told where to go instead.
+            if context.canRequestPermission {
+                Button("Allow location") {
+                    model.location.requestPermission()
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .padding(.top, Spacing.xs)
+            }
+        }
+    }
+
+    private func locationDetail(for context: PrayerAssistantLocationContext) -> LocalizedStringKey {
+        switch context.source {
+        case .live:
+            return "From your device. Prayer times are calculated here."
+        case .manual:
+            return "Using the location you chose. Prayer times follow it wherever you are."
+        case .travelling:
+            return "A travel location is in use. Prayer times follow it until you return home."
+        case .notSet:
+            switch context.permission {
+            case .notAsked:
+                return "Rahmah is showing default times. Location lets it find nearby places to pray."
+            case .denied:
+                return "Location is off for Rahmah. Prayer times still work — turn location on in Settings if you would like nearby places to pray."
+            case .unavailable:
+                return "Location services are unavailable on this device. Prayer times still work."
+            case .granted:
+                return "Rahmah is showing default times while it finds you."
+            }
+        }
     }
 
     private func timeText(_ date: Date) -> String {
