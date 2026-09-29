@@ -59,6 +59,30 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         if isAuthorized { requestLocation() }
     }
 
+    // MARK: - Transient device coordinate
+
+    /// Where the phone physically is, right now, for callers that must not disturb where Rahmah
+    /// prays.
+    ///
+    /// Deliberately separate from everything above. `requestLocation()` exists to answer "where does
+    /// this user live" and its answer is adopted as home, recomputing prayer times, rescheduling
+    /// notifications and refreshing the Live Activity. That is correct for its purpose and wrong for
+    /// this one: someone with a city chosen by hand, or a travel override in force, must be able to
+    /// ask what is near them without their prayer times silently moving to wherever they are
+    /// standing.
+    ///
+    /// The work happens in `TransientCoordinateRequest`, which owns its own manager and delegate and
+    /// holds no reference to this class, to settings, or to a geocoder. The isolation is structural
+    /// rather than careful: there is no path from that object to `onResolvedSnapshot` or `setHome`,
+    /// so no future edit here can accidentally open one.
+    ///
+    /// Never prompts. An unauthorised call throws `DeviceLocationError.permissionNotGranted` and the
+    /// caller decides whether to explain and ask, because only the caller knows what it is for.
+    /// Nothing is persisted, reverse-geocoded, or written to settings.
+    func currentCoordinate() async throws -> Coordinates {
+        try await TransientCoordinateRequest().coordinate()
+    }
+
     // MARK: - CLLocationManagerDelegate (nonisolated)
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
