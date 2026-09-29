@@ -22,6 +22,7 @@ import SwiftUI
 /// app has no religious reasoning behind it.
 struct PrayerIntelligenceView: View {
     @Environment(AppModel.self) private var model
+    @State private var nearby = NearbyPrayerSpacesModel()
 
     /// Where Rahmah currently thinks the user is, and how it came to think so. Assembled from state
     /// the app already holds — no fix is requested to build it, so reading this costs nothing and
@@ -97,6 +98,8 @@ struct PrayerIntelligenceView: View {
 
             locationSection
 
+            nearbySection
+
             Text("Prayer Intelligence is under development. Times come from Rahmah's own prayer engine — the same ones shown on Today.")
                 .font(NiyyahFont.caption)
                 .foregroundStyle(NiyyahColor.textTertiary)
@@ -139,6 +142,128 @@ struct PrayerIntelligenceView: View {
                 .buttonStyle(SecondaryButtonStyle())
                 .padding(.top, Spacing.xs)
             }
+        }
+    }
+
+    // MARK: - Nearby prayer spaces
+
+    @ViewBuilder
+    private var nearbySection: some View {
+        let context = locationContext
+
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            switch nearby.state {
+            case .idle:
+                // Nothing is searched on open. This button is the only thing that starts one.
+                Button("Find places to pray nearby") { startSearch() }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(context.permission == .denied || context.permission == .unavailable)
+
+                if context.permission == .denied {
+                    Text("Nearby search needs your current location. Turn location on for Rahmah in Settings.")
+                        .font(NiyyahFont.caption)
+                        .foregroundStyle(NiyyahColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+            case .searching:
+                HStack(spacing: Spacing.xs) {
+                    ProgressView()
+                    Text("Looking around you…")
+                        .font(NiyyahFont.callout)
+                        .foregroundStyle(NiyyahColor.textSecondary)
+                }
+
+            case .results(let spaces):
+                Text("Nearby places to pray")
+                    .font(NiyyahFont.sectionTitle)
+                    .foregroundStyle(NiyyahColor.textPrimary)
+
+                ForEach(spaces) { space in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(space.name)
+                            .font(NiyyahFont.cardTitle)
+                            .foregroundStyle(NiyyahColor.textPrimary)
+                        Text(kindText(space.kind))
+                            .font(NiyyahFont.caption)
+                            .foregroundStyle(NiyyahColor.textTertiary)
+                        // Straight-line distance, said as straight-line distance. Walking time is a
+                        // different number and arrives with real routing, not an assumed pace.
+                        Text("\(space.distanceText) away")
+                            .font(NiyyahFont.caption)
+                            .foregroundStyle(NiyyahColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 2)
+                    .accessibilityElement(children: .combine)
+                }
+
+                searchAgainButton
+
+            case .foundNothingMapped:
+                // A successful search, not a failure. The wording matters: Rahmah did not find a
+                // mapped prayer space, which is a statement about the map, not about the street.
+                Text("No mapped prayer spaces found nearby.")
+                    .font(NiyyahFont.cardTitle)
+                    .foregroundStyle(NiyyahColor.textPrimary)
+                Text("There may still be places to pray nearby that aren't in our current map data.")
+                    .font(NiyyahFont.caption)
+                    .foregroundStyle(NiyyahColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                searchAgainButton
+
+            case .failed(let failure):
+                Text(failureText(failure))
+                    .font(NiyyahFont.callout)
+                    .foregroundStyle(NiyyahColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if failure == .permissionNotGranted, context.canRequestPermission {
+                    Button("Allow location") { model.location.requestPermission() }
+                        .buttonStyle(SecondaryButtonStyle())
+                } else {
+                    searchAgainButton
+                }
+            }
+        }
+    }
+
+    private var searchAgainButton: some View {
+        Button("Search again") { startSearch() }
+            .buttonStyle(SecondaryButtonStyle())
+            .padding(.top, Spacing.xxs)
+    }
+
+    /// The single entry point into a search. The origin is the phone's own coordinate and there is
+    /// no fallback: if it cannot be obtained the search reports why rather than quietly using the
+    /// prayer-time city, which would list London's mosques to someone standing in Dubai.
+    private func startSearch() {
+        Task {
+            await nearby.search(
+                coordinate: { try await model.location.currentCoordinate() },
+                service: MusallaPrayerSpaceProvider()
+            )
+        }
+    }
+
+    private func kindText(_ kind: PrayerSpace.Kind) -> LocalizedStringKey {
+        switch kind {
+        case .mosque: "Mosque"
+        case .musalla: "Musalla"
+        case .unknown: "Prayer space"
+        }
+    }
+
+    private func failureText(_ failure: NearbyPrayerSpacesModel.Failure) -> LocalizedStringKey {
+        switch failure {
+        case .permissionNotGranted:
+            "Rahmah needs your current location to find places to pray near you."
+        case .locationTimedOut:
+            "Finding your location took too long. Try again, or move somewhere with a clearer signal."
+        case .locationUnavailable:
+            "Rahmah couldn't work out where you are just now."
+        case .providerFailed:
+            "Couldn't load nearby prayer spaces. Check your connection and try again."
         }
     }
 
