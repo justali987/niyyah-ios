@@ -187,15 +187,29 @@ struct PrayerIntelligenceView: View {
                         Text(kindText(space.kind))
                             .font(NiyyahFont.caption)
                             .foregroundStyle(NiyyahColor.textTertiary)
-                        // Straight-line distance, said as straight-line distance. Walking time is a
-                        // different number and arrives with real routing, not an assumed pace.
+                        // Straight-line distance, said as straight-line distance. Always shown, so a
+                        // row reads correctly whether or not a walking route came back.
                         Text("\(space.distanceText) away")
                             .font(NiyyahFont.caption)
                             .foregroundStyle(NiyyahColor.textSecondary)
+
+                        // Only when Apple actually answered. Nothing here estimates a walking time
+                        // from an assumed pace — a row with no route simply has no time on it, which
+                        // is the honest version of not knowing.
+                        if let route = nearby.route(for: space) {
+                            Text("\(route.walkingMinutes) min walk")
+                                .font(NiyyahFont.caption)
+                                .foregroundStyle(NiyyahColor.textSecondary)
+                        }
+
+                        Button("Directions") { PrayerSpaceDirections.openInAppleMaps(space) }
+                            .font(NiyyahFont.caption)
+                            .foregroundStyle(NiyyahColor.accent)
+                            .padding(.top, 2)
+                            .accessibilityLabel("Directions to \(space.name)")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 2)
-                    .accessibilityElement(children: .combine)
+                    .padding(.vertical, Spacing.xxs)
                 }
 
                 searchAgainButton
@@ -241,7 +255,8 @@ struct PrayerIntelligenceView: View {
         Task {
             await nearby.search(
                 coordinate: { try await model.location.currentCoordinate() },
-                service: MusallaPrayerSpaceProvider()
+                service: MusallaPrayerSpaceProvider(),
+                routing: MapKitWalkingRouteProvider()
             )
         }
     }

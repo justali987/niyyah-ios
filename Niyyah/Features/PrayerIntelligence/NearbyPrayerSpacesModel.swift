@@ -38,7 +38,21 @@ final class NearbyPrayerSpacesModel {
 
     private(set) var state: State = .idle
 
+    /// Walking routes for whichever of the results could be routed, keyed by `PrayerSpace.id`.
+    ///
+    /// Separate from `state` rather than folded into `.results`, for two reasons. The results are
+    /// complete and worth showing the moment they arrive, while routes come later and may never
+    /// arrive at all — putting them in the same value would make the list wait for the slower half.
+    /// And a missing key is exactly the right representation of "no route available": the space is
+    /// still in `state`, still shown, just without a walking time.
+    private(set) var routes: [PrayerSpace.ID: PrayerSpaceRoute] = [:]
+
     var isSearching: Bool { state == .searching }
+
+    /// The route for one space, if it was shortlisted and Apple could answer.
+    func route(for space: PrayerSpace) -> PrayerSpaceRoute? {
+        routes[space.id]
+    }
 
     /// Runs one search. Repeated taps while one is in flight are ignored rather than queued or
     /// cancelled — a second Overpass call answering out of order would be worse than a brief wait.
@@ -46,13 +60,19 @@ final class NearbyPrayerSpacesModel {
     /// - Parameters:
     ///   - coordinate: the phone's current position. The only permitted origin.
     ///   - service: where prayer spaces come from.
+    ///   - routing: where walking routes come from, or nil to skip routing entirely. Optional so the
+    ///     search is testable, and usable, without any routing at all — results never depend on it.
     func search(
         coordinate: () async throws -> Coordinates,
         service: any PrayerSpaceService,
-        radiusMeters: Int = MusallaPrayerSpaceProvider.defaultRadiusMeters
+        radiusMeters: Int = MusallaPrayerSpaceProvider.defaultRadiusMeters,
+        routing: (any PrayerSpaceRoutingService)? = nil
     ) async {
         guard state != .searching else { return }
         state = .searching
+        // Any routes still on screen belong to the previous search, from a position the person may
+        // have since left.
+        routes = [:]
 
         let origin: Coordinates
         do {
@@ -71,16 +91,28 @@ final class NearbyPrayerSpacesModel {
             return
         }
 
+        let spaces: [PrayerSpace]
         do {
-            let spaces = try await service.nearby(coordinates: origin, radiusMeters: radiusMeters)
+            spaces = try await service.nearby(coordinates: origin, radiusMeters: radiusMeters)
             state = spaces.isEmpty ? .foundNothingMapped : .results(spaces)
         } catch {
             state = .failed(.providerFailed)
+            return
         }
+
+        // Routing happens after the results are already on screen, and cannot change them. If it is
+        // slow, the list is still there; if it fails for everything, the list is unchanged and each
+        // row shows its straight-line distance alone.
+        guard let routing, !spaces.isEmpty else { return }
+        routes = await routing.walkingRoutes(
+            for: PrayerSpaceRouting.shortlist(spaces),
+            from: origin
+        )
     }
 
     /// Returns to the pre-search state so the button can be offered again after a failure.
     func reset() {
         state = .idle
+        routes = [:]
     }
 }
