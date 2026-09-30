@@ -21,7 +21,22 @@ final class NearbyPrayerSpacesModel {
         /// Authorised, but no usable fix — indoors, or Core Location declined to answer.
         case locationUnavailable
         case locationTimedOut
-        /// The prayer-space provider itself failed: no network, Overpass down, a bad response.
+        /// The provider answered, and refused. A non-2xx status — throttled, overloaded, or briefly
+        /// down. Distinct from the two below because it is the only one the user can do nothing about
+        /// except wait, and because saying "check your connection" when the connection was fine
+        /// enough to receive a refusal is simply untrue.
+        case providerRefused
+
+        /// The provider answered with something that was not prayer spaces. Decoding failed on a
+        /// response the server considered successful.
+        case providerUnexpectedData
+
+        /// Anything else: no network, or a failure of a kind not recognised here.
+        ///
+        /// Deliberately the catch-all rather than folding unknown errors into one of the named cases
+        /// above. Naming a cause we have not established is the exact mistake that hid this bug for a
+        /// build — an HTTP refusal reported as a connection problem — and an unrecognised error
+        /// deserves the vaguest wording, not the most confident.
         case providerFailed
     }
 
@@ -127,7 +142,7 @@ final class NearbyPrayerSpacesModel {
             spaces = try await service.nearby(coordinates: origin, radiusMeters: radiusMeters)
             state = spaces.isEmpty ? .foundNothingMapped : .results(spaces)
         } catch {
-            state = .failed(.providerFailed)
+            state = .failed(Failure.classifying(error))
             return
         }
 
@@ -145,5 +160,29 @@ final class NearbyPrayerSpacesModel {
     func reset() {
         state = .idle
         routes = [:]
+    }
+}
+
+extension NearbyPrayerSpacesModel.Failure {
+
+    /// Sorts a provider error into the three outcomes worth telling apart.
+    ///
+    /// Uses the error chain that already exists rather than introducing an error architecture:
+    /// `MusallaServiceError` is thrown by the service's own status check, and `DecodingError` and
+    /// `URLError` are Foundation's. Nothing new had to be invented to distinguish them.
+    ///
+    /// A genuine network failure (`URLError`) and an error of a kind not recognised here both land on
+    /// `.providerFailed` and its existing connectivity wording. That is deliberate rather than an
+    /// oversight: a transport failure *is* a connectivity problem, and an unrecognised failure
+    /// deserves the vaguest wording available rather than a confident guess. Only the two causes the
+    /// service can actually establish get their own message.
+    ///
+    /// Written as a `static` on the nested enum, which carries no actor isolation, so a synchronous
+    /// test can call it directly — a static on the `@MainActor` class itself would not be readable
+    /// from an `XCTAssert` autoclosure.
+    static func classifying(_ error: any Error) -> Self {
+        if error is MusallaServiceError { return .providerRefused }
+        if error is DecodingError { return .providerUnexpectedData }
+        return .providerFailed
     }
 }

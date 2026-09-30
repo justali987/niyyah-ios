@@ -375,6 +375,13 @@ struct PrayerIntelligenceView: View {
             "Finding your location took too long. Try again, or move somewhere with a clearer signal."
         case .locationUnavailable:
             "Rahmah couldn't work out where you are just now."
+        case .providerRefused:
+            // The service answered and declined — throttled or briefly overloaded. Nothing about the
+            // user's connection was wrong, so it does not blame it, and nothing here exposes a status
+            // code, a URL or a retry interval.
+            "The prayer-space service is busy right now. Try again in a moment."
+        case .providerUnexpectedData:
+            "Couldn't read the prayer-space data just now. Try again in a moment."
         case .providerFailed:
             "Couldn't load nearby prayer spaces. Check your connection and try again."
         }

@@ -65,8 +65,30 @@ actor MusallaService {
         let encodedQuery = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
         request.httpBody = "data=\(encodedQuery)".data(using: .utf8)
 
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try Self.validateStatus(of: response)
         return try Self.decodePlaces(from: data)
+    }
+
+    /// Rejects a response the body of which is not going to be prayer spaces.
+    ///
+    /// The status used to be discarded — `let (data, _)` — and that single underscore cost a real
+    /// diagnosis. Overpass throttles per IP and answers 429, 503 or 504 with an HTML or plain-text
+    /// body; that body went straight into `JSONDecoder`, threw a decoding error, and surfaced to the
+    /// user as "check your connection", which was not what had happened. A phone on a mobile network
+    /// shares an address with many other subscribers, so it meets that throttle far more often than a
+    /// desktop does.
+    ///
+    /// `MusallaServiceError.invalidResponse` already existed for exactly this and was never thrown
+    /// from anywhere. Split out as a static so the rule can be tested against constructed responses
+    /// without a network or a stubbed `URLSession`.
+    static func validateStatus(of response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse else {
+            throw MusallaServiceError.invalidResponse
+        }
+        guard (200...299).contains(http.statusCode) else {
+            throw MusallaServiceError.invalidResponse
+        }
     }
 
     /// Split out from the request so the decoding can be tested against fixtures without a network
