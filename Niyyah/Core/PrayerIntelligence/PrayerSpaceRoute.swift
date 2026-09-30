@@ -25,7 +25,17 @@ struct PrayerSpaceRoute: Equatable, Sendable {
     /// Rounded up because arriving late to a prayer is the error that matters; a 90-second walk shown
     /// as "1 min" is honest, shown as "2 min" is merely cautious, and shown as "0 min" is useless.
     var walkingMinutes: Int {
-        max(1, Int((walkingDuration / 60).rounded(.up)))
+        Self.walkingMinutes(for: walkingDuration)
+    }
+
+    /// The same rule, reachable without a route value.
+    ///
+    /// `PrayerOpportunityFacts` carries a duration rather than a whole route, and needs to render it
+    /// the same way a row does — "a 46 min walk" in a sentence has to agree with "46 min walk" in the
+    /// list above it. Extracted rather than written twice: two copies of a rounding rule is how the
+    /// same walk ends up displayed as two different numbers on one screen.
+    static func walkingMinutes(for duration: TimeInterval) -> Int {
+        max(1, Int((duration / 60).rounded(.up)))
     }
 
     /// The route's own distance, formatted the same way straight-line distances are, so the two read

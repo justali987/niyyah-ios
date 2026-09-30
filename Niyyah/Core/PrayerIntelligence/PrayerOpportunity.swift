@@ -96,6 +96,12 @@ struct PrayerOpportunityFacts: Equatable, Sendable {
     var slack: TimeInterval {
         context.remainingTime - walkingDuration - context.arrivalBuffer
     }
+
+    /// The walk in whole minutes, by the same rule a result row uses, so a sentence describing the
+    /// walk and the row showing it can never print different numbers.
+    var walkingMinutes: Int {
+        PrayerSpaceRoute.walkingMinutes(for: walkingDuration)
+    }
 }
 
 /// What the engine concluded.

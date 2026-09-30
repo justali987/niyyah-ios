@@ -53,7 +53,7 @@ struct PrayerIntelligenceView: View {
                 let summary = PrayerAssistantSummary(
                     snapshot: model.prayerTimes.snapshot(at: context.date)
                 )
-                content(for: summary)
+                content(for: summary, now: context.date)
             }
             .padding(Spacing.screenMargin)
             // The tab bar's own inset leaves the last row technically reachable but visually pinched
@@ -69,7 +69,11 @@ struct PrayerIntelligenceView: View {
     }
 
     @ViewBuilder
-    private func content(for summary: PrayerAssistantSummary) -> some View {
+    private func content(for summary: PrayerAssistantSummary, now: Date) -> some View {
+        // Assessed once per render, from state the nearby model already holds. The engine is pure, so
+        // this is arithmetic on values rather than anything that could start work or drift.
+        let opportunity = nearby.opportunity(for: summary, now: now)
+
         VStack(alignment: .leading, spacing: Spacing.lg) {
             if let current = summary.current {
                 VStack(alignment: .leading, spacing: 2) {
@@ -103,12 +107,91 @@ struct PrayerIntelligenceView: View {
 
             locationSection
 
+            // Above the list on purpose: the conclusion first, the places it was drawn from below.
+            // Renders nothing at all until a search has produced routed results.
+            opportunitySection(opportunity)
+
             nearbySection
 
             Text("Prayer Intelligence is under development. Times come from Rahmah's own prayer engine — the same ones shown on Today.")
                 .font(NiyyahFont.caption)
                 .foregroundStyle(NiyyahColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// One line about whether the nearest verified walk fits before the next marker.
+    ///
+    /// Every case renders only what the engine actually produced. Where there are no facts there is
+    /// no walking time on screen, because there is none in the value to read — the `.nearbySpaceWithoutRoute`
+    /// case carries no duration at all, so a fabricated ETA is not something this view could print
+    /// even by mistake.
+    ///
+    /// Nothing here re-decides anything. The wording maps one-to-one onto the engine's cases and adds
+    /// no threshold, no comparison and no judgement of its own.
+    @ViewBuilder
+    private func opportunitySection(_ opportunity: PrayerOpportunity) -> some View {
+        switch opportunity {
+        case .noPrayerContext, .noNearbySpaces:
+            // Nothing to say. Not a warning, not an empty state — the screen simply does not raise
+            // the subject until it has something true to report.
+            EmptyView()
+
+        case .nearbySpaceWithoutRoute(let nearest, _):
+            opportunityBlock(
+                message: "This prayer space is nearby, but a walking route isn't available.",
+                name: nearest.name,
+                detail: nil
+            )
+
+        case .comfortableMargin(let facts):
+            opportunityBlock(
+                message: "You have enough time to reach a nearby prayer space.",
+                name: facts.space.name,
+                detail: facts.walkingMinutes
+            )
+
+        case .limitedMargin(let facts):
+            opportunityBlock(
+                message: "You can still make it, but the timing is a little tight.",
+                name: facts.space.name,
+                detail: facts.walkingMinutes
+            )
+
+        case .walkExceedsRemainingTime(let facts):
+            // The walk and the prayer both come from the engine's own facts. Stated as a comparison
+            // of two durations, which is all the data supports — not as a claim that a prayer will
+            // be missed, which depends on when the prayer's validity actually ends.
+            let marker = facts.context.nextMarker
+            opportunityBlock(
+                message: "This is a \(facts.walkingMinutes) min walk, which is longer than the time remaining before \(Text(marker.prayer.displayNameKey(on: marker.time))).",
+                name: facts.space.name,
+                detail: nil
+            )
+        }
+    }
+
+    private func opportunityBlock(
+        message: LocalizedStringKey,
+        name: String,
+        detail minutes: Int?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(message)
+                .font(NiyyahFont.cardTitle)
+                .foregroundStyle(NiyyahColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let minutes {
+                Text("\(name) · \(minutes) min walk")
+                    .font(NiyyahFont.caption)
+                    .foregroundStyle(NiyyahColor.textSecondary)
+            } else {
+                Text(name)
+                    .font(NiyyahFont.caption)
+                    .foregroundStyle(NiyyahColor.textSecondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

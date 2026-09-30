@@ -54,6 +54,37 @@ final class NearbyPrayerSpacesModel {
         routes[space.id]
     }
 
+    /// The spaces currently on screen, or none.
+    ///
+    /// Reads `state` rather than keeping a second copy, so there is nothing that could fall out of
+    /// step with what the list is showing.
+    var results: [PrayerSpace] {
+        if case .results(let spaces) = state { return spaces }
+        return []
+    }
+
+    /// What the opportunity engine makes of the current results, given a prayer context.
+    ///
+    /// The integration point, and deliberately the whole of it: a pure read of state this model
+    /// already holds, handed to a pure engine. Nothing is stored, nothing is scheduled, no second
+    /// pipeline exists, and calling it twice with the same arguments gives the same answer — which is
+    /// why the view can call it during render without anything drifting.
+    ///
+    /// Both sources of truth stay where they are. The prayer timing arrives as a
+    /// `PrayerAssistantSummary` built from the one prayer engine, and the engine reads
+    /// `timeUntilNext` off it rather than recomputing anything. The ranking is whatever
+    /// `PrayerSpaceRouting.displayOrder` already decided, which is the order this screen lists.
+    func opportunity(for prayer: PrayerAssistantSummary?, now: Date) -> PrayerOpportunity {
+        PrayerOpportunityEngine.assess(
+            PrayerOpportunityInput(
+                now: now,
+                prayer: prayer,
+                candidates: results,
+                routes: routes
+            )
+        )
+    }
+
     /// Runs one search. Repeated taps while one is in flight are ignored rather than queued or
     /// cancelled — a second Overpass call answering out of order would be worse than a brief wait.
     ///
