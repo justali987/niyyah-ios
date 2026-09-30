@@ -87,6 +87,32 @@ struct PrayerSpace: Identifiable, Equatable, Sendable {
         self.confirmation = confirmation
     }
 
+    /// The name a provider falls back to when the source carried none of its own.
+    ///
+    /// Both `MusallaService` and `FoursquareSeedNormaliser` produce one of these for an unnamed
+    /// record, which for OpenStreetMap is most of them — 858 of Dubai's 1,080 mapped muslim places of
+    /// worship have no name at all. The strings are duplicated in those providers rather than read
+    /// from here, so `hasGenericNameTests` checks they still agree.
+    static func genericName(for kind: Kind) -> String {
+        switch kind {
+        case .mosque: String(localized: "Mosque")
+        case .musalla: String(localized: "Musalla")
+        case .prayerRoom: String(localized: "Prayer room")
+        case .unknown: String(localized: "Prayer space")
+        }
+    }
+
+    /// True when the name says nothing the kind has not already said.
+    ///
+    /// An unnamed OpenStreetMap mosque arrives named "Mosque" and classified `.mosque`, so a row
+    /// printing both reads "Mosque" above "Mosque". Neither line is wrong — there is genuinely
+    /// nothing else to call the place — but printing it twice looks like a bug and wastes the row.
+    /// The kind line is the one to drop: the name is what a person reads first.
+    var hasGenericName: Bool {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+            .caseInsensitiveCompare(Self.genericName(for: kind)) == .orderedSame
+    }
+
     /// The one distance calculation new code uses, so a second provider cannot quietly introduce a
     /// second formula. `CLLocation.distance(from:)` is a great-circle distance in metres — the same
     /// call `MusallaPrayerSpaceProvider` already makes inline, kept identical deliberately rather

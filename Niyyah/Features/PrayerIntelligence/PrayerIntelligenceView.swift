@@ -56,6 +56,11 @@ struct PrayerIntelligenceView: View {
                 content(for: summary)
             }
             .padding(Spacing.screenMargin)
+            // The tab bar's own inset leaves the last row technically reachable but visually pinched
+            // against it, and the Directions button sits at the very bottom of that row. Extra room
+            // here rather than anywhere global: this is the only screen whose last element is a
+            // control, and the tab bar is shared with four other tabs.
+            .padding(.bottom, Spacing.xxl)
         }
         .background(NiyyahColor.canvas.ignoresSafeArea())
         .navigationTitle("Prayer Assistant")
@@ -179,14 +184,21 @@ struct PrayerIntelligenceView: View {
                     .font(NiyyahFont.sectionTitle)
                     .foregroundStyle(NiyyahColor.textPrimary)
 
-                ForEach(spaces) { space in
+                // Ordered by walking time once routes are in, nearest-first until then. Presentation
+                // only: the shortlist that got routed was still chosen by straight-line distance.
+                ForEach(PrayerSpaceRouting.displayOrder(spaces, routes: nearby.routes)) { space in
                     VStack(alignment: .leading, spacing: 1) {
                         Text(space.name)
                             .font(NiyyahFont.cardTitle)
                             .foregroundStyle(NiyyahColor.textPrimary)
-                        Text(kindText(space.kind))
-                            .font(NiyyahFont.caption)
-                            .foregroundStyle(NiyyahColor.textTertiary)
+
+                        // Skipped when the name already is the kind — an unnamed OSM mosque arrives
+                        // called "Mosque", and printing that twice looks like a bug.
+                        if !space.hasGenericName {
+                            Text(kindText(space.kind))
+                                .font(NiyyahFont.caption)
+                                .foregroundStyle(NiyyahColor.textTertiary)
+                        }
                         // Straight-line distance, said as straight-line distance. Always shown, so a
                         // row reads correctly whether or not a walking route came back.
                         Text("\(space.distanceText) away")

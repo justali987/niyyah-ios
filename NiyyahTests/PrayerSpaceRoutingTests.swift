@@ -38,12 +38,13 @@ private struct StubSpaceService: PrayerSpaceService {
 private func space(
     _ id: String,
     name: String? = nil,
+    kind: PrayerSpace.Kind = .mosque,
     straightLineMeters: Double
 ) -> PrayerSpace {
     PrayerSpace(
         id: id,
         name: name ?? id,
-        kind: .mosque,
+        kind: kind,
         coordinates: Coordinates(latitude: 25.1972, longitude: 55.2744),
         straightLineDistanceMeters: straightLineMeters,
         source: .openStreetMap
@@ -285,6 +286,32 @@ final class NearbyPrayerSpacesRoutingTests: XCTestCase {
         XCTAssertTrue(model.routes.isEmpty)
     }
 
+    func testTheListIsShownInWalkingOrderOnceRoutesArrive() async {
+        // End to end through the model, using the real device measurements: the row a person sees
+        // first is the one they can actually reach first.
+        let nearer = space("841", straightLineMeters: 841)
+        let farther = space("959", straightLineMeters: 959)
+        let routing = FakeRoutingService(known: [
+            "841": route("841", minutes: 46, routeMeters: 3_400),
+            "959": route("959", minutes: 30, routeMeters: 2_200),
+        ])
+        let model = NearbyPrayerSpacesModel()
+
+        await model.search(
+            coordinate: { self.here },
+            service: StubSpaceService(spaces: [nearer, farther]),
+            routing: routing
+        )
+
+        guard case .results(let results) = model.state else { return XCTFail("expected results") }
+        XCTAssertEqual(results.map(\.id), ["841", "959"], "state keeps the provider's order")
+        XCTAssertEqual(
+            PrayerSpaceRouting.displayOrder(results, routes: model.routes).map(\.id),
+            ["959", "841"],
+            "but the screen shows the 30-minute walk above the 46-minute one"
+        )
+    }
+
     func testResetClearsRoutesAlongWithState() async {
         let spaces = [space("a", straightLineMeters: 100)]
         let model = NearbyPrayerSpacesModel()
@@ -299,5 +326,162 @@ final class NearbyPrayerSpacesRoutingTests: XCTestCase {
         model.reset()
         XCTAssertEqual(model.state, .idle)
         XCTAssertTrue(model.routes.isEmpty)
+    }
+}
+
+// MARK: - Display ordering
+
+/// How results are ordered on screen once walking times are known.
+///
+/// The fixtures are the real numbers from a device in Dubai: 380 m was a 7-minute walk, 841 m was
+/// 46 minutes and 959 m was 30. Straight-line order gets the last two the wrong way round.
+final class PrayerSpaceDisplayOrderTests: XCTestCase {
+
+    func testRoutedResultsAreOrderedByWalkingDuration() {
+        let spaces = [
+            space("841", straightLineMeters: 841),
+            space("380", straightLineMeters: 380),
+            space("959", straightLineMeters: 959),
+        ]
+        let routes: [PrayerSpace.ID: PrayerSpaceRoute] = [
+            "841": route("841", minutes: 46, routeMeters: 3_400),
+            "380": route("380", minutes: 7, routeMeters: 420),
+            "959": route("959", minutes: 30, routeMeters: 2_200),
+        ]
+        XCTAssertEqual(
+            PrayerSpaceRouting.displayOrder(spaces, routes: routes).map(\.id),
+            ["380", "959", "841"]
+        )
+    }
+
+    func testTheFartherPlacePrecedesTheNearerOneWhenItIsAShorterWalk() {
+        // The specific case the field test found, isolated.
+        let spaces = [
+            space("841", straightLineMeters: 841),
+            space("959", straightLineMeters: 959),
+        ]
+        let routes: [PrayerSpace.ID: PrayerSpaceRoute] = [
+            "841": route("841", minutes: 46, routeMeters: 3_400),
+            "959": route("959", minutes: 30, routeMeters: 2_200),
+        ]
+        let ordered = PrayerSpaceRouting.displayOrder(spaces, routes: routes)
+        XCTAssertEqual(ordered.map(\.id), ["959", "841"])
+        XCTAssertGreaterThan(
+            ordered[0].straightLineDistanceMeters,
+            ordered[1].straightLineDistanceMeters,
+            "the first row is the further away of the two, and that is correct"
+        )
+    }
+
+    func testUnroutedSpacesAreKeptAfterRoutedOnesInTheirOriginalOrder() {
+        // A route Apple declined must not cost the prayer space, and must not scramble the rest.
+        let spaces = [
+            space("near-unrouted", straightLineMeters: 150),
+            space("routed-slow", straightLineMeters: 400),
+            space("mid-unrouted", straightLineMeters: 700),
+            space("routed-fast", straightLineMeters: 1_200),
+            space("far-unrouted", straightLineMeters: 2_000),
+        ]
+        let routes: [PrayerSpace.ID: PrayerSpaceRoute] = [
+            "routed-slow": route("routed-slow", minutes: 20, routeMeters: 1_500),
+            "routed-fast": route("routed-fast", minutes: 9, routeMeters: 1_300),
+        ]
+        XCTAssertEqual(
+            PrayerSpaceRouting.displayOrder(spaces, routes: routes).map(\.id),
+            ["routed-fast", "routed-slow", "near-unrouted", "mid-unrouted", "far-unrouted"],
+            "routed by walk time, then the rest still nearest-first"
+        )
+    }
+
+    func testNoRoutesMeansTheOrderIsLeftExactlyAsItArrived() {
+        let spaces = [
+            space("a", straightLineMeters: 100),
+            space("b", straightLineMeters: 200),
+            space("c", straightLineMeters: 300),
+        ]
+        XCTAssertEqual(PrayerSpaceRouting.displayOrder(spaces, routes: [:]).map(\.id), ["a", "b", "c"])
+        XCTAssertTrue(PrayerSpaceRouting.displayOrder([], routes: [:]).isEmpty)
+    }
+
+    func testEqualWalkingTimesFallBackToStraightLineDistance() {
+        // Deterministic rather than whatever order the dictionary happened to yield.
+        let spaces = [
+            space("far", straightLineMeters: 900),
+            space("near", straightLineMeters: 300),
+        ]
+        let routes: [PrayerSpace.ID: PrayerSpaceRoute] = [
+            "far": route("far", minutes: 10, routeMeters: 1_000),
+            "near": route("near", minutes: 10, routeMeters: 400),
+        ]
+        XCTAssertEqual(PrayerSpaceRouting.displayOrder(spaces, routes: routes).map(\.id), ["near", "far"])
+    }
+
+    func testEveryResultSurvivesOrdering() {
+        let spaces = (1...7).map { space("s\($0)", straightLineMeters: Double($0) * 100) }
+        let routes: [PrayerSpace.ID: PrayerSpaceRoute] = [
+            "s3": route("s3", minutes: 5, routeMeters: 400),
+            "s6": route("s6", minutes: 2, routeMeters: 700),
+        ]
+        let ordered = PrayerSpaceRouting.displayOrder(spaces, routes: routes)
+        XCTAssertEqual(ordered.count, spaces.count, "ordering never drops a place to pray")
+        XCTAssertEqual(Set(ordered.map(\.id)), Set(spaces.map(\.id)))
+    }
+}
+
+// MARK: - Duplicate generic labels
+
+final class PrayerSpaceGenericNameTests: XCTestCase {
+
+    func testAnUnnamedResultIsRecognisedAsCarryingOnlyItsKind() {
+        // What the screen was doing wrong: "Mosque" printed above "Mosque".
+        XCTAssertTrue(space("a", name: "Mosque", kind: .mosque, straightLineMeters: 100).hasGenericName)
+        XCTAssertTrue(space("b", name: "Musalla", kind: .musalla, straightLineMeters: 100).hasGenericName)
+        XCTAssertTrue(space("c", name: "Prayer room", kind: .prayerRoom, straightLineMeters: 100).hasGenericName)
+        XCTAssertTrue(space("d", name: "Prayer space", kind: .unknown, straightLineMeters: 100).hasGenericName)
+    }
+
+    func testCaseAndSurroundingWhitespaceDoNotDefeatIt() {
+        XCTAssertTrue(space("a", name: "mosque", kind: .mosque, straightLineMeters: 100).hasGenericName)
+        XCTAssertTrue(space("b", name: "  Mosque  ", kind: .mosque, straightLineMeters: 100).hasGenericName)
+        XCTAssertTrue(space("c", name: "MOSQUE", kind: .mosque, straightLineMeters: 100).hasGenericName)
+    }
+
+    func testARealNameIsNeverSuppressed() {
+        // The kind line still earns its place under a named result.
+        for name in ["Al Noor Mosque", "Grand Mosque", "Mosque of Light", "Ibn Battuta Mosque",
+                     "مسجد النور", "Prayer Room #12"] {
+            XCTAssertFalse(
+                space("x", name: name, kind: .mosque, straightLineMeters: 100).hasGenericName,
+                name
+            )
+        }
+    }
+
+    func testANameMatchingADifferentKindsLabelIsNotSuppressed() {
+        // "Musalla" under kind .mosque would render "Musalla" / "Mosque" — two different facts, both
+        // worth showing. Only an exact match against its OWN kind is a duplicate.
+        XCTAssertFalse(space("a", name: "Musalla", kind: .mosque, straightLineMeters: 100).hasGenericName)
+        XCTAssertFalse(space("b", name: "Mosque", kind: .musalla, straightLineMeters: 100).hasGenericName)
+    }
+
+    func testTheProvidersFallbackNamesStillMatchTheseLabels() throws {
+        // The strings live in MusallaService as well as in PrayerSpace, so this decodes an unnamed
+        // element the way the app really does and checks the two have not drifted apart. If someone
+        // rewords one of them, this fails instead of the duplicate label silently returning.
+        let places = try MusallaService.decodePlaces(from: Data("""
+        {"elements":[
+          {"type":"way","id":1,"center":{"lat":25.20,"lon":55.27},
+           "tags":{"amenity":"place_of_worship","religion":"muslim"}},
+          {"type":"node","id":2,"lat":25.21,"lon":55.28,"tags":{"place_of_worship":"musalla"}}
+        ]}
+        """.utf8))
+        let spaces = MusallaPrayerSpaceProvider.normalise(
+            places, from: Coordinates(latitude: 25.1972, longitude: 55.2744)
+        )
+        XCTAssertEqual(spaces.count, 2)
+        XCTAssertTrue(
+            spaces.allSatisfy(\.hasGenericName),
+            "an unnamed OSM record must be recognised as generic, or the duplicate label comes back"
+        )
     }
 }

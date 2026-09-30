@@ -52,4 +52,46 @@ enum PrayerSpaceRouting {
                 .prefix(limit)
         )
     }
+
+    /// The order to *show* results in, once routes are known.
+    ///
+    /// Routed spaces come first, soonest walk first; everything else follows in the order it arrived,
+    /// which is nearest-first from the provider. This is presentation only — the shortlist is still
+    /// chosen by straight-line distance, because that is the only distance that exists before any
+    /// routing happens.
+    ///
+    /// Why it matters, from a real device in Dubai: 841 m away was a 46-minute walk while 959 m away
+    /// was 30 minutes. Ordering by straight line put a place 16 minutes further away at the top of
+    /// the list. Walking time is the number a person can act on.
+    ///
+    /// Nothing here is labelled best, recommended or nearest. The list is ordered; it makes no claim
+    /// about which place someone should choose, which depends on things Rahmah does not know.
+    static func displayOrder(
+        _ spaces: [PrayerSpace],
+        routes: [PrayerSpace.ID: PrayerSpaceRoute]
+    ) -> [PrayerSpace] {
+        guard !routes.isEmpty else { return spaces }
+
+        var routed: [(space: PrayerSpace, route: PrayerSpaceRoute)] = []
+        var unrouted: [PrayerSpace] = []
+        for space in spaces {
+            if let route = routes[space.id] {
+                routed.append((space, route))
+            } else {
+                // A space Apple could not route is still a real place to pray. It keeps its position
+                // relative to the other unrouted ones rather than being dropped or buried.
+                unrouted.append(space)
+            }
+        }
+
+        // Written as an explicit partition-then-sort because `sorted(by:)` is not guaranteed stable,
+        // and the unrouted tail must keep the provider's nearest-first order exactly.
+        let byWalk = routed.sorted { left, right in
+            left.route.walkingDuration == right.route.walkingDuration
+                ? left.space.straightLineDistanceMeters < right.space.straightLineDistanceMeters
+                : left.route.walkingDuration < right.route.walkingDuration
+        }
+
+        return byWalk.map(\.space) + unrouted
+    }
 }
