@@ -250,6 +250,9 @@ struct PrayerIntelligenceView: View {
         switch kind {
         case .mosque: "Mosque"
         case .musalla: "Musalla"
+        // Unreachable in this milestone — no wired provider returns `.prayerRoom` yet. Present
+        // because the switch is exhaustive, so the case that will matter most is already worded.
+        case .prayerRoom: "Prayer room"
         case .unknown: "Prayer space"
         }
     }
