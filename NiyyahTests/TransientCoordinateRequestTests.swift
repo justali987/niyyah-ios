@@ -77,3 +77,125 @@ final class TransientCoordinateRequestTests: XCTestCase {
         XCTAssertFalse(service.isResolving, "nor leave the ordinary flow thinking it is mid-resolve")
     }
 }
+
+// MARK: - What counts as a usable fix
+
+/// Boundary tests for the acceptance rule, after a device timed out indoors asking for ten-metre
+/// accuracy while the ordinary location flow — asking for a kilometre — had a working fix on screen.
+///
+/// These exercise the rule itself rather than Core Location. The rule is the part that decides
+/// whether Rahmah will search from a given fix, it is shared by the cached path and the delegate
+/// path, and it is pure — so every edge can be pinned exactly, which is not true of anything
+/// involving a real `CLLocationManager`.
+final class TransientFixAcceptanceTests: XCTestCase {
+
+    private let dubai = CLLocationCoordinate2D(latitude: 25.1972, longitude: 55.2744)
+
+    private func fix(
+        _ coordinate: CLLocationCoordinate2D? = nil,
+        accuracy: CLLocationAccuracy = 50,
+        secondsAgo: TimeInterval = 5
+    ) -> CLLocation {
+        CLLocation(
+            coordinate: coordinate ?? dubai,
+            altitude: 0,
+            horizontalAccuracy: accuracy,
+            verticalAccuracy: -1,
+            timestamp: Date().addingTimeInterval(-secondsAgo)
+        )
+    }
+
+    // MARK: - Freshness
+
+    func testAFreshCachedFixIsAccepted() {
+        let coordinate = TransientCoordinateRequest.usableCoordinate(from: fix(secondsAgo: 5))
+        XCTAssertNotNil(coordinate)
+        XCTAssertEqual(coordinate?.latitude ?? 0, 25.1972, accuracy: 0.00001)
+        XCTAssertEqual(coordinate?.longitude ?? 0, 55.2744, accuracy: 0.00001)
+    }
+
+    func testTheFreshnessBoundaryIsInclusive() {
+        // 120 seconds exactly is still usable; a second more is not.
+        XCTAssertTrue(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 50, age: 120))
+        XCTAssertFalse(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 50, age: 121))
+    }
+
+    func testACachedFixOlderThanTwoMinutesIsRejected() {
+        // Core Location will hand back a position from an hour ago. For "what is near me" that could
+        // be a different city, which is the whole reason this check exists.
+        XCTAssertNil(TransientCoordinateRequest.usableCoordinate(from: fix(secondsAgo: 121)))
+        XCTAssertNil(TransientCoordinateRequest.usableCoordinate(from: fix(secondsAgo: 3_600)))
+    }
+
+    // MARK: - Accuracy
+
+    func testTwoHundredAndFiftyMetresIsAccepted() {
+        // The boundary itself is usable: 250 m against a 3 km search is an eight per cent error.
+        XCTAssertTrue(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 250, age: 5))
+        XCTAssertNotNil(TransientCoordinateRequest.usableCoordinate(from: fix(accuracy: 250)))
+    }
+
+    func testAnythingLooserThanTwoHundredAndFiftyMetresIsRejected() {
+        // A cell-tower-only fix lands here, and would centre the search in the wrong district.
+        XCTAssertFalse(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 251, age: 5))
+        XCTAssertNil(TransientCoordinateRequest.usableCoordinate(from: fix(accuracy: 1_000)))
+        XCTAssertNil(TransientCoordinateRequest.usableCoordinate(from: fix(accuracy: 3_000)))
+    }
+
+    func testANegativeAccuracyIsRejectedRatherThanReadAsPrecise() {
+        // The one value that must never be mistaken for "extremely accurate": it means the
+        // coordinate is invalid, not that it is good.
+        XCTAssertFalse(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: -1, age: 5))
+        XCTAssertNil(TransientCoordinateRequest.usableCoordinate(from: fix(accuracy: -1)))
+        XCTAssertNil(TransientCoordinateRequest.usableCoordinate(from: fix(accuracy: -999)))
+    }
+
+    // MARK: - Coordinate validity
+
+    func testAnInvalidCoordinateIsRejected() {
+        let outOfRange = [
+            CLLocationCoordinate2D(latitude: 91, longitude: 55),
+            CLLocationCoordinate2D(latitude: -91, longitude: 55),
+            CLLocationCoordinate2D(latitude: 25, longitude: 181),
+            CLLocationCoordinate2D(latitude: 25, longitude: -181),
+        ]
+        for coordinate in outOfRange {
+            XCTAssertFalse(
+                TransientCoordinateRequest.isUsable(coordinate, horizontalAccuracy: 10, age: 5),
+                "\(coordinate.latitude),\(coordinate.longitude)"
+            )
+        }
+    }
+
+    func testNoCachedFixAtAllIsSimplyNotUsable() {
+        // The ordinary case on a cold start: nothing cached, so the request goes on to ask.
+        XCTAssertNil(TransientCoordinateRequest.usableCoordinate(from: nil))
+    }
+
+    // MARK: - A fix delivered by the callback
+
+    func testAFreshValidDeliveredFixIsAccepted() {
+        // The delegate path applies this same rule, so what it would accept is pinned here. The
+        // plumbing around it needs a real CLLocationManager and an authorised host, so it is covered
+        // by the structure of the file rather than by a mock of Apple's own API.
+        XCTAssertTrue(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 65, age: 1))
+        XCTAssertTrue(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 0, age: 0))
+    }
+
+    // MARK: - The agreed thresholds
+
+    func testTheThresholdsAreTheOnesAgreed() {
+        // A regression guard with a reason attached: tightening accuracy back towards ten metres is
+        // what made an indoor request time out, and it would not be obvious from the diff.
+        XCTAssertEqual(TransientCoordinateRequest.requestedAccuracy, kCLLocationAccuracyHundredMeters)
+        XCTAssertEqual(TransientCoordinateRequest.maximumHorizontalAccuracy, 250)
+        XCTAssertEqual(TransientCoordinateRequest.maximumFixAge, 120)
+    }
+
+    @MainActor
+    func testTheTimeoutIsFifteenSeconds() {
+        // The timeout path itself cannot be exercised here: an unauthorised test host throws
+        // `.permissionNotGranted` long before any timer starts, so the constant is what is pinned.
+        XCTAssertEqual(TransientCoordinateRequest.timeout, .seconds(15))
+    }
+}

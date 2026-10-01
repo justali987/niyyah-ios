@@ -33,19 +33,88 @@ enum DeviceLocationError: Error, Equatable {
 @MainActor
 final class TransientCoordinateRequest: NSObject, CLLocationManagerDelegate {
 
-    /// A one-shot fix is allowed this long before giving up. Ten seconds is long enough for a warm
-    /// GPS or a Wi-Fi fix indoors — which is where prayer rooms are — and short enough that nobody
-    /// is left watching a spinner wondering whether the app has hung. No retries: a second attempt
-    /// belongs to the caller, who knows whether the user is still waiting.
-    static let timeout: Duration = .seconds(10)
+    /// A one-shot fix is allowed this long before giving up. Short enough that nobody is left
+    /// watching a spinner wondering whether the app has hung. No retries: a second attempt belongs to
+    /// the caller, who knows whether the user is still waiting.
+    ///
+    /// Raised from ten seconds after a device timed out indoors. The timeout was the lesser part of
+    /// that failure — see `requestedAccuracy` — but a cold radio start deserves a little more room.
+    static let timeout: Duration = .seconds(15)
 
-    /// Rejects a cached fix older than this. Core Location will happily hand back a position from an
-    /// hour ago, which for "what is near me" could be a different city.
-    private static let maximumFixAge: TimeInterval = 60
+    /// What this request asks Core Location to aim for.
+    ///
+    /// A hundred metres, not ten. Ten effectively asks for GPS, and prayer rooms are indoors — inside
+    /// malls, airports and hospitals — where GPS is exactly what is missing and Wi-Fi positioning
+    /// typically lands between twenty and sixty-five metres. The original setting was chosen for the
+    /// places this feature serves and failed hardest in them.
+    ///
+    /// This is a *requested target*, not a contract: Core Location decides how hard and how long to
+    /// work for it, and what it eventually hands back may be better or worse. Nothing here depends on
+    /// it being honoured. Whether a fix is good enough for Rahmah is decided by `isUsable`, below.
+    ///
+    /// `nonisolated`, like the two thresholds below it, because `isUsable` is nonisolated and has to
+    /// read them — and so that a test can assert them without hopping to the main actor, which a
+    /// plain `XCTAssert` autoclosure cannot do.
+    nonisolated static let requestedAccuracy = kCLLocationAccuracyHundredMeters
+
+    /// The loosest fix worth searching from.
+    ///
+    /// Two hundred and fifty metres against a three-kilometre search radius is an eight per cent
+    /// boundary error — enough to admit an ordinary indoor Wi-Fi fix, and tight enough to exclude a
+    /// cell-tower-only one, which can be a kilometre or more out and would centre the search in the
+    /// wrong district entirely.
+    ///
+    /// This ceiling is new. The previous code accepted *any* non-negative accuracy and simply picked
+    /// the best of what arrived, so asking Core Location for less precision without adding this would
+    /// have been a genuine loosening. Together they make the request quicker to answer and stricter
+    /// about what it will accept.
+    nonisolated static let maximumHorizontalAccuracy: CLLocationAccuracy = 250
+
+    /// Rejects a fix older than this. Core Location will happily hand back a position from an hour
+    /// ago, which for "what is near me" could be a different city.
+    ///
+    /// Two minutes. At walking pace that is about a hundred and seventy metres of drift, inside the
+    /// accuracy budget above; someone looking for somewhere to pray is standing still or walking, not
+    /// driving. Not raised further: at road speed two minutes would be nearly two kilometres.
+    nonisolated static let maximumFixAge: TimeInterval = 120
 
     private var manager: CLLocationManager?
     private var continuation: CheckedContinuation<Coordinates, Error>?
     private var timeoutTask: Task<Void, Never>?
+
+    // MARK: - What counts as a usable fix
+
+    /// The single acceptance rule, applied identically to a cached fix and to one delivered by the
+    /// delegate. Pure, so every boundary can be tested without Core Location running.
+    ///
+    /// A negative `horizontalAccuracy` means the coordinate is invalid rather than merely vague, and
+    /// is the one value that must never be read as "extremely precise".
+    nonisolated static func isUsable(
+        _ coordinate: CLLocationCoordinate2D,
+        horizontalAccuracy: CLLocationAccuracy,
+        age: TimeInterval
+    ) -> Bool {
+        guard CLLocationCoordinate2DIsValid(coordinate) else { return false }
+        guard horizontalAccuracy >= 0 else { return false }
+        guard horizontalAccuracy <= maximumHorizontalAccuracy else { return false }
+        guard age <= maximumFixAge else { return false }
+        return true
+    }
+
+    /// A `CLLocation` reduced to a coordinate, or nil if it fails the rule above.
+    ///
+    /// Everything reaching this comes from Core Location and is therefore a physical device fix. A
+    /// manually chosen city, a travel location and Home live in `SettingsStore` and have no route
+    /// into Core Location at all, so there is nothing here that could quietly substitute one.
+    nonisolated static func usableCoordinate(from location: CLLocation?) -> Coordinates? {
+        guard let location else { return nil }
+        let age = -location.timestamp.timeIntervalSinceNow
+        guard isUsable(location.coordinate,
+                       horizontalAccuracy: location.horizontalAccuracy,
+                       age: age)
+        else { return nil }
+        return Coordinates(location.coordinate)
+    }
 
     /// The single completion path. Every outcome goes through here, and the `continuation` being
     /// nilled first is what makes a second call a no-op — so a late delegate callback arriving after
@@ -73,15 +142,25 @@ final class TransientCoordinateRequest: NSObject, CLLocationManagerDelegate {
             throw DeviceLocationError.permissionNotGranted
         }
 
+        // The zero-wait path. Core Location keeps the most recent fix the system obtained, and if it
+        // is recent and accurate enough by the rule above there is nothing to gain by asking for
+        // another — the answer is already as good as the one we would wait for.
+        //
+        // This is what the reported indoor timeout looked like from the outside: the ordinary
+        // location flow had just obtained a device fix, which the screen was showing, while this
+        // request sat waiting for a new one and gave up. The same `probe` is reused rather than
+        // creating a second manager, so this costs nothing.
+        if let cached = Self.usableCoordinate(from: probe.location) {
+            return cached
+        }
+
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<Coordinates, Error>) in
                 continuation = c
 
                 let manager = CLLocationManager()
                 manager.delegate = self
-                // Tighter than the app's kilometre default: prayer rooms sit inside malls, airports
-                // and hospitals, where a hundred metres is enough to reorder what is "nearest".
-                manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+                manager.desiredAccuracy = Self.requestedAccuracy
                 self.manager = manager
 
                 timeoutTask = Task { [weak self] in
@@ -109,12 +188,13 @@ final class TransientCoordinateRequest: NSObject, CLLocationManagerDelegate {
         Task { @MainActor [weak self] in
             guard let self else { return }
 
-            // A negative horizontal accuracy means the coordinate is invalid, not merely vague. Stale
-            // fixes are dropped too. Of what survives, the most accurate wins — deliberately not a
-            // scoring system, just the two checks that prevent an obviously wrong answer.
+            // The same rule the cached path uses, so a fix cannot be good enough to return from one
+            // and not the other. Of what survives, the most accurate wins — deliberately not a
+            // scoring system, just one filter and a minimum.
             let usable = candidates
-                .filter { $0.accuracy >= 0 && CLLocationCoordinate2DIsValid($0.coordinate) }
-                .filter { $0.age <= Self.maximumFixAge }
+                .filter {
+                    Self.isUsable($0.coordinate, horizontalAccuracy: $0.accuracy, age: $0.age)
+                }
                 .min { $0.accuracy < $1.accuracy }
 
             if let usable {
