@@ -49,21 +49,50 @@ struct MusallaPrayerSpaceProvider: PrayerSpaceService {
                     latitude: place.coordinates.latitude,
                     longitude: place.coordinates.longitude
                 )
+                let label = Self.label(for: place)
                 return PrayerSpace(
                     // `place.id` is already type-qualified ("way:123"), so this reads
                     // "osm:way:123". OSM ids repeat across element types, and a bare number would
                     // let a node and a way collide.
                     id: "osm:\(place.id)",
-                    name: place.name,
+                    name: label.text,
                     kind: place.isDedicatedMusalla ? .musalla : .mosque,
                     coordinates: place.coordinates,
                     straightLineDistanceMeters: location.distance(from: originLocation),
-                    source: .openStreetMap
+                    source: .openStreetMap,
+                    hasProviderName: label.isProviderName
                 )
             }
             // Nearest first, and nothing else. A mosque does not outrank a musalla or the reverse —
             // which of them suits someone depends on how long they have and whether they want jamaah,
             // and this milestone knows neither.
             .sorted { $0.straightLineDistanceMeters < $1.straightLineDistanceMeters }
+    }
+
+    /// What to call a place on screen, and whether that is its own name.
+    ///
+    /// Three outcomes, in descending order of how much they tell someone:
+    ///
+    /// 1. A real name from the source — "Masjid Aysha".
+    /// 2. No name, but a street — "Mosque on Al Wasl Road". Describing a place by where it is, from
+    ///    `addr:street`, is a true statement built from data OpenStreetMap supplied. It is not a name
+    ///    and is not presented as one.
+    /// 3. Neither — the localized kind alone, exactly as before.
+    ///
+    /// Composed here rather than in `MusallaService` on purpose. That type speaks to Overpass and
+    /// should hold no opinion about how anything reads; this one already exists to turn provider
+    /// values into the model a screen renders, which is where a display string belongs.
+    static func label(for place: MusallaPlace) -> (text: String, isProviderName: Bool) {
+        if place.hasProviderName { return (place.name, true) }
+
+        if let street = place.street {
+            let described = place.isDedicatedMusalla
+                ? String(localized: "Musalla on \(street)")
+                : String(localized: "Mosque on \(street)")
+            return (described, false)
+        }
+
+        // `place.name` is already the localized kind in this branch.
+        return (place.name, false)
     }
 }

@@ -62,6 +62,12 @@ struct PrayerSpace: Identifiable, Equatable, Sendable {
     /// concourse do not share a scheme worth modelling.
     let floor: String?
     let confirmation: Confirmation
+    /// False when `name` was composed by Rahmah — either the bare kind, or a description built from
+    /// address metadata — rather than being something the source actually called this place.
+    ///
+    /// The screen uses it to decide whether a separate type line adds anything: under "Masjid Aysha"
+    /// the word "Mosque" is useful, under "Mosque on Al Wasl Road" it is noise.
+    let hasProviderName: Bool
 
     /// Defaults on the three new fields keep every existing call site compiling unchanged, which is
     /// the whole reason this initialiser is written out rather than left implicit.
@@ -74,8 +80,10 @@ struct PrayerSpace: Identifiable, Equatable, Sendable {
         source: Source,
         venue: String? = nil,
         floor: String? = nil,
-        confirmation: Confirmation = .notTracked
+        confirmation: Confirmation = .notTracked,
+        hasProviderName: Bool = true
     ) {
+        self.hasProviderName = hasProviderName
         self.id = id
         self.name = name
         self.kind = kind

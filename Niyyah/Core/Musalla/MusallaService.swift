@@ -15,7 +15,21 @@ struct MusallaPlace: Identifiable, Sendable {
 
     let elementType: ElementType
     let osmID: Int64
+    /// The best real name the source carried, or the localized kind as a fallback.
+    ///
+    /// Unchanged in meaning, so the Journey prayer-space finder reads it exactly as before. What is
+    /// new is `hasProviderName`, which says which of those two this is.
     let name: String
+    /// False when `name` is the generic fallback rather than something OpenStreetMap actually said.
+    ///
+    /// 858 of Dubai's 1,080 mapped muslim places of worship carry no name at all, so this is the
+    /// common case rather than the exception, and a screen that wants to say something more useful
+    /// than "Mosque" has to be able to tell the difference.
+    var hasProviderName: Bool = true
+    /// `addr:street`, when present. Carried rather than formatted here: composing a display string
+    /// inside a networking type would put presentation in the one layer that should not have any,
+    /// and the same raw value may be rendered differently by different screens.
+    var street: String? = nil
     let coordinates: Coordinates
     /// True for a dedicated `place_of_worship=musalla` tag (the mall/office/airport prayer rooms the
     /// BD notes specifically flagged as under-mapped); false for a full mosque.
@@ -111,17 +125,53 @@ actor MusallaService {
             else { return nil }
 
             let isMusalla = element.tags?["place_of_worship"] == "musalla"
-            let taggedName: String? = element.tags?["name"] ?? element.tags?["name:en"]
+            let taggedName = Self.resolvedName(from: element.tags)
             let fallbackName: String = isMusalla ? String(localized: "Musalla") : String(localized: "Mosque")
 
             return MusallaPlace(
                 elementType: elementType,
                 osmID: element.id,
                 name: taggedName ?? fallbackName,
+                hasProviderName: taggedName != nil,
+                street: Self.street(from: element.tags),
                 coordinates: coordinates,
                 isDedicatedMusalla: isMusalla
             )
         }
+    }
+
+    /// The OpenStreetMap keys that carry a real name, in the order they should be preferred.
+    ///
+    /// `name` first because it is the one mappers fill in by default. `name:en` and `name:ar` next
+    /// because in the Gulf a place is often recorded in one script and not the other, and either is a
+    /// genuine name. The remaining three are progressively less canonical but still real: an
+    /// `official_name` is what an authority registered, a `short_name` is what a sign says, an
+    /// `alt_name` is what people call it.
+    ///
+    /// Nothing derived or inferred appears here. A mosque with none of these keys has no name as far
+    /// as OpenStreetMap is concerned, and inventing one would be worse than saying so.
+    static let nameKeys = ["name", "name:en", "name:ar", "official_name", "short_name", "alt_name"]
+
+    /// The first of `nameKeys` with a non-empty value, or nil.
+    ///
+    /// Whitespace-only values are treated as absent: OSM contains plenty of `name=" "`, and falling
+    /// through to the next key is more useful than rendering a blank line.
+    static func resolvedName(from tags: [String: String]?) -> String? {
+        guard let tags else { return nil }
+        for key in nameKeys {
+            if let value = tags[key]?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
+                return value
+            }
+        }
+        return nil
+    }
+
+    /// `addr:street`, trimmed, or nil when absent or blank.
+    static func street(from tags: [String: String]?) -> String? {
+        guard let street = tags?["addr:street"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !street.isEmpty
+        else { return nil }
+        return street
     }
 }
 

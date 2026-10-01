@@ -56,12 +56,17 @@ struct PrayerIntelligenceView: View {
                 content(for: summary, now: context.date)
             }
             .padding(Spacing.screenMargin)
-            // The tab bar's own inset leaves the last row technically reachable but visually pinched
-            // against it, and the Directions button sits at the very bottom of that row. Extra room
-            // here rather than anywhere global: this is the only screen whose last element is a
-            // control, and the tab bar is shared with four other tabs.
-            .padding(.bottom, Spacing.xxl)
         }
+        // Breathing room *added to* whatever inset the tab bar already contributes, rather than
+        // padding inside the content that knows nothing about the bar.
+        //
+        // The previous version added 40pt of bottom padding to the content itself. That is a guess
+        // at the height of something it cannot see: if the system's own inset is applied the two
+        // simply stack, and if it is not, no constant is the right one. `contentMargins` is applied
+        // by the scroll view on top of its safe-area insets, so this composes with the floating tab
+        // bar instead of trying to replace it — and the amount is ordinary spacing rather than a
+        // number chosen to clear a particular device.
+        .contentMargins(.bottom, Spacing.lg, for: .scrollContent)
         .background(NiyyahColor.canvas.ignoresSafeArea())
         .navigationTitle("Prayer Assistant")
         .navigationBarTitleDisplayMode(.inline)
@@ -275,24 +280,29 @@ struct PrayerIntelligenceView: View {
                             .font(NiyyahFont.cardTitle)
                             .foregroundStyle(NiyyahColor.textPrimary)
 
-                        // Skipped when the name already is the kind — an unnamed OSM mosque arrives
-                        // called "Mosque", and printing that twice looks like a bug.
-                        if !space.hasGenericName {
+                        // Only when the name is the place's own. Under "Masjid Aysha" the word
+                        // "Mosque" adds something; under "Mosque on Al Wasl Road" or a bare "Mosque"
+                        // it repeats what the line above already said.
+                        if space.hasProviderName && !space.hasGenericName {
                             Text(kindText(space.kind))
                                 .font(NiyyahFont.caption)
                                 .foregroundStyle(NiyyahColor.textTertiary)
                         }
-                        // Straight-line distance, said as straight-line distance. Always shown, so a
-                        // row reads correctly whether or not a walking route came back.
-                        Text("\(space.distanceText) away")
-                            .font(NiyyahFont.caption)
-                            .foregroundStyle(NiyyahColor.textSecondary)
 
-                        // Only when Apple actually answered. Nothing here estimates a walking time
-                        // from an assumed pace — a row with no route simply has no time on it, which
-                        // is the honest version of not knowing.
+                        // Walking time carries the weight, distance trails it. The list is ordered by
+                        // walking time, so the number a reader scans first should be the one the
+                        // order is actually built on — otherwise the sequence looks arbitrary.
                         if let route = nearby.route(for: space) {
                             Text("\(route.walkingMinutes) min walk")
+                                .font(NiyyahFont.captionStrong)
+                                .foregroundStyle(NiyyahColor.textPrimary)
+                            + Text(" · \(space.distanceText)")
+                                .font(NiyyahFont.caption)
+                                .foregroundStyle(NiyyahColor.textSecondary)
+                        } else {
+                            // No route came back, so there is no walking time to lead with and none
+                            // is estimated. Distance alone, said as what it is.
+                            Text("\(space.distanceText) away")
                                 .font(NiyyahFont.caption)
                                 .foregroundStyle(NiyyahColor.textSecondary)
                         }
