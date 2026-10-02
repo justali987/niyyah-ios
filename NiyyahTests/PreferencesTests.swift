@@ -115,12 +115,21 @@ final class PreferencesTests: XCTestCase {
 
     // MARK: - Prayer Intelligence (Milestone 1: the flag only)
 
-    func testPrayerIntelligenceDefaultsOff() {
-        // The feature must arrive switched off for everyone, including on a fresh install. This is
-        // the whole point of adding the flag before the feature: anything built on top of it is
-        // invisible until someone deliberately turns it on.
-        XCTAssertFalse(PrayerIntelligencePreferences().isEnabled)
-        XCTAssertFalse(PersistedSettings.default.prayerIntelligence.isEnabled)
+    func testPrayerIntelligenceDefaultsOn() {
+        // Reversed deliberately. The flag shipped off while the feature was a shell with no entry
+        // point behind it; it now has a card on Today and a screen of its own, and a feature nobody
+        // can find is not a feature. The toggle remains as a rollback switch rather than being
+        // deleted. Nothing is prompted or searched by this being on — Prayer Intelligence asks for a
+        // location fix only when somebody presses the button for one.
+        XCTAssertTrue(PrayerIntelligencePreferences().isEnabled)
+        XCTAssertTrue(PersistedSettings.default.prayerIntelligence.isEnabled)
+    }
+
+    func testTurningPrayerIntelligenceOffIsRespectedOverTheNewDefault() {
+        // The other half of changing a default: somebody who switched the feature off has `false`
+        // written down, and `decodeIfPresent` returns it. A default governs what happens when nothing
+        // was chosen; it is not permission to reverse a choice that was.
+        XCTAssertFalse(PrayerIntelligencePreferences(isEnabled: false).isEnabled)
     }
 
     func testPersistedSettingsDecodesWithoutPrayerIntelligenceKey() throws {
@@ -137,7 +146,9 @@ final class PreferencesTests: XCTestCase {
         let data = try JSONSerialization.data(withJSONObject: json)
         let decoded = try JSONDecoder().decode(PersistedSettings.self, from: data)
 
-        XCTAssertFalse(decoded.prayerIntelligence.isEnabled)
+        // Absent key means nothing was chosen, so the current default applies — the migration
+        // guarantee this test exists for is unaffected either way.
+        XCTAssertTrue(decoded.prayerIntelligence.isEnabled)
         // And nothing else was disturbed on the way through.
         XCTAssertEqual(decoded.prayer.method, PersistedSettings.default.prayer.method)
         XCTAssertEqual(decoded.family, PersistedSettings.default.family)
@@ -157,9 +168,12 @@ final class PreferencesTests: XCTestCase {
         // The gating claim, tested where it can actually be tested. Turning the feature on must be a
         // leaf change: if enabling it altered any other preference, "flag off == the app as it
         // shipped" would stop being true the moment someone toggled it on and off again.
-        let off = PersistedSettings.default
-        var on = off
-        on.prayerIntelligence.isEnabled = true
+        // Written the other way round now that the default is on: start from the default and switch
+        // it off. The claim under test is unchanged — toggling must be a leaf change — and switching
+        // off is the direction that matters, since that is what a rollback does.
+        let on = PersistedSettings.default
+        var off = on
+        off.prayerIntelligence.isEnabled = false
 
         XCTAssertTrue(on.prayerIntelligence.isEnabled)
         XCTAssertFalse(off.prayerIntelligence.isEnabled)
@@ -178,9 +192,9 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(on.playAthanDuringFocus, off.playAthanDuringFocus)
         XCTAssertEqual(on.prepareCardEnabled, off.prepareCardEnabled)
 
-        // Turning it back off returns the settings to exactly what shipped.
-        on.prayerIntelligence.isEnabled = false
-        XCTAssertEqual(on, off)
+        // And turning it back on restores the defaults exactly — the toggle leaves no residue.
+        off.prayerIntelligence.isEnabled = true
+        XCTAssertEqual(off, on)
     }
 
     func testSharedPrayerContextDecodesWithoutAdhkarWidgetEnabledKey() throws {

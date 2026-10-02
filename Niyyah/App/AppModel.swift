@@ -26,6 +26,18 @@ final class AppModel {
     let clipNarrator = ClipNarrator()
     let prayerTimes: PrayerTimesProvider
 
+    /// One nearby-prayer-space search, shared by Today's summary card and the full Prayer Assistant.
+    ///
+    /// Lives here rather than as `@State` on either screen so that a search happens once. Two
+    /// instances would mean tapping "Find places nearby" on Today and then opening Prayer Assistant
+    /// fires a second Overpass call for the same question, from the same spot, seconds apart — which
+    /// is both wasteful and exactly the kind of traffic a free public API throttles.
+    ///
+    /// Holding it does nothing on its own. Nothing here searches on launch, on appear, on foreground
+    /// or on a timer; the model sits `.idle` until somebody presses a button, and the result then
+    /// stays for the session so moving between the two screens costs nothing.
+    let nearbyPrayerSpaces = NearbyPrayerSpacesModel()
+
     /// Set once the SwiftData context exists (in `bootstrap`).
     private(set) var journal: JournalStore?
 

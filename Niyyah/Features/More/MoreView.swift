@@ -92,9 +92,9 @@ struct MoreView: View {
                     Text("Narrated clips for children. Behind a grown-up question, with a daily limit you set.")
                 }
 
-                // Internal only, for Milestone 1. Deliberately a bare toggle with no entry point
-                // behind it yet: the flag ships before the feature so that everything added after it
-                // arrives switched off. Off, nothing in the app changes at all.
+                // On by default now that the feature has somewhere to live. The toggle stays as a
+                // rollback and debug switch: off, nothing in the app changes at all — no card on
+                // Today, no entry point here, no screen.
                 Section {
                     Toggle(isOn: $settings.prayerIntelligencePreferences.isEnabled) {
                         Label("Prayer Intelligence", systemImage: "location.magnifyingglass")
@@ -108,7 +108,7 @@ struct MoreView: View {
                         }
                     }
                 } footer: {
-                    Text("In development. A shell only — it finds nothing yet.")
+                    Text("Finds mosques and prayer rooms near you, and how long they take to walk to. A summary appears on Today; this is the full list. Nothing is searched until you ask.")
                 }
 
                 Section("Appearance") {

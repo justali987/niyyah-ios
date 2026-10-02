@@ -112,7 +112,8 @@ struct PersistedSettings: Codable, Equatable {
     var family: FamilyPreferences
     /// How the Quran reader presents itself — text size, script, and whether the translation shows.
     var quran: QuranPreferences
-    /// Prayer Intelligence. Off by default; see `PrayerIntelligencePreferences`.
+    /// Prayer Intelligence. On by default; a stored `false` is preserved. See
+    /// `PrayerIntelligencePreferences`.
     var prayerIntelligence: PrayerIntelligencePreferences
 
     /// Custom decoding so settings JSON persisted before newer fields existed still loads instead of

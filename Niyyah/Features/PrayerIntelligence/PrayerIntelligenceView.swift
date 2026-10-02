@@ -22,7 +22,10 @@ import SwiftUI
 /// app has no religious reasoning behind it.
 struct PrayerIntelligenceView: View {
     @Environment(AppModel.self) private var model
-    @State private var nearby = NearbyPrayerSpacesModel()
+
+    /// The app-wide instance, not a private one. Arriving here after searching on Today shows what
+    /// was already found instead of searching again.
+    private var nearby: NearbyPrayerSpacesModel { model.nearbyPrayerSpaces }
 
     /// Where Rahmah currently thinks the user is, and how it came to think so. Assembled from state
     /// the app already holds — no fix is requested to build it, so reading this costs nothing and
