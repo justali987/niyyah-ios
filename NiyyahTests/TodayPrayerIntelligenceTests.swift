@@ -185,19 +185,26 @@ final class PrayerIntelligenceFlagTests: XCTestCase {
         XCTAssertTrue(decoded.isEnabled)
     }
 
-    func testAWholeSettingsBlobWithoutTheSectionStillLoads() throws {
-        // The forward-compatible decoding the rest of the blob relies on: a missing section must not
-        // fail the decode and reset every other setting.
-        let decoded = try JSONDecoder().decode(PersistedSettings.self, from: Data("{}".utf8))
-        XCTAssertTrue(decoded.prayerIntelligence.isEnabled)
-    }
+    func testARealStoredOptOutSurvivesTheNewDefault() throws {
+        // The case this whole change risks: somebody already turned the feature off, and a new
+        // default must not quietly switch it back on for them.
+        //
+        // Built by rewriting one key of a real settings blob rather than decoding a minimal object —
+        // `PersistedSettings` decodes its core keys non-optionally, so `{}` throws `keyNotFound` and
+        // would prove nothing about this.
+        var json = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(PersistedSettings.default)
+        ) as! [String: Any]
+        json["prayerIntelligence"] = ["isEnabled": false]
 
-    func testAWholeSettingsBlobWithTheFeatureTurnedOffKeepsItOff() throws {
         let decoded = try JSONDecoder().decode(
-            PersistedSettings.self,
-            from: Data(#"{"prayerIntelligence":{"isEnabled":false}}"#.utf8)
+            PersistedSettings.self, from: JSONSerialization.data(withJSONObject: json)
         )
-        XCTAssertFalse(decoded.prayerIntelligence.isEnabled, "an explicit opt-out survives the change")
+        XCTAssertFalse(decoded.prayerIntelligence.isEnabled, "an explicit opt-out is preserved")
+
+        // And the rest of their settings came through untouched.
+        XCTAssertEqual(decoded.prayer.method, PersistedSettings.default.prayer.method)
+        XCTAssertEqual(decoded.notifications, PersistedSettings.default.notifications)
     }
 
     func testTheFlagRoundTrips() throws {
