@@ -53,11 +53,17 @@ struct PrayerOpportunityCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                     searchAgain
 
-                case .failed:
-                    // Deliberately brief and non-alarmist. Which of the causes it was, and what to do
-                    // about it, is Prayer Assistant's job; repeating that here would put two
-                    // explanations of one problem on two screens.
-                    Text("Couldn't look for places to pray just now.")
+                case .failed(let failure):
+                    // The same sentence Prayer Assistant shows for the same failure, from the same
+                    // mapping on `NearbyPrayerSpacesModel.Failure`.
+                    //
+                    // This card used to say "Couldn't look for places to pray just now" for all six
+                    // causes, on the reasoning that the detail screen owned the explanation. That was
+                    // wrong in practice: Today is where people are, the generic line told them nothing
+                    // they could act on, and reaching the specific one meant knowing to navigate to a
+                    // screen they had no reason to open. "The service is busy, try in a moment" and
+                    // "Rahmah needs your location" ask for completely different things.
+                    Text(failure.message)
                         .font(NiyyahFont.cardTitle)
                         .foregroundStyle(NiyyahColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)

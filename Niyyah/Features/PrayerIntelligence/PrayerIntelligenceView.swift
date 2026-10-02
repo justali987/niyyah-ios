@@ -402,24 +402,10 @@ struct PrayerIntelligenceView: View {
         }
     }
 
+    /// The wording now lives on `NearbyPrayerSpacesModel.Failure` so Today's card says the same thing
+    /// for the same failure. Kept as a method here only because the call sites read better for it.
     private func failureText(_ failure: NearbyPrayerSpacesModel.Failure) -> LocalizedStringKey {
-        switch failure {
-        case .permissionNotGranted:
-            "Rahmah needs your current location to find places to pray near you."
-        case .locationTimedOut:
-            "Finding your location took too long. Try again, or move somewhere with a clearer signal."
-        case .locationUnavailable:
-            "Rahmah couldn't work out where you are just now."
-        case .providerRefused:
-            // The service answered and declined — throttled or briefly overloaded. Nothing about the
-            // user's connection was wrong, so it does not blame it, and nothing here exposes a status
-            // code, a URL or a retry interval.
-            "The prayer-space service is busy right now. Try again in a moment."
-        case .providerUnexpectedData:
-            "Couldn't read the prayer-space data just now. Try again in a moment."
-        case .providerFailed:
-            "Couldn't load nearby prayer spaces. Check your connection and try again."
-        }
+        failure.message
     }
 
     private func locationDetail(for context: PrayerAssistantLocationContext) -> LocalizedStringKey {

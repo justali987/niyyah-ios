@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// The state of one nearby-prayer-space search, and the rules about when a search may happen.
 ///
@@ -184,5 +185,35 @@ extension NearbyPrayerSpacesModel.Failure {
         if error is MusallaServiceError { return .providerRefused }
         if error is DecodingError { return .providerUnexpectedData }
         return .providerFailed
+    }
+}
+
+extension NearbyPrayerSpacesModel.Failure {
+
+    /// What to tell someone, for each way a search can fail.
+    ///
+    /// Lifted out of `PrayerIntelligenceView`, where it was a private method, because Today's summary
+    /// card needs the same words and copying them would have created a second taxonomy that could
+    /// drift — the two screens describing one failure differently is worse than either wording on its
+    /// own. One enum, one mapping, two callers.
+    ///
+    /// Each case says what actually happened and, where the person can do something, what. None of
+    /// them blames the connection for a problem that was not the connection: that conflation is the
+    /// bug `2c4afde` existed to fix, and keeping these distinct is what preserves it.
+    var message: LocalizedStringKey {
+        switch self {
+        case .permissionNotGranted:
+            "Rahmah needs your current location to find places to pray near you."
+        case .locationTimedOut:
+            "Finding your location took too long. Try again, or move somewhere with a clearer signal."
+        case .locationUnavailable:
+            "Rahmah couldn't work out where you are just now."
+        case .providerRefused:
+            "The prayer-space service is busy right now. Try again in a moment."
+        case .providerUnexpectedData:
+            "Couldn't read the prayer-space data just now. Try again in a moment."
+        case .providerFailed:
+            "Couldn't load nearby prayer spaces. Check your connection and try again."
+        }
     }
 }
