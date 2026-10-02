@@ -33,9 +33,29 @@ struct PrayerAssistantSummary: Equatable, Sendable {
         timeUntilNext = max(0, snapshot.timeUntilNext)
     }
 
+    /// The period the user is in, **only when that period is one of the five prayers**.
+    ///
+    /// `current` is the most recent marker the engine passed, and Sunrise is a marker without being
+    /// a prayer — `Prayer.isSalah` has said so since the engine was written. Between sunrise and
+    /// Dhuhr the most recent marker is Sunrise, and a screen that renders `current` as its heading
+    /// ends up announcing "Sunrise" as the user's current prayer. It is not one. There is simply no
+    /// salah in progress during that window, and nil is the truthful way to say that.
+    ///
+    /// `current` is deliberately left untouched beside this: Sunrise is still a real marker and still
+    /// belongs in a timetable. What changes is only what may be presented as *the prayer you are in*.
+    /// The test for this is `isSalah` from the existing model — nothing here decides afresh what
+    /// counts as a prayer.
+    var currentSalah: PrayerMoment? {
+        guard let current, current.prayer.isSalah else { return nil }
+        return current
+    }
+
     /// True when the next marker belongs to a later day than the current one — after Isha, where
     /// "next" is tomorrow's Fajr. Read from the engine's own `dayOffset` rather than by comparing
     /// clock times, which would get this wrong every time a prayer fell either side of midnight.
+    ///
+    /// Anchored on `current`, not `currentSalah`: the question is which civil day the next marker
+    /// falls on, and the most recent marker answers that whether or not it was a prayer.
     var nextIsTomorrow: Bool {
         guard let current else { return next.dayOffset > 0 }
         return next.dayOffset > current.dayOffset

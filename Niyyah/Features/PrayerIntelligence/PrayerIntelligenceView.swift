@@ -80,7 +80,10 @@ struct PrayerIntelligenceView: View {
         let opportunity = nearby.opportunity(for: summary, now: now)
 
         VStack(alignment: .leading, spacing: Spacing.lg) {
-            if let current = summary.current {
+            // `currentSalah`, not `current`: between sunrise and Dhuhr the most recent marker is
+            // Sunrise, which is a boundary rather than a prayer. No heading at all is truthful there
+            // — the "Next" block below still says what is coming and when.
+            if let current = summary.currentSalah {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(current.prayer.displayNameKey(on: current.time))
                         .font(NiyyahFont.heroTitle)
