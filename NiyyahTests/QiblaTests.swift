@@ -38,6 +38,12 @@ final class QiblaTests: XCTestCase {
 
     /// Moved from `QiblaView.angleDifference` to `QiblaCompass.signedDelta` with the 1c redesign; the
     /// wrap-around behaviour it guards is unchanged and still what drives the "turn left/right" nudge.
+    // `signedDelta` is a static on `QiblaCompass`, which is main-actor isolated, so a synchronous
+    // nonisolated test could not read it — the three Swift 6 warnings this file carried. Isolating
+    // the test is the whole fix: `XCTAssertEqual`'s autoclosures inherit the enclosing isolation, and
+    // nothing in production changes. Marking `signedDelta` itself `nonisolated` would also have
+    // silenced them, but that is a production change for a test's benefit.
+    @MainActor
     func testSignedDeltaWrapsCorrectly() {
         XCTAssertEqual(QiblaCompass.signedDelta(from: 350, to: 10), 20, accuracy: 0.0001)
         XCTAssertEqual(QiblaCompass.signedDelta(from: 10, to: 350), -20, accuracy: 0.0001)

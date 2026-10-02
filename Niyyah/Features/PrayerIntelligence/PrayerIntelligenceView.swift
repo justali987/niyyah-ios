@@ -140,7 +140,10 @@ struct PrayerIntelligenceView: View {
 
             nearbySection
 
-            Text("Prayer Intelligence is under development. Times come from Rahmah's own prayer engine — the same ones shown on Today.")
+            // Was a development note saying the feature was unfinished. What remains is the part
+            // that was always worth telling a user: where the data comes from, and that the times
+            // here are the same ones Today shows rather than a second opinion.
+            Text("Prayer times come from Rahmah's own engine — the same ones shown on Today. Nearby places come from OpenStreetMap, so coverage varies.")
                 .font(NiyyahFont.caption)
                 .foregroundStyle(NiyyahColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)

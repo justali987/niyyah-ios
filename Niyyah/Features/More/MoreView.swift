@@ -92,23 +92,25 @@ struct MoreView: View {
                     Text("Narrated clips for children. Behind a grown-up question, with a daily limit you set.")
                 }
 
-                // On by default now that the feature has somewhere to live. The toggle stays as a
-                // rollback and debug switch: off, nothing in the app changes at all — no card on
-                // Today, no entry point here, no screen.
+                // An ordinary preference now, worded as one, sitting beside the other things a person
+                // can decide to see or not see. It reads as a product choice because it is one: some
+                // people will not want a card asking about nearby mosques on their home screen.
+                //
+                // The second route into Prayer Assistant that used to live here is gone. Today owns
+                // discovery and its card carries "See nearby places" through to the same screen, so a
+                // duplicate entry buried under More was one path too many — and the only one a user
+                // had to go looking for.
+                //
+                // The toggle itself stays rather than being hidden. It is still the feature's single
+                // gate and still the rollback: off, nothing appears on Today, and the detail screen is
+                // unreachable. Hiding it would also strand anyone who had already switched it off,
+                // with no way back.
                 Section {
                     Toggle(isOn: $settings.prayerIntelligencePreferences.isEnabled) {
-                        Label("Prayer Intelligence", systemImage: "location.magnifyingglass")
-                    }
-                    // The feature's single gate. Everything Prayer Intelligence ever adds hangs off
-                    // this one condition, so turning the flag off removes the feature entirely rather
-                    // than leaving parts of it behind.
-                    if settings.prayerIntelligencePreferences.isEnabled {
-                        NavigationLink { PrayerIntelligenceView() } label: {
-                            Label("Prayer Assistant", systemImage: "sparkles")
-                        }
+                        Label("Nearby prayer spaces", systemImage: "location.magnifyingglass")
                     }
                 } footer: {
-                    Text("Finds mosques and prayer rooms near you, and how long they take to walk to. A summary appears on Today; this is the full list. Nothing is searched until you ask.")
+                    Text("Shows a card on Today that can find mosques and prayer rooms around you, with how long they take to walk to. Nothing is searched until you ask.")
                 }
 
                 Section("Appearance") {
