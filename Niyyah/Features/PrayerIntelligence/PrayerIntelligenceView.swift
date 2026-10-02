@@ -23,6 +23,15 @@ import SwiftUI
 struct PrayerIntelligenceView: View {
     @Environment(AppModel.self) private var model
 
+    /// Space kept clear below the scroll content so the last result — and its Directions button,
+    /// which sits at the very bottom of that row — can be scrolled fully clear of the floating tab
+    /// bar.
+    ///
+    /// Matches the clearance `TodayView` already reserves at the end of its own scroll content. Kept
+    /// as a named constant here rather than lifted into a shared token so that this fix stays local
+    /// to Prayer Assistant; if the two ever need to move together, that is the moment to share it.
+    private static let tabBarClearance: CGFloat = 100
+
     /// The app-wide instance, not a private one. Arriving here after searching on Today shows what
     /// was already found instead of searching again.
     private var nearby: NearbyPrayerSpacesModel { model.nearbyPrayerSpaces }
@@ -60,16 +69,23 @@ struct PrayerIntelligenceView: View {
             }
             .padding(Spacing.screenMargin)
         }
-        // Breathing room *added to* whatever inset the tab bar already contributes, rather than
-        // padding inside the content that knows nothing about the bar.
+        // Reserves room below the scroll content for the floating tab bar.
         //
-        // The previous version added 40pt of bottom padding to the content itself. That is a guess
-        // at the height of something it cannot see: if the system's own inset is applied the two
-        // simply stack, and if it is not, no constant is the right one. `contentMargins` is applied
-        // by the scroll view on top of its safe-area insets, so this composes with the floating tab
-        // bar instead of trying to replace it — and the amount is ordinary spacing rather than a
-        // number chosen to clear a particular device.
-        .contentMargins(.bottom, Spacing.lg, for: .scrollContent)
+        // Third attempt, and the reasoning for this one is different from the first two. Bottom
+        // padding inside the content sat *within* the scroll view and the bar still covered it.
+        // `contentMargins` was the right family of API but still insufficient on the device.
+        // `safeAreaInset` is the mechanism that actually answers this: the spacer becomes part of the
+        // scroll view's safe area, so the content region genuinely ends above it — scroll position,
+        // bounce and indicators all account for it — and it stacks with whatever inset the system is
+        // already applying rather than competing with it.
+        //
+        // The height is not a new guess. `TodayView` has shipped `Color.clear.frame(height: 100)` at
+        // the end of its scroll content since before this feature existed, for exactly this reason,
+        // and Today does not have the overlap problem on this device. Matching the one clearance
+        // already proven here is better evidence than anything that could be derived from the source.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: Self.tabBarClearance)
+        }
         .background(NiyyahColor.canvas.ignoresSafeArea())
         .navigationTitle("Prayer Assistant")
         .navigationBarTitleDisplayMode(.inline)
