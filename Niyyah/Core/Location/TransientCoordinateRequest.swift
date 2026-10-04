@@ -73,10 +73,19 @@ final class TransientCoordinateRequest: NSObject, CLLocationManagerDelegate {
     /// Rejects a fix older than this. Core Location will happily hand back a position from an hour
     /// ago, which for "what is near me" could be a different city.
     ///
-    /// Two minutes. At walking pace that is about a hundred and seventy metres of drift, inside the
-    /// accuracy budget above; someone looking for somewhere to pray is standing still or walking, not
-    /// driving. Not raised further: at road speed two minutes would be nearly two kilometres.
-    nonisolated static let maximumFixAge: TimeInterval = 120
+    /// Thirty seconds, down from two minutes. The original reasoning assumed somebody looking for
+    /// somewhere to pray is standing still or walking, and explicitly noted that at road speed two
+    /// minutes would be nearly two kilometres. A real search then came back with every result bunched
+    /// between 2.2 and 3.0 km and nothing nearer — the shape a two-kilometre-stale origin produces.
+    /// The assumption was wrong: people look for somewhere to pray *from a car*, which is exactly when
+    /// they most need to.
+    ///
+    /// Thirty seconds is roughly four hundred metres at road speed and a handful of metres on foot,
+    /// which sits inside the two-hundred-and-fifty-metre accuracy ceiling rather than dwarfing it.
+    ///
+    /// Applies to both paths that admit a fix. A cached position that fails this does not fail the
+    /// request — `coordinate()` falls through and asks Core Location for a current one.
+    nonisolated static let maximumFixAge: TimeInterval = 30
 
     private var manager: CLLocationManager?
     private var continuation: CheckedContinuation<Coordinates, Error>?

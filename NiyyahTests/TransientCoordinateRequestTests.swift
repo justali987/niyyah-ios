@@ -115,12 +115,30 @@ final class TransientFixAcceptanceTests: XCTestCase {
     }
 
     func testTheFreshnessBoundaryIsInclusive() {
-        // 120 seconds exactly is still usable; a second more is not.
-        XCTAssertTrue(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 50, age: 120))
-        XCTAssertFalse(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 50, age: 121))
+        // Thirty seconds exactly is still usable; a second more is not.
+        XCTAssertTrue(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 50, age: 29))
+        XCTAssertTrue(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 50, age: 30))
+        XCTAssertFalse(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 50, age: 31))
     }
 
-    func testACachedFixOlderThanTwoMinutesIsRejected() {
+    func testTheBoundaryHoldsThroughTheCachedPath() {
+        // Via the CLLocation the zero-wait path actually reads. Deliberately not asserting exactly
+        // 30 here: that age is measured against `Date()` at evaluation time, so a fixture stamped
+        // thirty seconds ago is 30.000-something by the time it is checked and would fail an
+        // inclusive bound. The exact boundary is pinned on `isUsable` above, where the value is
+        // controlled rather than elapsed.
+        XCTAssertNotNil(TransientCoordinateRequest.usableCoordinate(from: fix(secondsAgo: 29)))
+        XCTAssertNil(TransientCoordinateRequest.usableCoordinate(from: fix(secondsAgo: 31)))
+    }
+
+    func testATwoMinuteOldFixIsNoLongerAccepted() {
+        // The regression this change exists for. A search from a 120-second-old position returned
+        // every result between 2.2 and 3.0 km with nothing nearer — the shape a stale origin makes.
+        XCTAssertNil(TransientCoordinateRequest.usableCoordinate(from: fix(secondsAgo: 120)))
+        XCTAssertFalse(TransientCoordinateRequest.isUsable(dubai, horizontalAccuracy: 50, age: 120))
+    }
+
+    func testAClearlyStaleCachedFixIsRejected() {
         // Core Location will hand back a position from an hour ago. For "what is near me" that could
         // be a different city, which is the whole reason this check exists.
         XCTAssertNil(TransientCoordinateRequest.usableCoordinate(from: fix(secondsAgo: 121)))
@@ -189,7 +207,7 @@ final class TransientFixAcceptanceTests: XCTestCase {
         // what made an indoor request time out, and it would not be obvious from the diff.
         XCTAssertEqual(TransientCoordinateRequest.requestedAccuracy, kCLLocationAccuracyHundredMeters)
         XCTAssertEqual(TransientCoordinateRequest.maximumHorizontalAccuracy, 250)
-        XCTAssertEqual(TransientCoordinateRequest.maximumFixAge, 120)
+        XCTAssertEqual(TransientCoordinateRequest.maximumFixAge, 30)
     }
 
     @MainActor
