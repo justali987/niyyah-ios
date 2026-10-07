@@ -27,7 +27,8 @@ These rules apply to every AI agent and automated tool working in this repositor
 
 - Physical nearby search and its permission flow must never mutate Home, the manual city, travel state or the prayer-calculation location.
 - Never substitute Home, manual or travel coordinates when a physical location is required. Fail with a distinct, visible state instead.
-- Search results, routes and recommendations must retain the origin coordinate and the time they were computed for. They must expire, and not be shown as current, after the user has moved beyond a set distance from that origin or a set time has elapsed. Validating only the initial fix (age and accuracy) is not enough.
+- The initial physical-location fix must enforce a maximum age and a maximum horizontal accuracy, and reject invalid coordinates (negative accuracy). A stale or imprecise fix is rejected, not used.
+- In addition, search results, routes and recommendations must retain the origin coordinate and the time they were computed for. They must expire, and not be shown as current, after the user has moved beyond a set distance from that origin or a set time has elapsed. Validating the initial fix alone is not enough.
 
 ## Roles
 
