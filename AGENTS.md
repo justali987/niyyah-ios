@@ -1,0 +1,36 @@
+# AGENTS.md — Rahmah engineering rules
+
+These rules apply to every AI agent and automated tool working in this repository. When a rule conflicts with a task prompt, stop and ask a human.
+
+## Release and repository safety
+
+- No agent may merge into `main`, push directly to `main`, or push to or modify `release` / `release-*` branches without explicit human approval.
+- No agent may create, move or delete release tags (including `build-*`, which starts a Codemagic build, and any other release or milestone tag). No agent may trigger Codemagic, TestFlight or an App Store release. Each of these needs explicit human authorization naming the exact commit and the exact action. Approval for one commit or action does not carry over to another.
+- Never expose or commit credentials, tokens or keys, including ones embedded in git remote URLs. Do not print them in logs, PR text or comments.
+- Only a green GitHub macOS CI run (`.github/workflows/ios-ci.yml`) on the exact reviewed commit is build and test evidence. Missing, skipped, failed or older-commit CI means the change is unverified. A Windows machine, a local check or a CI run on a different commit is not proof of an iOS build.
+
+## Code changes
+
+- Behavioral changes require tests (`NiyyahTests`).
+- Prefer focused changes. Avoid broad refactors.
+- Respect the existing architecture and provider abstractions (for example `PrayerSpaceService` and `PrayerSpaceRoutingService`).
+- Dormant provider infrastructure (CloudKit, Foursquare) stays dormant without explicit approval. Activation includes any of: constructing or wiring it into the app, adding entitlements, creating containers or schema, importing seed data, enabling runtime flags, or issuing production queries.
+
+## Prayer and Islamic data integrity
+
+- A calculated prayer start time is not a jama'ah/iqamah time. Never infer jama'ah.
+- Never fabricate mosque, facility, Islamic or prayer-space information. Unknown remains Unknown.
+- Preserve data provenance. Keep these categories distinct: provider facts, Rahmah-composed or inferred information, community submissions, and verified facts.
+- Verified requires recorded human evidence: who verified it, how, and when. Agents and provider imports must never mark a community submission verified. A submission stays unverified until that evidence exists.
+
+## Location
+
+- Physical nearby search and its permission flow must never mutate Home, the manual city, travel state or the prayer-calculation location.
+- Never substitute Home, manual or travel coordinates when a physical location is required. Fail with a distinct, visible state instead.
+- The initial physical-location fix must enforce a maximum age and a maximum horizontal accuracy, and reject invalid coordinates (negative accuracy). A stale or imprecise fix is rejected, not used.
+- In addition, search results, routes and recommendations must retain the origin coordinate and the time they were computed for. They must expire, and not be shown as current, after the user has moved beyond a set distance from that origin or a set time has elapsed. Validating the initial fix alone is not enough.
+
+## Roles
+
+- Builder: implements approved work on feature branches and opens PRs. A Builder must not approve or merge their own work.
+- Reviewer: strictly read-only for the duration of a review. A Reviewer must not edit any file, commit, push, change PR state (ready, draft, close, merge, labels), create or move tags, release, or implement fixes. A Reviewer reports findings and the Builder fixes them.
