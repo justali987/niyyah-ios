@@ -90,6 +90,11 @@ struct PrayerIntelligenceView: View {
         .navigationTitle("Prayer Assistant")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.prayerTimes.refresh() }
+        // Opening this screen is a good moment to ask whether results found earlier are still about
+        // where the person is. Only reads the isolated device position, and only if results exist.
+        .task {
+            await nearby.revalidate(position: { try await model.location.currentCoordinate() })
+        }
     }
 
     @ViewBuilder
@@ -143,7 +148,7 @@ struct PrayerIntelligenceView: View {
             // Was a development note saying the feature was unfinished. What remains is the part
             // that was always worth telling a user: where the data comes from, and that the times
             // here are the same ones Today shows rather than a second opinion.
-            Text("Prayer times come from Rahmah's own engine — the same ones shown on Today. Nearby places come from OpenStreetMap, so coverage varies.")
+            Text("Prayer times come from Rahmah's own engine — the same ones shown on Today. Nearby places come from OpenStreetMap, so coverage varies. Walking times and route distances come from Apple Maps.")
                 .font(NiyyahFont.caption)
                 .foregroundStyle(NiyyahColor.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -254,8 +259,10 @@ struct PrayerIntelligenceView: View {
             // Absent once granted (nothing to gain) and once denied (iOS will not ask again, so the
             // button would do nothing) — the denied case is told where to go instead.
             if context.canRequestPermission {
+                // The nearby-search prompt, not the ordinary one: answering it must not take a fix
+                // and adopt it as Home, replacing a chosen city or ending a trip.
                 Button("Allow location") {
-                    model.location.requestPermission()
+                    model.location.requestPermissionForNearbySearch()
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 .padding(.top, Spacing.xs)
@@ -270,7 +277,7 @@ struct PrayerIntelligenceView: View {
         let context = locationContext
 
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            switch nearby.state {
+            switch nearby.displayState {
             case .idle:
                 // Nothing is searched on open. This button is the only thing that starts one.
                 Button("Find places to pray nearby") { startSearch() }
@@ -283,6 +290,18 @@ struct PrayerIntelligenceView: View {
                         .foregroundStyle(NiyyahColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+
+                if let expiry = nearby.expiryNotice {
+                    Text(Self.expiryText(expiry))
+                        .font(NiyyahFont.caption)
+                        .foregroundStyle(NiyyahColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Text(NearbySearchDisclosure.beforeSearching)
+                    .font(NiyyahFont.caption)
+                    .foregroundStyle(NiyyahColor.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
 
             case .searching:
                 HStack(spacing: Spacing.xs) {
@@ -317,17 +336,20 @@ struct PrayerIntelligenceView: View {
                         // Walking time carries the weight, distance trails it. The list is ordered by
                         // walking time, so the number a reader scans first should be the one the
                         // order is actually built on — otherwise the sequence looks arbitrary.
+                        //
+                        // The distance that trails a walking time is the route's own. The
+                        // straight-line figure is only ever shown on its own, and says so.
                         if let route = nearby.route(for: space) {
                             Text("\(route.walkingMinutes) min walk")
                                 .font(NiyyahFont.captionStrong)
                                 .foregroundStyle(NiyyahColor.textPrimary)
-                            + Text(" · \(space.distanceText)")
+                            + Text(" · \(PrayerSpaceDistanceDescription.routed(route))")
                                 .font(NiyyahFont.caption)
                                 .foregroundStyle(NiyyahColor.textSecondary)
                         } else {
                             // No route came back, so there is no walking time to lead with and none
-                            // is estimated. Distance alone, said as what it is.
-                            Text("\(space.distanceText) away")
+                            // is estimated.
+                            Text("\(PrayerSpaceDistanceDescription.straightLine(space)) · no walking route")
                                 .font(NiyyahFont.caption)
                                 .foregroundStyle(NiyyahColor.textSecondary)
                         }
@@ -343,6 +365,7 @@ struct PrayerIntelligenceView: View {
                 }
 
                 searchAgainButton
+                OpenStreetMapAttribution()
 
             case .foundNothingMapped:
                 // A successful search, not a failure. The wording matters: Rahmah did not find a
@@ -355,6 +378,7 @@ struct PrayerIntelligenceView: View {
                     .foregroundStyle(NiyyahColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 searchAgainButton
+                OpenStreetMapAttribution()
 
             case .failed(let failure):
                 Text(failureText(failure))
@@ -363,7 +387,7 @@ struct PrayerIntelligenceView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 if failure == .permissionNotGranted, context.canRequestPermission {
-                    Button("Allow location") { model.location.requestPermission() }
+                    Button("Allow location") { model.location.requestPermissionForNearbySearch() }
                         .buttonStyle(SecondaryButtonStyle())
                 } else {
                     searchAgainButton
@@ -388,6 +412,15 @@ struct PrayerIntelligenceView: View {
                 service: MusallaPrayerSpaceProvider(),
                 routing: MapKitWalkingRouteProvider()
             )
+        }
+    }
+
+    private static func expiryText(_ expiry: ResultExpiry) -> LocalizedStringKey {
+        switch expiry {
+        case .elapsedTime:
+            "Your earlier results are out of date. Search again to see what is near you now."
+        case .movement:
+            "You've moved since the last search, so those results no longer apply. Search again to see what is near you now."
         }
     }
 
@@ -425,7 +458,7 @@ struct PrayerIntelligenceView: View {
             case .unavailable:
                 return "Location services are unavailable on this device. Prayer times still work."
             case .granted:
-                return "Rahmah is showing default times while it finds you."
+                return "Rahmah is showing default times until your location is set."
             }
         }
     }

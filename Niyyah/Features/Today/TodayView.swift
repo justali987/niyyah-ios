@@ -96,7 +96,8 @@ struct TodayView: View {
                             let opportunity = nearby.opportunity(for: summary, now: context.date)
 
                             PrayerOpportunityCard(
-                                state: nearby.state,
+                                state: nearby.displayState,
+                                expiry: nearby.expiryNotice,
                                 opportunity: opportunity,
                                 walkingMinutes: opportunity.facts?.walkingMinutes,
                                 onSearch: startNearbySearch,

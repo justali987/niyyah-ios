@@ -6,7 +6,7 @@ struct PrivacyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                privacyPoint("iphone", "Everything stays on your device",
+                privacyPoint("iphone", "Your prayer data stays on your device",
                              "Your prayer logs, reflections and settings are stored locally with SwiftData. There is no Rahmah account and no server — nothing is uploaded.")
                 // This used to claim location was "never sent anywhere", which was not true: turning
                 // a coordinate into a place name uses CLGeocoder, and that is a network call to
@@ -22,8 +22,8 @@ struct PrivacyView: View {
                              "Rahmah has no advertising, no third-party trackers, and no attention-grabbing feed.")
                 privacyPoint("book.pages", "The Quran section needs the internet",
                              "Everything else in Rahmah works fully offline. Opening a surah fetches its text, translation and recitation from a free public Quran API (alquran.cloud). If you choose the IndoPak script, the Arabic for that surah comes from a second free API (quran.com) instead. No account, prayer log, or personal data is attached to either request — only the surah number.")
-                privacyPoint("mappin.and.ellipse", "Nearby prayer spaces uses OpenStreetMap",
-                             "Finding mosques and musallas near you sends your current location coordinates (only, nothing else) to the free OpenStreetMap Overpass API to find what's mapped nearby. This data isn't linked to you or stored by that service in connection with your identity.")
+                privacyPoint("mappin.and.ellipse", "Nearby prayer spaces sends your location to two services",
+                             LocalizedStringKey(NearbySearchDisclosure.yourData))
             }
             .padding(Spacing.screenMargin)
         }

@@ -88,6 +88,11 @@ final class AppModel {
         location.startIfAuthorized()
         prayerTimes.refresh()
         consumePendingCommand()
+        // Coming back to the app is when someone has most likely moved. Separate from the Home fix
+        // above: this reads the isolated device position and can only drop nearby results.
+        Task {
+            await nearbyPrayerSpaces.revalidate(position: { try await self.location.currentCoordinate() })
+        }
         await rescheduleNotifications()
         await refreshLiveActivity()
     }

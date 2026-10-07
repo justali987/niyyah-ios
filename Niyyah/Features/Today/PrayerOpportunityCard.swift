@@ -19,6 +19,9 @@ import SwiftUI
 struct PrayerOpportunityCard: View {
 
     let state: NearbyPrayerSpacesModel.State
+    /// Set when results that were here have been dropped for being out of date, so the prompt can say
+    /// why it is back.
+    var expiry: ResultExpiry? = nil
     let opportunity: PrayerOpportunity
     /// Walking time for the place the opportunity chose, when there is one.
     let walkingMinutes: Int?
@@ -52,6 +55,7 @@ struct PrayerOpportunityCard: View {
                         .foregroundStyle(NiyyahColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     searchAgain
+                    OpenStreetMapAttribution()
 
                 case .failed(let failure):
                     // The same sentence Prayer Assistant shows for the same failure, from the same
@@ -85,6 +89,16 @@ struct PrayerOpportunityCard: View {
                 .font(NiyyahFont.caption)
                 .foregroundStyle(NiyyahColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if expiry != nil {
+                Text("Your earlier results are out of date.")
+                    .font(NiyyahFont.caption)
+                    .foregroundStyle(NiyyahColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(NearbySearchDisclosure.beforeSearching)
+                .font(NiyyahFont.caption)
+                .foregroundStyle(NiyyahColor.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
             Button("Find places nearby", action: onSearch)
                 .buttonStyle(SecondaryButtonStyle())
                 .padding(.top, Spacing.xxs)
@@ -112,6 +126,8 @@ struct PrayerOpportunityCard: View {
         Button("See nearby places", action: onOpenDetail)
             .buttonStyle(SecondaryButtonStyle())
             .padding(.top, Spacing.xxs)
+
+        OpenStreetMapAttribution()
     }
 
     private var searchAgain: some View {

@@ -77,7 +77,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         # Location powers prayer-time accuracy and the Qibla bearing. Plain-language string, per
         # App Review guidance — no jargon, states the user benefit.
-        NSLocationWhenInUseUsageDescription: "Rahmah uses your location to calculate accurate prayer times and the direction of the Qibla. Your location stays on your device."
+        NSLocationWhenInUseUsageDescription: "Rahmah uses your location to calculate prayer times and the Qibla direction on your device. To show your city's name, iOS sends your coordinates to Apple's geocoding service. If you search for places to pray nearby, your coordinates are also sent to the OpenStreetMap Overpass service and to Apple Maps."
         # Core Motion (device attitude) drives the calibration / level hint on the Qibla screen.
         NSMotionUsageDescription: "Rahmah reads device motion to steady the compass and guide Qibla calibration. This never leaves your device."
         # Required for the app to start Live Activities at all (Settings > Live Activity toggle,

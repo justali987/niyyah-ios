@@ -52,7 +52,24 @@ final class NearbyPrayerSpacesModel {
         case failed(Failure)
     }
 
+    /// What the model last found, as found. Views read `displayState`, which also accounts for how
+    /// long ago that was; this stays the plain record so tests and the search itself have something
+    /// unambiguous to compare against.
     private(set) var state: State = .idle
+
+    /// Where and when the current results were searched from. Set only while `state` holds a
+    /// successful search, and cleared with it.
+    private(set) var provenance: SearchProvenance?
+
+    /// Why the last set of results was dropped, until something replaces it. Lets the screen say
+    /// "these are out of date" instead of silently going back to the start.
+    private(set) var lastExpiry: ResultExpiry?
+
+    private let clock: () -> Date
+
+    init(clock: @escaping () -> Date = { Date() }) {
+        self.clock = clock
+    }
 
     /// Walking routes for whichever of the results could be routed, keyed by `PrayerSpace.id`.
     ///
@@ -75,8 +92,36 @@ final class NearbyPrayerSpacesModel {
     /// Reads `state` rather than keeping a second copy, so there is nothing that could fall out of
     /// step with what the list is showing.
     var results: [PrayerSpace] {
-        if case .results(let spaces) = state { return spaces }
+        if case .results(let spaces) = displayState { return spaces }
         return []
+    }
+
+    /// Whether the held results have outlived `NearbySearchFreshness.maximumAge`. Judged against this
+    /// model's own clock, not the prayer-timeline instant passed to `opportunity`, because the two
+    /// answer different questions: how long ago the search happened, and where the prayer day is.
+    private var timeExpiry: ResultExpiry? {
+        switch state {
+        case .results, .foundNothingMapped:
+            guard let provenance else { return .elapsedTime }
+            return NearbySearchFreshness.expiry(for: provenance, now: clock())
+        case .idle, .searching, .failed:
+            return nil
+        }
+    }
+
+    /// What a screen should show. Identical to `state` until the results are too old to trust, then
+    /// `.idle`, so places and walking times stop being presented as current without anything having
+    /// to mutate state during a render.
+    ///
+    /// Re-evaluated whenever the surrounding `TimelineView` ticks (once a minute), so expiry shows
+    /// up within a minute of the limit rather than at the next unrelated redraw.
+    var displayState: State {
+        timeExpiry == nil ? state : .idle
+    }
+
+    /// Why the screen is showing the start state in place of earlier results, if it is.
+    var expiryNotice: ResultExpiry? {
+        timeExpiry ?? lastExpiry
     }
 
     /// What the opportunity engine makes of the current results, given a prayer context.
@@ -90,6 +135,9 @@ final class NearbyPrayerSpacesModel {
     /// `PrayerAssistantSummary` built from the one prayer engine, and the engine reads
     /// `timeUntilNext` off it rather than recomputing anything. The ranking is whatever
     /// `PrayerSpaceRouting.displayOrder` already decided, which is the order this screen lists.
+    ///
+    /// Expired results produce no guidance at all: `results` is empty once they are too old, so the
+    /// engine answers `.noNearbySpaces` rather than advising from a position the person has left.
     func opportunity(for prayer: PrayerAssistantSummary?, now: Date) -> PrayerOpportunity {
         PrayerOpportunityEngine.assess(
             PrayerOpportunityInput(
@@ -120,6 +168,8 @@ final class NearbyPrayerSpacesModel {
         // Any routes still on screen belong to the previous search, from a position the person may
         // have since left.
         routes = [:]
+        provenance = nil
+        lastExpiry = nil
 
         let origin: Coordinates
         do {
@@ -138,9 +188,12 @@ final class NearbyPrayerSpacesModel {
             return
         }
 
+        let obtainedAt = clock()
+
         let spaces: [PrayerSpace]
         do {
             spaces = try await service.nearby(coordinates: origin, radiusMeters: radiusMeters)
+            provenance = SearchProvenance(origin: origin, obtainedAt: obtainedAt)
             state = spaces.isEmpty ? .foundNothingMapped : .results(spaces)
         } catch {
             state = .failed(Failure.classifying(error))
@@ -157,10 +210,48 @@ final class NearbyPrayerSpacesModel {
         )
     }
 
+    /// Checks whether the person has moved far enough from where the results were found, or enough
+    /// time has passed, for them to stop being trustworthy, and drops them if so.
+    ///
+    /// `position` is handed in, like the search's coordinate, and is expected to be the isolated
+    /// device-location path. It is asked for only while there are results to protect, and a failure
+    /// to obtain one is ignored: not knowing where the phone is, is not evidence that it moved. The
+    /// time limit still bounds that case.
+    func revalidate(position: () async throws -> Coordinates) async {
+        guard let held = provenance else { return }
+        switch state {
+        case .results, .foundNothingMapped: break
+        case .idle, .searching, .failed: return
+        }
+
+        if let expiry = NearbySearchFreshness.expiry(for: held, now: clock()) {
+            expire(because: expiry)
+            return
+        }
+
+        guard let current = try? await position() else { return }
+        // A new search may have started, or finished, while waiting for the fix. The comparison only
+        // applies to the results it was meant for.
+        guard provenance == held else { return }
+
+        if let expiry = NearbySearchFreshness.expiry(for: held, now: clock(), currentPosition: current) {
+            expire(because: expiry)
+        }
+    }
+
+    private func expire(because expiry: ResultExpiry) {
+        state = .idle
+        routes = [:]
+        provenance = nil
+        lastExpiry = expiry
+    }
+
     /// Returns to the pre-search state so the button can be offered again after a failure.
     func reset() {
         state = .idle
         routes = [:]
+        provenance = nil
+        lastExpiry = nil
     }
 }
 

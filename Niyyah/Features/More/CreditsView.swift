@@ -60,7 +60,7 @@ struct CreditsView: View {
                 credit(
                     "Maps",
                     detail: "Apple Maps.",
-                    terms: "Used for the Qibla map only."
+                    terms: "Used for the Qibla map, and for walking times and route distances to nearby prayer spaces."
                 )
             }
 

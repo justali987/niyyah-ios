@@ -85,7 +85,7 @@ struct OnboardingView: View {
         stepScaffold(
             symbol: "location.circle",
             title: "Where are you?",
-            message: "Rahmah uses your location to calculate accurate prayer times and the Qibla direction. It never leaves your device."
+            message: "Rahmah uses your location to calculate accurate prayer times and the Qibla direction on your device. To show your city's name, iOS sends your coordinates to Apple's geocoding service. Rahmah has no server."
         ) {
             VStack(spacing: Spacing.sm) {
                 if let home = model.settings.home {

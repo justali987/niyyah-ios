@@ -15,6 +15,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     private let manager = CLLocationManager()
     private let geocoder = CLGeocoder()
+    private let defaults: UserDefaults
+
+    private static let nearbySearchOnlyGrantKey = "locationGrantedForNearbySearchOnly"
 
     private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
     private(set) var lastCoordinate: Coordinates?
@@ -26,8 +29,23 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// `SettingsStore.setHome`.
     var onResolvedSnapshot: (@MainActor (LocationSnapshot) -> Void)?
 
-    override init() {
+    /// True while a permission prompt that Prayer Assistant started is waiting for an answer. The
+    /// system reports the answer through the same delegate callback as any other, so this is what
+    /// tells that callback whose prompt it is.
+    private var nearbySearchPermissionPending = false
+
+    /// True once permission was granted through the nearby-search prompt and the user has not since
+    /// asked, in the ordinary flow, for Rahmah to use their location for prayer times.
+    ///
+    /// Persisted, because the grant outlives the process: without it the next launch would see an
+    /// authorised app and take a fix for Home exactly as if the user had set location up for prayer
+    /// times. While true, the automatic fixes (launch, foreground, pull to refresh) stay off.
+    private(set) var isGrantedForNearbySearchOnly = false
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         super.init()
+        isGrantedForNearbySearchOnly = defaults.bool(forKey: Self.nearbySearchOnlyGrantKey)
         manager.delegate = self
         // Kilometre accuracy is plenty for prayer times and the Qibla bearing, and is battery- and
         // privacy-friendly.
@@ -44,19 +62,90 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     /// Prompt for When-In-Use. Called from onboarding / the location sheet, never at cold launch.
+    ///
+    /// This is the *ordinary* flow: the answer is followed by a fix that becomes Home. Prayer
+    /// Assistant must not use it — see `requestPermissionForNearbySearch()`.
     func requestPermission() {
+        nearbySearchPermissionPending = false
         manager.requestWhenInUseAuthorization()
     }
 
-    /// Take a single fresh fix if we're allowed to.
+    /// Prompt for When-In-Use on behalf of nearby search, and nothing else.
+    ///
+    /// The system answers every permission prompt through the one authorization callback, and that
+    /// callback has always taken a fix, resolved it to a place and adopted it as Home — recomputing
+    /// prayer times, replacing a manually chosen city, ending travel, rescheduling notifications and
+    /// refreshing the Live Activity. Prayer Assistant asking "may I look around you?" must not do any
+    /// of that, so a prompt started here is marked, and the callback skips the fix for it.
+    ///
+    /// Nothing happens if the question has already been answered: iOS will not ask twice, and arming
+    /// the marker with no prompt coming would leave it set for an unrelated later answer.
+    func requestPermissionForNearbySearch() {
+        guard armNearbySearchPermissionRequest() else { return }
+        manager.requestWhenInUseAuthorization()
+    }
+
+    /// The part of `requestPermissionForNearbySearch()` that does not touch the system, so the
+    /// decision can be tested without a prompt appearing in the test host.
+    @discardableResult
+    func armNearbySearchPermissionRequest() -> Bool {
+        guard authorizationStatus == .notDetermined else { return false }
+        nearbySearchPermissionPending = true
+        return true
+    }
+
+    /// Take a single fresh fix if we're allowed to, and adopt it as Home.
+    ///
+    /// Reached from explicit user actions ("Use my current location"), so it also ends a
+    /// nearby-search-only grant: the user has now said they want their location used for prayer
+    /// times.
     func requestLocation() {
+        guard isAuthorized else { return }
+        setNearbySearchOnlyGrant(false)
+        takeFix()
+    }
+
+    /// The automatic fixes: launch, foreground, pull to refresh. Off while location is authorised
+    /// only because nearby search asked for it.
+    func startIfAuthorized() {
+        if automaticFixesPermitted { takeFix() }
+    }
+
+    var automaticFixesPermitted: Bool { isAuthorized && !isGrantedForNearbySearchOnly }
+
+    private func takeFix() {
         guard isAuthorized else { return }
         isResolving = true
         manager.requestLocation()
     }
 
-    func startIfAuthorized() {
-        if isAuthorized { requestLocation() }
+    private func setNearbySearchOnlyGrant(_ granted: Bool) {
+        guard isGrantedForNearbySearchOnly != granted else { return }
+        isGrantedForNearbySearchOnly = granted
+        defaults.set(granted, forKey: Self.nearbySearchOnlyGrantKey)
+    }
+
+    /// Records a change of authorisation and says whether the ordinary flow should now take a fix.
+    ///
+    /// Pure bookkeeping, separate from the delegate method so it can be tested directly. Returns
+    /// false for an answer to the nearby-search prompt, which is remembered instead of acted on.
+    /// Revoking or resetting permission clears that memory — there is no longer a grant to scope.
+    func applyAuthorizationChange(_ status: CLAuthorizationStatus) -> Bool {
+        authorizationStatus = status
+        if isDenied { hasBeenDenied = true }
+
+        let answeredNearbySearchPrompt = nearbySearchPermissionPending && status != .notDetermined
+        if answeredNearbySearchPrompt { nearbySearchPermissionPending = false }
+
+        if !isAuthorized {
+            setNearbySearchOnlyGrant(false)
+            return false
+        }
+        if answeredNearbySearchPrompt {
+            setNearbySearchOnlyGrant(true)
+            return false
+        }
+        return !isGrantedForNearbySearchOnly
     }
 
     // MARK: - Transient device coordinate
@@ -88,9 +177,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
         Task { @MainActor in
-            self.authorizationStatus = status
-            if self.isDenied { self.hasBeenDenied = true }
-            if self.isAuthorized { self.requestLocation() }
+            if self.applyAuthorizationChange(status) { self.takeFix() }
         }
     }
 
