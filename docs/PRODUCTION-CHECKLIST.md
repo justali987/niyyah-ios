@@ -118,6 +118,18 @@ There is no iCloud entitlement, no CloudKit container, no production seed and no
 dependency. Activating it is a post-launch project requiring Apple-portal setup and current Foursquare
 dataset access, both of which are outside this release.
 
+**Nearby search — App Store privacy declaration and ordinary-flow location.**
+
+Nearby search sends the phone's coordinates to the OpenStreetMap Overpass service and, for walking
+routes, to Apple Maps. The in-app and published privacy text now says so. Whether that counts as
+"data collection" for the App Store privacy label and `PrivacyInfo.xcprivacy` has not been decided
+and needs a human call; the manifest's collected-data list is unchanged.
+
+Separately, and independent of Prayer Intelligence: once location is authorised for prayer times,
+every launch and foreground takes a fix and adopts it as Home, which replaces a manually chosen city
+(travel is respected). Prayer Assistant no longer triggers or enables that flow, but the flow itself
+is unchanged and needs a product decision about whether a chosen city should survive it.
+
 ## 11. Nice-to-have, deliberately out of MVP scope
 
 - iCloud sync of logs/reflections (currently local-only by design; would need a privacy decision).

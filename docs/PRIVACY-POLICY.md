@@ -1,6 +1,6 @@
 # Privacy Policy — Rahmah
 
-**Last updated: 11 August 2026**
+**Last updated: 7 October 2026**
 
 Rahmah is a prayer companion for iPhone: prayer times, Qibla direction, Quran,
 supplications, and a section of narrated clips for children.
@@ -54,22 +54,35 @@ Two honest details:
 2. **You can avoid it entirely.** Search for your city by name instead of using
    GPS, and no location leaves your phone.
 
+Searching for places to pray nearby is a third case, and only happens when you
+press a search button:
+
+3. **Nearby search sends your coordinates to two services.** Your phone's current
+   coordinates go to the OpenStreetMap Overpass API to find mapped mosques and
+   prayer rooms. To work out walking times, your coordinates and the coordinates
+   of up to five of those places go to Apple Maps. Like any internet request,
+   these reveal your device's network address to the service. Rahmah does not
+   receive them and does not control what those services keep; see their own
+   privacy policies. Results show "Map data © OpenStreetMap contributors".
+
 We never transmit your location to any server of ours, because we do not have
 one.
 
 ## When the app contacts other services
 
-Rahmah works offline apart from two optional features. Neither sends any
-identifier, account, or personal information — there is nothing to send.
+Rahmah works offline apart from a few optional features. None of them sends a
+Rahmah account or identifier — there is none — but nearby search does send your
+coordinates, as described above.
 
 | Feature | Service | What is sent |
 |---|---|---|
 | Quran reading and recitation | [alquran.cloud](https://alquran.cloud) | The surah number you opened |
 | Quran in the IndoPak script | [quran.com](https://quran.com) | The surah number you opened, only while that script is selected |
-| Nearby prayer spaces | [OpenStreetMap Overpass API](https://overpass-api.de) | Your approximate coordinates, to find mosques nearby |
+| Nearby prayer spaces | [OpenStreetMap Overpass API](https://overpass-api.de) | Your current coordinates, to find mosques nearby |
+| Walking times to nearby prayer spaces | Apple Maps (MapKit) | Your current coordinates and those of up to five nearby places |
 
-If you never open the Quran tab or the prayer-space finder, the app makes no
-network requests at all beyond the geocoding described above.
+If you never open the Quran tab or search for nearby prayer spaces, the app makes
+no network requests at all beyond the geocoding described above.
 
 ## Children
 
