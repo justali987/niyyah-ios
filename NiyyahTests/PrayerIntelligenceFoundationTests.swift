@@ -17,15 +17,10 @@ import CoreLocation
 @MainActor
 final class NearbyPermissionIsolationTests: XCTestCase {
 
-    private var suiteName = ""
-
-    override func setUp() {
-        super.setUp()
-        suiteName = "NearbyPermissionIsolationTests.\(UUID().uuidString)"
-    }
+    private let suiteName = "NearbyPermissionIsolationTests.\(UUID().uuidString)"
 
     override func tearDown() {
-        UserDefaults().removePersistentDomain(forName: suiteName)
+        UserDefaults.standard.removePersistentDomain(forName: suiteName)
         super.tearDown()
     }
 
@@ -333,6 +328,20 @@ private final class PositionProbe {
 }
 
 @MainActor
+private final class FeatureSwitch {
+    var isOn = true
+}
+
+private struct SwitchingOffService: PrayerSpaceService {
+    let featureSwitch: FeatureSwitch
+    var spaces: [PrayerSpace]
+    func nearby(coordinates: Coordinates, radiusMeters: Int) async throws -> [PrayerSpace] {
+        await MainActor.run { featureSwitch.isOn = false }
+        return spaces
+    }
+}
+
+@MainActor
 final class NearbyResultFreshnessTests: XCTestCase {
 
     private let here = Coordinates(latitude: 25.1972, longitude: 55.2744)
@@ -610,6 +619,107 @@ final class NearbyResultFreshnessTests: XCTestCase {
         XCTAssertEqual(probe.calls, 0)
         XCTAssertEqual(model.expiryNotice, .elapsedTime)
     }
+
+    // MARK: Feature switched off
+
+    func testSwitchingTheFeatureOffEndsMonitoringWithoutReadingThePosition() async {
+        let clock = TestClock(start)
+        let model = await searched(clock: clock)
+        let featureSwitch = FeatureSwitch()
+        model.isFeatureEnabled = { featureSwitch.isOn }
+        let probe = PositionProbe(.success(fix()))
+        featureSwitch.isOn = false
+
+        await model.monitorMovement(every: .milliseconds(5), position: { try await probe.position() })
+
+        XCTAssertEqual(probe.calls, 0, "a disabled feature must not ask where the phone is")
+        XCTAssertTrue(model.results.isEmpty)
+        XCTAssertTrue(model.routes.isEmpty)
+        XCTAssertNil(model.provenance)
+        XCTAssertEqual(model.state, .idle)
+    }
+
+    func testSwitchingTheFeatureOffDuringMonitoringStopsTheNextRead() async {
+        let clock = TestClock(start)
+        let model = await searched(clock: clock)
+        let featureSwitch = FeatureSwitch()
+        model.isFeatureEnabled = { featureSwitch.isOn }
+        let probe = PositionProbe(.success(fix(latitudeOffset: 0.0001)))
+
+        let monitor = Task { @MainActor in
+            await model.monitorMovement(every: .milliseconds(20), position: { try await probe.position() })
+        }
+        while probe.calls == 0 { await Task.yield() }
+        featureSwitch.isOn = false
+        await monitor.value
+
+        let readsBeforeSwitchOff = probe.calls
+        XCTAssertGreaterThanOrEqual(readsBeforeSwitchOff, 1)
+        try? await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(probe.calls, readsBeforeSwitchOff, "no reads after the feature was switched off")
+        XCTAssertEqual(model.state, .idle)
+    }
+
+    func testForegroundRevalidationWhileDisabledReadsNoPositionAndDropsResults() async {
+        let clock = TestClock(start)
+        let model = await searched(clock: clock)
+        let featureSwitch = FeatureSwitch()
+        model.isFeatureEnabled = { featureSwitch.isOn }
+        featureSwitch.isOn = false
+        let probe = PositionProbe(.success(fix()))
+
+        await model.revalidate(position: { try await probe.position() })
+
+        XCTAssertEqual(probe.calls, 0)
+        XCTAssertEqual(model.state, .idle)
+    }
+
+    func testResultsAreNotShownWhileDisabledAndDoNotComeBackStale() async {
+        let clock = TestClock(start)
+        let model = await searched(clock: clock)
+        let featureSwitch = FeatureSwitch()
+        model.isFeatureEnabled = { featureSwitch.isOn }
+        XCTAssertEqual(model.results.count, 1)
+
+        featureSwitch.isOn = false
+        XCTAssertEqual(model.displayState, .idle)
+        XCTAssertEqual(model.opportunity(for: prayerContext(), now: prayerNow), .noNearbySpaces)
+
+        await model.revalidate(position: { self.fix() })
+        featureSwitch.isOn = true
+        XCTAssertEqual(model.displayState, .idle, "turning it back on starts from a clean slate")
+    }
+
+    func testASearchWhileDisabledNeitherAsksForALocationNorCallsTheProvider() async {
+        let model = NearbyPrayerSpacesModel(clock: { self.start })
+        model.isFeatureEnabled = { false }
+        var locationRequests = 0
+
+        await model.search(
+            fix: { locationRequests += 1; return self.fix() },
+            service: FixedSpaceService(spaces: [mosque()]),
+            routing: FixedRouting(known: routes)
+        )
+
+        XCTAssertEqual(locationRequests, 0)
+        XCTAssertEqual(model.state, .idle)
+    }
+
+    func testSwitchingTheFeatureOffMidSearchLeavesNoResultsBehind() async {
+        let model = NearbyPrayerSpacesModel(clock: { self.start })
+        let featureSwitch = FeatureSwitch()
+        model.isFeatureEnabled = { featureSwitch.isOn }
+
+        await model.search(
+            fix: { self.fix() },
+            service: SwitchingOffService(featureSwitch: featureSwitch, spaces: [mosque()]),
+            routing: FixedRouting(known: routes)
+        )
+
+        XCTAssertEqual(model.state, .idle)
+        XCTAssertNil(model.provenance)
+        XCTAssertTrue(model.routes.isEmpty)
+    }
 }
 
 // MARK: - Distance wording
@@ -702,16 +812,33 @@ final class NearbyPrivacyDisclosureTests: XCTestCase {
     /// geocoder, a typed city name reaches it too, and nearby search reaches Overpass and Apple Maps.
     private static let prohibitedAbsolutes = [
         "no location leaves", "location never leaves", "nothing is uploaded", "none of it is uploaded",
-        "uploaded anywhere", "collects no personal data", "no network requests at all",
-        "search for a city instead and no", "no location is sent", "nothing leaves your device",
-        "nothing ever leaves"
+        "uploaded anywhere", "collects no personal data", "collects no data", "does not itself collect",
+        "no network requests at all", "search for a city instead and no", "no location is sent",
+        "nothing leaves your device", "nothing ever leaves", "what we collect nothing",
+        "not processing your personal data", "we are not processing", "sends nothing anywhere",
+        "no data collected about the child", "data collection: none"
     ]
 
+    /// Lowercased, with markup and punctuation that only formats a document removed, so a claim is
+    /// matched however the Markdown or HTML happens to wrap it.
     private static func normalised(_ text: String) -> String {
-        text.lowercased()
+        let withoutTags = text.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+        return withoutTags.lowercased()
             .replacingOccurrences(of: "\u{2019}", with: "'")
+            .replacingOccurrences(of: "[#*|]", with: " ", options: .regularExpression)
             .split(whereSeparator: { $0.isWhitespace })
             .joined(separator: " ")
+    }
+
+    private static var repositoryRoot: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    private static func repositoryFile(_ path: String) throws -> String {
+        guard let text = try? String(contentsOf: repositoryRoot.appendingPathComponent(path), encoding: .utf8) else {
+            throw XCTSkip("\(path) is not readable from the test host")
+        }
+        return text
     }
 
     func testInAppPrivacyCopyMakesNoProhibitedAbsoluteClaim() {
@@ -732,14 +859,12 @@ final class NearbyPrivacyDisclosureTests: XCTestCase {
     }
 
     func testPublishedDocumentsMakeNoProhibitedAbsoluteClaim() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
         let files = ["README.md", "docs/PRIVACY-POLICY.md", "docs/rahmah-privacy.html",
                      "docs/PRODUCTION-CHECKLIST.md", "project.yml"]
 
         var scanned = 0
         for file in files {
-            guard let raw = try? String(contentsOf: root.appendingPathComponent(file), encoding: .utf8) else { continue }
+            guard let raw = try? Self.repositoryFile(file) else { continue }
             scanned += 1
             let flat = Self.normalised(raw)
             for phrase in Self.prohibitedAbsolutes {
@@ -749,17 +874,31 @@ final class NearbyPrivacyDisclosureTests: XCTestCase {
         if scanned == 0 { throw XCTSkip("Repository documents are not readable from the test host") }
     }
 
-    func testThePolicyDocumentsStillDisclosePerRequestLocationFlows() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
+    func testThePublishedPolicyStatesWhatItDoesRatherThanWhatItDoesNot() throws {
         for file in ["docs/PRIVACY-POLICY.md", "docs/rahmah-privacy.html"] {
-            guard let raw = try? String(contentsOf: root.appendingPathComponent(file), encoding: .utf8) else {
-                throw XCTSkip("\(file) is not readable from the test host")
+            let flat = Self.normalised(try Self.repositoryFile(file))
+            XCTAssertTrue(flat.contains("what your phone sends elsewhere"), "\(file): names the flows")
+            for required in ["overpass", "apple maps", "geocod", "alquran.cloud",
+                             "held by them and not by rahmah"] {
+                XCTAssertTrue(flat.contains(required), "\(file) must mention \"\(required)\"")
             }
-            let flat = Self.normalised(raw)
-            XCTAssertTrue(flat.contains("overpass"), file)
-            XCTAssertTrue(flat.contains("geocod"), file)
         }
+    }
+
+    func testWhileTheAppStoreDeclarationIsUndecidedEveryArtefactSaysSo() throws {
+        let manifest = try Self.repositoryFile("Niyyah/PrivacyInfo.xcprivacy")
+        let emptyCollectedList = manifest.range(
+            of: "<key>NSPrivacyCollectedDataTypes</key>\\s*<array/>", options: .regularExpression
+        ) != nil
+
+        // An empty collected-data list may only ship alongside a recorded human determination. Until
+        // there is one, the manifest, the checklist and its release summary must all say it is open.
+        guard emptyCollectedList else { return }
+        let checklist = Self.normalised(try Self.repositoryFile("docs/PRODUCTION-CHECKLIST.md"))
+        XCTAssertTrue(manifest.contains("PENDING HUMAN DETERMINATION"))
+        XCTAssertTrue(checklist.contains("release blocker — privacy determination for coordinates"))
+        XCTAssertTrue(checklist.contains("blocking for public release: the privacy determination"))
+        XCTAssertTrue(checklist.contains("do not answer \"no data collected\" until"))
     }
 
     func testOpenStreetMapAttributionLinksToTheCopyrightPage() {

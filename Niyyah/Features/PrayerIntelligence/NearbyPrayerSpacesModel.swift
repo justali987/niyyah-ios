@@ -68,6 +68,12 @@ final class NearbyPrayerSpacesModel {
 
     private let clock: () -> Date
 
+    /// Whether the feature is switched on. Asked at every point that could touch the device's
+    /// location or hold results, so turning "Nearby prayer spaces" off ends all of it: no search, no
+    /// position reads, and nothing from an earlier search left to show. Defaults to on so the model
+    /// stays usable on its own; the app supplies the real setting.
+    @ObservationIgnored var isFeatureEnabled: () -> Bool = { true }
+
     init(clock: @escaping () -> Date = { Date() }) {
         self.clock = clock
     }
@@ -117,7 +123,8 @@ final class NearbyPrayerSpacesModel {
     /// Re-evaluated whenever the surrounding `TimelineView` ticks (once a minute), so expiry shows
     /// up within a minute of the limit rather than at the next unrelated redraw.
     var displayState: State {
-        timeExpiry == nil ? state : .idle
+        guard isFeatureEnabled() else { return .idle }
+        return timeExpiry == nil ? state : .idle
     }
 
     /// Why the screen is showing the start state in place of earlier results, if it is.
@@ -196,6 +203,10 @@ final class NearbyPrayerSpacesModel {
         radiusMeters: Int,
         routing: (any PrayerSpaceRoutingService)?
     ) async {
+        guard isFeatureEnabled() else {
+            reset()
+            return
+        }
         guard state != .searching else { return }
         state = .searching
         // Any routes still on screen belong to the previous search, from a position the person may
@@ -221,12 +232,21 @@ final class NearbyPrayerSpacesModel {
             return
         }
 
+        guard isFeatureEnabled() else {
+            reset()
+            return
+        }
+
         let origin = deviceFix.coordinates
         let obtainedAt = clock()
 
         let spaces: [PrayerSpace]
         do {
             spaces = try await service.nearby(coordinates: origin, radiusMeters: radiusMeters)
+            guard isFeatureEnabled() else {
+                reset()
+                return
+            }
             provenance = SearchProvenance(
                 origin: origin,
                 originAccuracy: deviceFix.horizontalAccuracy,
@@ -242,10 +262,15 @@ final class NearbyPrayerSpacesModel {
         // slow, the list is still there; if it fails for everything, the list is unchanged and each
         // row shows its straight-line distance alone.
         guard let routing, !spaces.isEmpty else { return }
-        routes = await routing.walkingRoutes(
+        let found = await routing.walkingRoutes(
             for: PrayerSpaceRouting.shortlist(spaces),
             from: origin
         )
+        guard isFeatureEnabled() else {
+            reset()
+            return
+        }
+        routes = found
     }
 
     /// Checks whether the person has moved far enough from where the results were found, or enough
@@ -255,7 +280,13 @@ final class NearbyPrayerSpacesModel {
     /// device-location path. It is asked for only while there are results to protect, and a failure
     /// to obtain one is ignored: not knowing where the phone is, is not evidence that it moved. The
     /// time limit still bounds that case.
+    ///
+    /// With the feature switched off the held results are dropped and the position is not read.
     func revalidate(position: () async throws -> DeviceFix) async {
+        guard isFeatureEnabled() else {
+            if holdsResults || provenance != nil { reset() }
+            return
+        }
         guard let held = provenance, holdsResults else { return }
 
         if let expiry = NearbySearchFreshness.expiry(for: held, now: clock()) {

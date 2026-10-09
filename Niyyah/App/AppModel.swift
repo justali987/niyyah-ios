@@ -50,6 +50,7 @@ final class AppModel {
 
     init() {
         prayerTimes = PrayerTimesProvider(settings: settings)
+        nearbyPrayerSpaces.isFeatureEnabled = { [settings] in settings.prayerIntelligencePreferences.isEnabled }
 
         // When a fresh GPS fix resolves, adopt it as home (unless travelling) and refresh everything.
         location.onResolvedSnapshot = { [weak self] snapshot in

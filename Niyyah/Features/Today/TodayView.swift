@@ -25,6 +25,12 @@ struct TodayView: View {
     /// result found here is the one that screen shows, and neither searches twice.
     private var nearby: NearbyPrayerSpacesModel { model.nearbyPrayerSpaces }
 
+    /// What the movement monitor is running for: restarted when either changes.
+    private struct NearbyMonitoring: Equatable {
+        let enabled: Bool
+        let provenance: SearchProvenance?
+    }
+
     /// The only thing in Today that reaches Overpass, and it runs on a tap.
     ///
     /// Not called from `onAppear`, not from `refreshable`, not from a timer. Today opens several
@@ -150,9 +156,11 @@ struct TodayView: View {
             .background(NiyyahColor.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             // Results on this screen are re-checked against where the phone is, every thirty
-            // seconds, for as long as they are held and Today is showing. Without it they would
-            // stay up while someone drove away, until the time limit.
-            .task(id: nearby.provenance) {
+            // seconds, for as long as they are held, Today is showing and the feature is on. Without
+            // it they would stay up while someone drove away, until the time limit. Switching the
+            // feature off restarts this task, which then drops the results and reads no position.
+            .task(id: NearbyMonitoring(enabled: settings.prayerIntelligencePreferences.isEnabled,
+                                       provenance: nearby.provenance)) {
                 await nearby.monitorMovement(position: { try await model.location.currentFix() })
             }
             // Deliberately unchanged: pull-to-refresh refreshes prayer times and the ordinary

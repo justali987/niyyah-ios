@@ -5,20 +5,26 @@
 Rahmah is a prayer companion for iPhone: prayer times, Qibla direction, Quran,
 supplications, and a section of narrated clips for children.
 
-**Rahmah has no account and no server of its own, and does not itself collect
+**Rahmah has no account and no server of its own, and does not itself receive
 personal data.** This policy explains that in detail, including the few cases —
 location among them — where the app talks to someone else's service on your
 behalf.
 
 ---
 
-## What we collect
+## What Rahmah receives, and what your phone sends elsewhere
 
-Nothing.
+Rahmah itself receives nothing from you. There is no sign-up, no login, no email
+address, no analytics, no advertising, and no third-party tracking of any kind.
+We operate no server that receives your information, so there is no database of
+users to leak, sell, or hand over.
 
-There is no sign-up, no login, no email address, no analytics, no advertising,
-and no third-party tracking of any kind. We operate no server that receives your
-information, so there is no database of users to leak, sell, or hand over.
+Some features do send information from your phone directly to other companies'
+services: your coordinates (to Apple, and, if you search for places to pray
+nearby, to OpenStreetMap's Overpass service and to Apple Maps), a typed city name
+(to Apple), and the number of a Quran surah you open. They are all listed below.
+Those services' own privacy policies govern what they do with it; Rahmah does not
+receive it and does not control it.
 
 ## What stays on your device
 
@@ -96,7 +102,7 @@ built to be safe by construction rather than by policy:
 
 - No advertising, ever
 - No autoplay into recommended content, and no algorithmic feed
-- No data collected about the child, and no account
+- Rahmah receives no data about the child, and there is no account
 - No web browsing, links out, or user-generated content
 - Access is behind a grown-up question, with a daily time limit a parent sets
 
@@ -110,16 +116,20 @@ and no notification passes through us.
 
 ## Your rights
 
-Because we hold no data about you, there is nothing for us to disclose, correct,
-export, or erase on request. Deleting the app removes everything Rahmah stored.
+Rahmah operates no server and holds no data about you, so there is nothing on our
+side to disclose, correct, export, or erase on request. Deleting the app removes
+everything Rahmah stored on your phone.
 
-If you are covered by the GDPR, UK GDPR, CCPA, or the UAE's data protection law,
-the practical effect is the same: we are not processing your personal data.
+Information your phone sends to Apple, OpenStreetMap or alquran.cloud, as listed
+above, is held by them and not by Rahmah. If you are covered by the GDPR, UK GDPR,
+CCPA, or the UAE's data protection law and want to exercise rights over that
+information, contact those services.
 
 ## Third-party components
 
 Rahmah uses the open-source Lottie library to display animations. It is bundled
-into the app, runs entirely on your device, and sends nothing anywhere.
+into the app and the animations ship inside it; Rahmah does not load them over the
+network.
 
 ## Changes
 

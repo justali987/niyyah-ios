@@ -8,7 +8,7 @@ import SwiftUI
 /// Today, shown with any result that came from the data.
 struct OpenStreetMapAttribution: View {
 
-    static let copyrightURL = URL(string: "https://www.openstreetmap.org/copyright")!
+    nonisolated static let copyrightURL = URL(string: "https://www.openstreetmap.org/copyright")!
 
     var body: some View {
         Link(destination: Self.copyrightURL) {
