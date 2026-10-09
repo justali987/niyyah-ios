@@ -62,7 +62,7 @@
   <p>Rahmah is a prayer companion for iPhone: prayer times, Qibla direction, Quran,
   supplications, and a section of narrated clips for children.</p>
 
-  <p class="lede">Rahmah has no account, no server of its own, and collects no personal data.</p>
+  <p class="lede">Rahmah has no account and no server of its own, and does not itself collect personal data. Location is one of the few places the app talks to someone else's service on your behalf; see below.</p>
 
   <p>This policy explains that in detail, including the few cases where the app talks
   to someone else's service on your behalf.</p>
@@ -85,8 +85,9 @@
   </ul>
   <p>Your prayer logs and reflections are stored using Apple's on-device database
   (SwiftData). Settings are stored in a private container shared between the app and
-  its Home Screen widgets, so the widgets can show the same times. None of it is
-  uploaded anywhere.</p>
+  its Home Screen widgets, so the widgets can show the same times. Rahmah does not
+  upload any of this stored data. Your location is also used live for the lookups
+  described under Location below.</p>
   <p>You can delete your prayer history at any time from <strong>More → Privacy →
   Delete prayer history</strong>, and you can turn prayer logging off entirely —
   times, Qibla and reminders keep working without it.</p>
@@ -101,8 +102,11 @@
     coordinates to Apple. That request is between your iPhone and Apple, governed by
     <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple's Privacy Policy</a>.
     Rahmah never receives or stores the result beyond the city name shown on screen.</li>
-    <li><strong>You can avoid it entirely.</strong> Search for your city by name
-    instead of using GPS, and no location leaves your phone.</li>
+    <li><strong>You can avoid the location lookup for prayer times.</strong> Search for
+    your city by name instead of using GPS. Your phone's location is then not used
+    for that purpose, though Apple's geocoding service receives the city name you
+    type. This applies only to setting up prayer times; nearby search, below, is
+    separate.</li>
   </ol>
   <p>Searching for places to pray nearby is a third case, and only happens when you
   press a search button:</p>
@@ -145,7 +149,7 @@
     </tr>
   </table>
   <p>If you never open the Quran tab or search for nearby prayer spaces, the app makes
-  no network requests at all beyond the geocoding described above.</p>
+  no network requests beyond the lookups described above.</p>
 
   <h2>Children</h2>
   <p>Rahmah includes a Family section with short narrated clips for children. It is

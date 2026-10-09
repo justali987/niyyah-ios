@@ -90,9 +90,9 @@ NiyyahTests/                Unit tests
 
 ## Data & privacy
 
-- **No account, ever.** Nothing is uploaded. There is no server.
+- **No account, ever.** Prayer logs, reflections and settings are never uploaded. There is no Rahmah server. The app does make a few network calls on the user's behalf — Quran text, place-name geocoding, and (only on a search press) nearby prayer spaces and walking routes — described under **Location** below.
 - **On-device storage.** Prayer logs and reflections use **SwiftData**, stored in the App Group container (so the store *could* be shared with extensions on a signed build). Settings are JSON in App Group `UserDefaults`.
-- **Location** is used on-device for times and Qibla. Reverse-geocoding a place name sends the coordinates to Apple, and a nearby-prayer-space search (only when the user presses search) sends the phone's coordinates to the OpenStreetMap Overpass service and to Apple Maps for walking routes. Rahmah has no server and stores no location off-device. A searched city can replace GPS entirely.
+- **Location** is used on-device for times and Qibla. Reverse-geocoding a place name sends the coordinates to Apple, and a nearby-prayer-space search (only when the user presses search) sends the phone's coordinates to the OpenStreetMap Overpass service and to Apple Maps for walking routes. Rahmah has no server and stores no location off-device. A searched city can replace GPS for prayer times; the typed city name is still sent to Apple's geocoder, and nearby search is a separate feature that always uses the phone's physical location.
 - **Tracking is optional.** A single Privacy switch disables all logging and pattern analytics; times, Qibla and reminders keep working. Prayer history can be permanently deleted from Settings.
 - **No "missed" state is ever stored or shown.** A prayer simply has a log or it doesn't. The product never shames.
 

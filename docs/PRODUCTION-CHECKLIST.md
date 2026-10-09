@@ -48,7 +48,7 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
   - `fetch-signing-files` only accepts one bundle id per call, not both at once (`codemagic.yaml`).
   - App Store Connect rejected the upload with error 90474 ("must support all orientations for iPad multitasking") even though Niyyah is iPhone-only — caused by the widget extension being iPad-Home-Screen-eligible regardless of `TARGETED_DEVICE_FAMILY`. Fixed with an iPad-only `UISupportedInterfaceOrientations~ipad` key (all 4 orientations) that doesn't touch the iPhone runtime's portrait lock.
   - **First signed build uploaded to TestFlight successfully.** This is the first time Niyyah has run as a real compiled app anywhere, on any hardware.
-- 🟡 Add a **Privacy Manifest** (`PrivacyInfo.xcprivacy`) — Niyyah collects no data, but the manifest and any "required reason" API declarations (e.g. `UserDefaults`) should be present for App Review.
+- 🟡 Add a **Privacy Manifest** (`PrivacyInfo.xcprivacy`) — Niyyah itself collects no data (coordinates do go to third-party services for geocoding, nearby search and walking routes — see §10b), but the manifest and any "required reason" API declarations (e.g. `UserDefaults`) should be present for App Review.
 - 🟡 App Store metadata: screenshots (light/dark, en/ar), description, keywords, privacy "nutrition label" (No Data Collected), age rating.
 
 ## 6. Notifications — 🟡

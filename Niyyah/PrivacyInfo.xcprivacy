@@ -9,7 +9,8 @@
   time, free disk space, active keyboard) is genuinely unused — verified by
   searching the source, not assumed.
 
-  The collected-data list is empty because the app really does collect nothing:
+  The collected-data list is empty because Rahmah itself collects nothing (see the note on
+  coordinates below):
   no account, no analytics, no third-party trackers, and prayer logs and
   reflections never leave the device. Its network calls are the Quran text/audio
   from alquran.cloud (a surah number), nearby prayer spaces from the OpenStreetMap

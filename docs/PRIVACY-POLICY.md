@@ -5,9 +5,10 @@
 Rahmah is a prayer companion for iPhone: prayer times, Qibla direction, Quran,
 supplications, and a section of narrated clips for children.
 
-**Rahmah has no account, no server of its own, and collects no personal data.**
-This policy explains that in detail, including the few cases where the app talks
-to someone else's service on your behalf.
+**Rahmah has no account and no server of its own, and does not itself collect
+personal data.** This policy explains that in detail, including the few cases —
+location among them — where the app talks to someone else's service on your
+behalf.
 
 ---
 
@@ -32,8 +33,9 @@ delete the app:
 
 Your prayer logs and reflections are stored using Apple's on-device database
 (SwiftData). Settings are stored in a private container shared between the app
-and its Home Screen widgets, so the widgets can show the same times. None of it
-is uploaded anywhere.
+and its Home Screen widgets, so the widgets can show the same times. Rahmah does
+not upload any of this stored data. Your location is also used live for the
+lookups described under Location below.
 
 You can delete your prayer history at any time from **More → Privacy → Delete
 prayer history**, and you can turn prayer logging off entirely — times, Qibla
@@ -51,8 +53,11 @@ Two honest details:
    coordinates to Apple. That request is between your iPhone and Apple, governed
    by [Apple's Privacy Policy](https://www.apple.com/legal/privacy/). Rahmah
    never receives or stores the result beyond the city name shown on screen.
-2. **You can avoid it entirely.** Search for your city by name instead of using
-   GPS, and no location leaves your phone.
+2. **You can avoid the location lookup for prayer times.** Search for your city
+   by name instead of using GPS. Your phone's location is then not used for that
+   purpose, though Apple's geocoding service receives the city name you type.
+   This applies only to setting up prayer times; nearby search, below, is
+   separate.
 
 Searching for places to pray nearby is a third case, and only happens when you
 press a search button:
@@ -82,7 +87,7 @@ coordinates, as described above.
 | Walking times to nearby prayer spaces | Apple Maps (MapKit) | Your current coordinates and those of up to five nearby places |
 
 If you never open the Quran tab or search for nearby prayer spaces, the app makes
-no network requests at all beyond the geocoding described above.
+no network requests beyond the lookups described above.
 
 ## Children
 
