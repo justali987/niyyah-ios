@@ -50,7 +50,7 @@ final class AppModel {
 
     init() {
         prayerTimes = PrayerTimesProvider(settings: settings)
-        nearbyPrayerSpaces.isFeatureEnabled = { [settings] in settings.prayerIntelligencePreferences.isEnabled }
+        Self.connectNearbyFeature(settings: settings, model: nearbyPrayerSpaces)
 
         // When a fresh GPS fix resolves, adopt it as home (unless travelling) and refresh everything.
         location.onResolvedSnapshot = { [weak self] snapshot in
@@ -63,6 +63,16 @@ final class AppModel {
                     await self.refreshLiveActivity()
                 }
             }
+        }
+    }
+
+    /// Makes the "Nearby prayer spaces" setting govern the nearby model: it is consulted before every
+    /// search and position read, and flipping it off clears what the model holds at that moment.
+    /// Static and taking both objects so a test can exercise exactly what the app runs.
+    static func connectNearbyFeature(settings: SettingsStore, model: NearbyPrayerSpacesModel) {
+        model.isFeatureEnabled = { [unowned settings] in settings.prayerIntelligencePreferences.isEnabled }
+        settings.onPrayerIntelligenceEnabledChange = { [unowned model] isEnabled in
+            model.featureEnabledChanged(to: isEnabled)
         }
     }
 

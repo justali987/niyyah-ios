@@ -38,7 +38,19 @@ final class SettingsStore {
     /// Quran reader presentation — text size, script, translation visibility.
     var quranPreferences: QuranPreferences { didSet { commit() } }
     /// Prayer Intelligence. Off by default; the feature is gated once, at its entry point.
-    var prayerIntelligencePreferences: PrayerIntelligencePreferences { didSet { commit() } }
+    var prayerIntelligencePreferences: PrayerIntelligencePreferences {
+        didSet {
+            commit()
+            if oldValue.isEnabled != prayerIntelligencePreferences.isEnabled {
+                onPrayerIntelligenceEnabledChange?(prayerIntelligencePreferences.isEnabled)
+            }
+        }
+    }
+
+    /// Called synchronously, from the setter, when the Prayer Intelligence switch flips. The switch
+    /// lives on the More tab, so whoever holds state for the feature cannot rely on one of its own
+    /// screens being alive to notice.
+    @ObservationIgnored var onPrayerIntelligenceEnabledChange: ((Bool) -> Void)?
 
     /// Bumped on every committed change. Views observe this (instead of the ever-changing `context`,
     /// whose `updatedAt` timestamp would fire constantly) to know when to recompute times / reschedule.

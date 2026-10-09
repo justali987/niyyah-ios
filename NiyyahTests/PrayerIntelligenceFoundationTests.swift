@@ -332,6 +332,18 @@ private final class FeatureSwitch {
     var isOn = true
 }
 
+private struct TogglingSettingService: PrayerSpaceService {
+    let settings: SettingsStore
+    var spaces: [PrayerSpace]
+    func nearby(coordinates: Coordinates, radiusMeters: Int) async throws -> [PrayerSpace] {
+        await MainActor.run {
+            settings.prayerIntelligencePreferences.isEnabled = false
+            settings.prayerIntelligencePreferences.isEnabled = true
+        }
+        return spaces
+    }
+}
+
 private struct SwitchingOffService: PrayerSpaceService {
     let featureSwitch: FeatureSwitch
     var spaces: [PrayerSpace]
@@ -719,6 +731,117 @@ final class NearbyResultFreshnessTests: XCTestCase {
         XCTAssertEqual(model.state, .idle)
         XCTAssertNil(model.provenance)
         XCTAssertTrue(model.routes.isEmpty)
+    }
+
+    // MARK: Feature switched off and on again, through the app's own wiring
+
+    private func connectedSettings() -> (SettingsStore, String) {
+        let suite = "NearbyFeatureToggle.\(UUID().uuidString)"
+        return (SettingsStore(defaults: UserDefaults(suiteName: suite)!), suite)
+    }
+
+    func testOffThenOnWithNothingRunningInBetweenCannotBringBackEarlierResults() async {
+        let (settings, suite) = connectedSettings()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let model = await searched(clock: TestClock(start))
+        AppModel.connectNearbyFeature(settings: settings, model: model)
+        XCTAssertEqual(model.results.count, 1)
+        XCTAssertEqual(model.routes.count, 1)
+        XCTAssertNotNil(model.provenance)
+
+        // What the toggle on the More tab does. No monitor, revalidation, search or view task runs
+        // between the two lines, which is exactly the case the Today tab's task could not cover.
+        settings.prayerIntelligencePreferences.isEnabled = false
+        XCTAssertEqual(model.state, .idle, "cleared by the switch itself")
+        XCTAssertNil(model.provenance)
+        XCTAssertTrue(model.routes.isEmpty)
+        XCTAssertFalse(model.isSearching)
+
+        settings.prayerIntelligencePreferences.isEnabled = true
+        XCTAssertEqual(model.state, .idle)
+        XCTAssertEqual(model.displayState, .idle)
+        XCTAssertTrue(model.results.isEmpty)
+        XCTAssertTrue(model.routes.isEmpty)
+        XCTAssertNil(model.provenance)
+        XCTAssertNil(model.expiryNotice)
+        XCTAssertEqual(model.opportunity(for: prayerContext(), now: prayerNow), .noNearbySpaces)
+
+        let probe = PositionProbe(.success(fix()))
+        await model.monitorMovement(every: .milliseconds(5), position: { try await probe.position() })
+        XCTAssertEqual(probe.calls, 0, "nothing is held, so nothing is monitored")
+    }
+
+    func testTheSwitchClearsEvenAFailedSearch() async {
+        let (settings, suite) = connectedSettings()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let model = NearbyPrayerSpacesModel(clock: { self.start })
+        AppModel.connectNearbyFeature(settings: settings, model: model)
+        await model.search(fix: { throw DeviceLocationError.permissionNotGranted },
+                           service: FixedSpaceService(spaces: []))
+        XCTAssertEqual(model.state, .failed(.permissionNotGranted))
+
+        settings.prayerIntelligencePreferences.isEnabled = false
+        settings.prayerIntelligencePreferences.isEnabled = true
+
+        XCTAssertEqual(model.state, .idle)
+    }
+
+    func testSettingTheSwitchToItsCurrentValueClearsNothing() async {
+        let (settings, suite) = connectedSettings()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let model = await searched(clock: TestClock(start))
+        AppModel.connectNearbyFeature(settings: settings, model: model)
+
+        settings.prayerIntelligencePreferences.isEnabled = true
+
+        XCTAssertEqual(model.results.count, 1)
+    }
+
+    func testTheWiringConsultsTheRealSettingBeforeSearching() async {
+        let (settings, suite) = connectedSettings()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let model = NearbyPrayerSpacesModel(clock: { self.start })
+        AppModel.connectNearbyFeature(settings: settings, model: model)
+        settings.prayerIntelligencePreferences.isEnabled = false
+        var locationRequests = 0
+
+        await model.search(fix: { locationRequests += 1; return self.fix() },
+                           service: FixedSpaceService(spaces: [mosque()]))
+
+        XCTAssertEqual(locationRequests, 0)
+        XCTAssertEqual(model.state, .idle)
+    }
+
+    func testASearchInFlightAcrossOffAndOnDeliversNothing() async {
+        let (settings, suite) = connectedSettings()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let model = NearbyPrayerSpacesModel(clock: { self.start })
+        AppModel.connectNearbyFeature(settings: settings, model: model)
+
+        await model.search(
+            fix: { self.fix() },
+            service: TogglingSettingService(settings: settings, spaces: [mosque()]),
+            routing: FixedRouting(known: routes)
+        )
+
+        XCTAssertEqual(model.state, .idle, "the feature was off while this search ran")
+        XCTAssertTrue(model.results.isEmpty)
+        XCTAssertTrue(model.routes.isEmpty)
+        XCTAssertNil(model.provenance)
+        XCTAssertFalse(model.isSearching)
+    }
+
+    func testANewSearchAfterTheSwitchWorksAndIsNotAffectedByTheAbandonedOne() async {
+        let (settings, suite) = connectedSettings()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let model = NearbyPrayerSpacesModel(clock: { self.start })
+        AppModel.connectNearbyFeature(settings: settings, model: model)
+        await model.search(fix: { self.fix() },
+                           service: TogglingSettingService(settings: settings, spaces: [mosque()]))
+
+        await model.search(fix: { self.fix() }, service: FixedSpaceService(spaces: [mosque()]))
+
+        XCTAssertEqual(model.results.count, 1)
     }
 }
 

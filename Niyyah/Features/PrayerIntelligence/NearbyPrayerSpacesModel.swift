@@ -68,6 +68,9 @@ final class NearbyPrayerSpacesModel {
 
     private let clock: () -> Date
 
+    /// Incremented by every `reset()`, so a search can tell that it has been overtaken.
+    @ObservationIgnored private var epoch = 0
+
     /// Whether the feature is switched on. Asked at every point that could touch the device's
     /// location or hold results, so turning "Nearby prayer spaces" off ends all of it: no search, no
     /// position reads, and nothing from an earlier search left to show. Defaults to on so the model
@@ -209,16 +212,23 @@ final class NearbyPrayerSpacesModel {
         }
         guard state != .searching else { return }
         state = .searching
+        let searchEpoch = epoch
         // Any routes still on screen belong to the previous search, from a position the person may
         // have since left.
         routes = [:]
         provenance = nil
         lastExpiry = nil
 
+        // True while this search still belongs on screen. A `reset()` in the meantime, including the
+        // one made when the feature is switched off, ends it for good: a search that was in flight
+        // across an off-and-on must not deliver its results afterwards.
+        func isCurrent() -> Bool { searchEpoch == epoch && isFeatureEnabled() }
+
         let deviceFix: DeviceFix
         do {
             deviceFix = try await acquire()
         } catch let error as DeviceLocationError {
+            guard searchEpoch == epoch else { return }
             // Each of these gets different wording, because "you never allowed this" and "we couldn't
             // find you just now" ask the user for entirely different things.
             switch error {
@@ -228,14 +238,12 @@ final class NearbyPrayerSpacesModel {
             }
             return
         } catch {
+            guard searchEpoch == epoch else { return }
             state = .failed(.locationUnavailable)
             return
         }
 
-        guard isFeatureEnabled() else {
-            reset()
-            return
-        }
+        guard isCurrent() else { return abandon(searchEpoch) }
 
         let origin = deviceFix.coordinates
         let obtainedAt = clock()
@@ -243,20 +251,19 @@ final class NearbyPrayerSpacesModel {
         let spaces: [PrayerSpace]
         do {
             spaces = try await service.nearby(coordinates: origin, radiusMeters: radiusMeters)
-            guard isFeatureEnabled() else {
-                reset()
-                return
-            }
-            provenance = SearchProvenance(
-                origin: origin,
-                originAccuracy: deviceFix.horizontalAccuracy,
-                obtainedAt: obtainedAt
-            )
-            state = spaces.isEmpty ? .foundNothingMapped : .results(spaces)
         } catch {
+            guard searchEpoch == epoch else { return }
             state = .failed(Failure.classifying(error))
             return
         }
+        guard isCurrent() else { return abandon(searchEpoch) }
+
+        provenance = SearchProvenance(
+            origin: origin,
+            originAccuracy: deviceFix.horizontalAccuracy,
+            obtainedAt: obtainedAt
+        )
+        state = spaces.isEmpty ? .foundNothingMapped : .results(spaces)
 
         // Routing happens after the results are already on screen, and cannot change them. If it is
         // slow, the list is still there; if it fails for everything, the list is unchanged and each
@@ -266,11 +273,23 @@ final class NearbyPrayerSpacesModel {
             for: PrayerSpaceRouting.shortlist(spaces),
             from: origin
         )
-        guard isFeatureEnabled() else {
-            reset()
-            return
-        }
+        guard isCurrent() else { return abandon(searchEpoch) }
         routes = found
+    }
+
+    /// Leaves a search that is no longer wanted. If something else has since reset the model it
+    /// already holds the right state and is left alone; only a feature that is off right now, with
+    /// nothing having reset it yet, still has this search's partial state to clear.
+    private func abandon(_ searchEpoch: Int) {
+        if searchEpoch == epoch { reset() }
+    }
+
+    /// The setting for this feature changed. Switching it off clears everything held, now, rather
+    /// than whenever a screen or task next looks: the toggle is on another tab, so nothing that
+    /// reads this model need be running when it is flipped, and what was held must not be waiting
+    /// when it is flipped back on.
+    func featureEnabledChanged(to isEnabled: Bool) {
+        if !isEnabled { reset() }
     }
 
     /// Checks whether the person has moved far enough from where the results were found, or enough
@@ -339,6 +358,7 @@ final class NearbyPrayerSpacesModel {
 
     /// Returns to the pre-search state so the button can be offered again after a failure.
     func reset() {
+        epoch += 1
         state = .idle
         routes = [:]
         provenance = nil
