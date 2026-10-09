@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 import SwiftUI
 
 /// The state of one nearby-prayer-space search, and the rules about when a search may happen.
@@ -163,6 +164,38 @@ final class NearbyPrayerSpacesModel {
         radiusMeters: Int = MusallaPrayerSpaceProvider.defaultRadiusMeters,
         routing: (any PrayerSpaceRoutingService)? = nil
     ) async {
+        // No accuracy was supplied, so it is assumed to be the worst an accepted fix can be. That
+        // only ever delays a movement expiry; it cannot cause one.
+        await performSearch(
+            acquire: {
+                DeviceFix(
+                    coordinates: try await coordinate(),
+                    horizontalAccuracy: TransientCoordinateRequest.maximumHorizontalAccuracy
+                )
+            },
+            service: service,
+            radiusMeters: radiusMeters,
+            routing: routing
+        )
+    }
+
+    /// `search(coordinate:service:radiusMeters:routing:)` for a source that knows how accurate its
+    /// fix is. The accuracy is kept with the origin so later movement can be told from error.
+    func search(
+        fix: () async throws -> DeviceFix,
+        service: any PrayerSpaceService,
+        radiusMeters: Int = MusallaPrayerSpaceProvider.defaultRadiusMeters,
+        routing: (any PrayerSpaceRoutingService)? = nil
+    ) async {
+        await performSearch(acquire: fix, service: service, radiusMeters: radiusMeters, routing: routing)
+    }
+
+    private func performSearch(
+        acquire: () async throws -> DeviceFix,
+        service: any PrayerSpaceService,
+        radiusMeters: Int,
+        routing: (any PrayerSpaceRoutingService)?
+    ) async {
         guard state != .searching else { return }
         state = .searching
         // Any routes still on screen belong to the previous search, from a position the person may
@@ -171,9 +204,9 @@ final class NearbyPrayerSpacesModel {
         provenance = nil
         lastExpiry = nil
 
-        let origin: Coordinates
+        let deviceFix: DeviceFix
         do {
-            origin = try await coordinate()
+            deviceFix = try await acquire()
         } catch let error as DeviceLocationError {
             // Each of these gets different wording, because "you never allowed this" and "we couldn't
             // find you just now" ask the user for entirely different things.
@@ -188,12 +221,17 @@ final class NearbyPrayerSpacesModel {
             return
         }
 
+        let origin = deviceFix.coordinates
         let obtainedAt = clock()
 
         let spaces: [PrayerSpace]
         do {
             spaces = try await service.nearby(coordinates: origin, radiusMeters: radiusMeters)
-            provenance = SearchProvenance(origin: origin, obtainedAt: obtainedAt)
+            provenance = SearchProvenance(
+                origin: origin,
+                originAccuracy: deviceFix.horizontalAccuracy,
+                obtainedAt: obtainedAt
+            )
             state = spaces.isEmpty ? .foundNothingMapped : .results(spaces)
         } catch {
             state = .failed(Failure.classifying(error))
@@ -217,12 +255,8 @@ final class NearbyPrayerSpacesModel {
     /// device-location path. It is asked for only while there are results to protect, and a failure
     /// to obtain one is ignored: not knowing where the phone is, is not evidence that it moved. The
     /// time limit still bounds that case.
-    func revalidate(position: () async throws -> Coordinates) async {
-        guard let held = provenance else { return }
-        switch state {
-        case .results, .foundNothingMapped: break
-        case .idle, .searching, .failed: return
-        }
+    func revalidate(position: () async throws -> DeviceFix) async {
+        guard let held = provenance, holdsResults else { return }
 
         if let expiry = NearbySearchFreshness.expiry(for: held, now: clock()) {
             expire(because: expiry)
@@ -234,8 +268,34 @@ final class NearbyPrayerSpacesModel {
         // applies to the results it was meant for.
         guard provenance == held else { return }
 
-        if let expiry = NearbySearchFreshness.expiry(for: held, now: clock(), currentPosition: current) {
+        if let expiry = NearbySearchFreshness.expiry(for: held, now: clock(), currentFix: current) {
             expire(because: expiry)
+        }
+    }
+
+    private var holdsResults: Bool {
+        switch state {
+        case .results, .foundNothingMapped: true
+        case .idle, .searching, .failed: false
+        }
+    }
+
+    /// Keeps checking, for as long as results are held, that the person has not moved away from
+    /// them. Run from a view's `.task`, so it lasts only while a screen showing results is on
+    /// screen and stops with it; returns as soon as there is nothing left to protect, including
+    /// when it expires the results itself.
+    ///
+    /// Checks immediately, then every `interval`. Without this, results shown on Today would stay
+    /// up while someone drove away, until the five-minute limit — the app only looked again when it
+    /// returned to the foreground.
+    func monitorMovement(
+        every interval: Duration = NearbySearchFreshness.monitoringInterval,
+        position: () async throws -> DeviceFix
+    ) async {
+        while !Task.isCancelled, holdsResults {
+            await revalidate(position: position)
+            guard !Task.isCancelled, holdsResults else { return }
+            try? await Task.sleep(for: interval)
         }
     }
 
@@ -276,6 +336,33 @@ extension NearbyPrayerSpacesModel.Failure {
         if error is MusallaServiceError { return .providerRefused }
         if error is DecodingError { return .providerUnexpectedData }
         return .providerFailed
+    }
+}
+
+/// What a failed search should offer to do next.
+enum NearbyFailureAction: Equatable {
+    /// Ask iOS for location permission, for nearby search only.
+    case requestPermission
+    /// Permission was refused, so asking again does nothing; the explanation and the way to Settings
+    /// are on Prayer Assistant.
+    case openPrayerAssistant
+    /// Run the search again.
+    case searchAgain
+}
+
+extension NearbyPrayerSpacesModel.Failure {
+
+    /// "Try again" is only useful when trying again could come out differently. After a permission
+    /// failure it cannot, until permission changes — so the action follows the authorisation state
+    /// instead of repeating the failure. Pure, so Today's wiring can be tested.
+    func action(authorization: CLAuthorizationStatus) -> NearbyFailureAction {
+        guard self == .permissionNotGranted else { return .searchAgain }
+        switch authorization {
+        case .notDetermined: return .requestPermission
+        case .denied, .restricted: return .openPrayerAssistant
+        case .authorizedWhenInUse, .authorizedAlways: return .searchAgain
+        @unknown default: return .openPrayerAssistant
+        }
     }
 }
 

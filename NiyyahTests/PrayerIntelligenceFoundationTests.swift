@@ -9,8 +9,7 @@ import CoreLocation
 /// The system reports every permission answer through one delegate callback, and that callback used
 /// to take a fix and adopt it as Home. These tests pin the decision the callback now makes, without
 /// showing a prompt: `applyAuthorizationChange` returns whether the ordinary flow should take a fix,
-/// and `armNearbySearchPermissionRequest` is the part of the nearby prompt that does not touch the
-/// system.
+/// and `showPermissionPrompt` is replaced so the request can be observed without a dialog.
 ///
 /// Synchronous on purpose. A `LocationService` also receives a real authorisation callback shortly
 /// after it is created, and running to completion before the main actor is free keeps that from
@@ -32,93 +31,166 @@ final class NearbyPermissionIsolationTests: XCTestCase {
 
     private var defaults: UserDefaults { UserDefaults(suiteName: suiteName)! }
 
-    private func makeService() -> LocationService {
+    private var prompts = 0
+
+    private func makeService(status: CLAuthorizationStatus = .notDetermined) -> LocationService {
         let service = LocationService(defaults: defaults)
-        _ = service.applyAuthorizationChange(.notDetermined)
+        _ = service.applyAuthorizationChange(status)
+        prompts = 0
+        service.showPermissionPrompt = { [unowned self] in self.prompts += 1 }
         return service
+    }
+
+    func testTheNearbyPromptScopesLocationBeforeAsking() {
+        let service = makeService()
+
+        service.requestPermissionForNearbySearch()
+
+        XCTAssertEqual(prompts, 1, "the system prompt is still shown")
+        XCTAssertTrue(service.isScopedToNearbySearch)
     }
 
     func testAnswerToTheNearbyPromptDoesNotAskForAFixThatBecomesHome() {
         let service = makeService()
-        XCTAssertTrue(service.armNearbySearchPermissionRequest())
+        service.requestPermissionForNearbySearch()
 
         let takesFix = service.applyAuthorizationChange(.authorizedWhenInUse)
 
         XCTAssertFalse(takesFix, "a fix here would be adopted as Home, replacing a chosen city or ending a trip")
         XCTAssertTrue(service.isAuthorized, "the permission itself is still granted")
-    }
-
-    func testAutomaticFixesStayOffAfterANearbyOnlyGrant() {
-        let service = makeService()
-        service.armNearbySearchPermissionRequest()
-        _ = service.applyAuthorizationChange(.authorizedWhenInUse)
-
-        XCTAssertTrue(service.isGrantedForNearbySearchOnly)
         XCTAssertFalse(service.automaticFixesPermitted,
                        "launch, foreground and pull-to-refresh all go through startIfAuthorized")
-        XCTAssertFalse(service.applyAuthorizationChange(.authorizedWhenInUse),
-                       "a repeated authorisation callback must not start the ordinary flow either")
     }
 
-    func testTheNearbyOnlyGrantSurvivesARelaunch() {
+    func testDenyingTheNearbyPromptAndEnablingLocationInSettingsStillTakesNoHomeFix() {
+        // The route the screen itself suggests: "Turn location on for Rahmah in Settings."
+        let service = makeService()
+        service.requestPermissionForNearbySearch()
+
+        XCTAssertFalse(service.applyAuthorizationChange(.denied))
+        XCTAssertTrue(service.isScopedToNearbySearch, "denial must not forget what was being asked")
+
+        XCTAssertFalse(service.applyAuthorizationChange(.authorizedWhenInUse),
+                       "an answer given in Settings is still an answer about nearby search")
+        XCTAssertFalse(service.automaticFixesPermitted)
+    }
+
+    func testRevokingAndRegrantingDoesNotTurnANearbyGrantIntoAnOrdinaryOne() {
+        let service = makeService()
+        service.requestPermissionForNearbySearch()
+        _ = service.applyAuthorizationChange(.authorizedWhenInUse)
+
+        XCTAssertFalse(service.applyAuthorizationChange(.denied))
+        XCTAssertFalse(service.applyAuthorizationChange(.authorizedWhenInUse))
+        XCTAssertFalse(service.automaticFixesPermitted)
+    }
+
+    func testSearchingWithoutPermissionScopesLocationToo() {
+        // Someone who already denied location elsewhere, then presses "Find places nearby" and
+        // follows the instruction to enable it in Settings, has never been asked about prayer times.
+        let service = makeService(status: .denied)
+
+        service.scopeForNearbySearchAttempt()
+
+        XCTAssertTrue(service.isScopedToNearbySearch)
+        XCTAssertFalse(service.applyAuthorizationChange(.authorizedWhenInUse))
+    }
+
+    func testSearchingWhileAlreadyAuthorisedChangesNothing() {
+        // Location was set up for prayer times. Using nearby search does not change that.
+        let service = makeService(status: .authorizedWhenInUse)
+
+        service.scopeForNearbySearchAttempt()
+
+        XCTAssertFalse(service.isScopedToNearbySearch)
+        XCTAssertTrue(service.automaticFixesPermitted)
+    }
+
+    func testNearbyScopeSurvivesARelaunch() {
         let first = LocationService(defaults: defaults)
         _ = first.applyAuthorizationChange(.notDetermined)
-        first.armNearbySearchPermissionRequest()
-        _ = first.applyAuthorizationChange(.authorizedWhenInUse)
+        first.showPermissionPrompt = {}
+        first.requestPermissionForNearbySearch()
 
         let relaunched = LocationService(defaults: defaults)
-        XCTAssertTrue(relaunched.isGrantedForNearbySearchOnly)
+        XCTAssertTrue(relaunched.isScopedToNearbySearch)
+        XCTAssertFalse(relaunched.applyAuthorizationChange(.authorizedWhenInUse))
+    }
+
+    func testAnExplicitOrdinaryRequestEndsTheScope() {
+        let service = makeService()
+        service.requestPermissionForNearbySearch()
+        _ = service.applyAuthorizationChange(.denied)
+
+        // "Turn on location" on the Times & location sheet: the user is saying prayer times should
+        // follow where they are.
+        service.requestPermission()
+
+        XCTAssertFalse(service.isScopedToNearbySearch)
+        XCTAssertTrue(service.applyAuthorizationChange(.authorizedWhenInUse))
+        XCTAssertFalse(LocationService(defaults: defaults).isScopedToNearbySearch)
     }
 
     func testAnOrdinaryGrantStillTakesAFixAsBefore() {
         let service = makeService()
+        service.requestPermission()
 
+        XCTAssertEqual(prompts, 1)
         XCTAssertTrue(service.applyAuthorizationChange(.authorizedWhenInUse),
                       "onboarding and the location sheet rely on a fix following the prompt")
-        XCTAssertFalse(service.isGrantedForNearbySearchOnly)
+        XCTAssertFalse(service.isScopedToNearbySearch)
         XCTAssertTrue(service.automaticFixesPermitted)
     }
 
-    func testRevokingPermissionEndsTheNearbyOnlyGrant() {
-        let service = makeService()
-        service.armNearbySearchPermissionRequest()
-        _ = service.applyAuthorizationChange(.authorizedWhenInUse)
+    func testNoPromptIsShownOnceTheQuestionHasBeenAnswered() {
+        let service = makeService(status: .denied)
 
-        XCTAssertFalse(service.applyAuthorizationChange(.denied))
+        service.requestPermissionForNearbySearch()
 
-        XCTAssertFalse(service.isGrantedForNearbySearchOnly)
-        XCTAssertFalse(LocationService(defaults: defaults).isGrantedForNearbySearchOnly)
+        XCTAssertEqual(prompts, 0, "iOS will not ask twice")
+        XCTAssertTrue(service.isScopedToNearbySearch)
+    }
+}
+
+// MARK: - Today's permission failure
+
+final class NearbyFailureActionTests: XCTestCase {
+
+    func testAPermissionFailureOffersToAskWhenAskingIsStillPossible() {
+        XCTAssertEqual(
+            NearbyPrayerSpacesModel.Failure.permissionNotGranted.action(authorization: .notDetermined),
+            .requestPermission
+        )
     }
 
-    func testADeniedNearbyPromptDoesNotLeaveTheMarkerArmed() {
-        let service = makeService()
-        service.armNearbySearchPermissionRequest()
-        _ = service.applyAuthorizationChange(.denied)
-
-        // The user later enables location from Settings. That is not an answer to the nearby prompt.
-        XCTAssertTrue(service.applyAuthorizationChange(.authorizedWhenInUse))
-        XCTAssertFalse(service.isGrantedForNearbySearchOnly)
+    func testAPermissionFailureAfterRefusalSendsThePersonToPrayerAssistant() {
+        for status in [CLAuthorizationStatus.denied, .restricted] {
+            XCTAssertEqual(
+                NearbyPrayerSpacesModel.Failure.permissionNotGranted.action(authorization: status),
+                .openPrayerAssistant,
+                "asking again would do nothing, and \"Try again\" would repeat the failure"
+            )
+        }
     }
 
-    func testAnUndeterminedCallbackDoesNotConsumeThePendingMarker() {
-        let service = makeService()
-        service.armNearbySearchPermissionRequest()
-
-        // iOS reports the current, unchanged status when a delegate attaches.
-        XCTAssertFalse(service.applyAuthorizationChange(.notDetermined))
-
-        XCTAssertFalse(service.applyAuthorizationChange(.authorizedWhenInUse),
-                       "the real answer still belongs to the nearby prompt")
-        XCTAssertTrue(service.isGrantedForNearbySearchOnly)
+    func testOncePermissionIsGrantedTheOfferIsToSearchAgain() {
+        for status in [CLAuthorizationStatus.authorizedWhenInUse, .authorizedAlways] {
+            XCTAssertEqual(
+                NearbyPrayerSpacesModel.Failure.permissionNotGranted.action(authorization: status),
+                .searchAgain
+            )
+        }
     }
 
-    func testThereIsNothingToArmOnceTheQuestionHasBeenAnswered() {
-        let service = makeService()
-        _ = service.applyAuthorizationChange(.authorizedWhenInUse)
-
-        XCTAssertFalse(service.armNearbySearchPermissionRequest(),
-                       "iOS will not ask again, so no later answer should be treated as this prompt's")
-        XCTAssertFalse(service.isGrantedForNearbySearchOnly)
+    func testEveryOtherFailureJustOffersToSearchAgain() {
+        let others: [NearbyPrayerSpacesModel.Failure] = [
+            .locationUnavailable, .locationTimedOut, .providerRefused, .providerUnexpectedData, .providerFailed,
+        ]
+        for failure in others {
+            for status in [CLAuthorizationStatus.notDetermined, .denied, .authorizedWhenInUse] {
+                XCTAssertEqual(failure.action(authorization: status), .searchAgain)
+            }
+        }
     }
 }
 
@@ -129,61 +201,94 @@ final class NearbySearchFreshnessRuleTests: XCTestCase {
     private let origin = Coordinates(latitude: 25.1972, longitude: 55.2744)
     private let start = Date(timeIntervalSince1970: 1_750_000_000)
 
-    private var provenance: SearchProvenance { SearchProvenance(origin: origin, obtainedAt: start) }
+    private func provenance(accuracy: Double = 20) -> SearchProvenance {
+        SearchProvenance(origin: origin, originAccuracy: accuracy, obtainedAt: start)
+    }
 
-    /// A point roughly `meters` north of the origin. A degree of latitude is about 111.2 km.
-    private func north(by meters: Double) -> Coordinates {
-        Coordinates(latitude: origin.latitude + meters / 111_200, longitude: origin.longitude)
+    /// A fix whose centre is `meters` due north of the origin, measured with the same distance
+    /// function the rule uses rather than assumed from degrees.
+    private func fix(north meters: Double, accuracy: Double = 20) -> DeviceFix {
+        var offset = meters / 111_000
+        let first = PrayerSpace.straightLineDistanceMeters(
+            from: origin, to: Coordinates(latitude: origin.latitude + offset, longitude: origin.longitude))
+        offset *= meters / first
+        return DeviceFix(
+            coordinates: Coordinates(latitude: origin.latitude + offset, longitude: origin.longitude),
+            horizontalAccuracy: accuracy
+        )
+    }
+
+    private func expiry(_ p: SearchProvenance, after seconds: TimeInterval = 30, at fix: DeviceFix?) -> ResultExpiry? {
+        NearbySearchFreshness.expiry(for: p, now: start.addingTimeInterval(seconds), currentFix: fix)
     }
 
     func testResultsAreTrustedWhileRecentAndInPlace() {
-        XCTAssertNil(NearbySearchFreshness.expiry(for: provenance, now: start))
-        XCTAssertNil(NearbySearchFreshness.expiry(
-            for: provenance, now: start.addingTimeInterval(60), currentPosition: north(by: 40)))
+        XCTAssertNil(NearbySearchFreshness.expiry(for: provenance(), now: start))
+        XCTAssertNil(expiry(provenance(), at: fix(north: 40)))
     }
 
     func testTheAgeLimitIsInclusiveAndThenExpires() {
         let limit = NearbySearchFreshness.maximumAge
-        XCTAssertNil(NearbySearchFreshness.expiry(for: provenance, now: start.addingTimeInterval(limit)))
+        XCTAssertNil(NearbySearchFreshness.expiry(for: provenance(), now: start.addingTimeInterval(limit)))
         XCTAssertEqual(
-            NearbySearchFreshness.expiry(for: provenance, now: start.addingTimeInterval(limit + 1)),
+            NearbySearchFreshness.expiry(for: provenance(), now: start.addingTimeInterval(limit + 1)),
             .elapsedTime
         )
     }
 
     func testAClockThatWentBackwardsExpiresRatherThanLookingNew() {
         XCTAssertEqual(
-            NearbySearchFreshness.expiry(for: provenance, now: start.addingTimeInterval(-10)),
+            NearbySearchFreshness.expiry(for: provenance(), now: start.addingTimeInterval(-10)),
             .elapsedTime
         )
     }
 
-    func testMeaningfulMovementExpiresResultsThatAreStillYoung() {
-        let moved = north(by: NearbySearchFreshness.maximumMovementMeters + 100)
-        XCTAssertEqual(
-            NearbySearchFreshness.expiry(for: provenance, now: start.addingTimeInterval(30), currentPosition: moved),
-            .movement
-        )
-    }
-
-    func testMovementWithinTheThresholdDoesNotExpireResults() {
-        let nudged = north(by: NearbySearchFreshness.maximumMovementMeters - 100)
-        XCTAssertNil(NearbySearchFreshness.expiry(
-            for: provenance, now: start.addingTimeInterval(30), currentPosition: nudged))
-    }
-
     func testNotKnowingWhereThePhoneIsDoesNotCountAsMovement() {
-        XCTAssertNil(NearbySearchFreshness.expiry(
-            for: provenance, now: start.addingTimeInterval(120), currentPosition: nil))
+        XCTAssertNil(expiry(provenance(), after: 120, at: nil))
     }
 
-    func testTheMovementThresholdIsNotTighterThanAnAcceptedFixCanBe() {
-        // Otherwise two fixes from the same spot, both admitted by the accuracy rule, could expire
-        // results on their own.
-        XCTAssertGreaterThan(
-            NearbySearchFreshness.maximumMovementMeters,
-            TransientCoordinateRequest.maximumHorizontalAccuracy
-        )
+    // MARK: Uncertainty-aware movement
+
+    func testTwoPreciseFixesNeedToBeSeparatedByTheMarginPlusBothRadii() {
+        // 20 m + 20 m of uncertainty, plus the 200 m margin: 240 m.
+        XCTAssertEqual(NearbySearchFreshness.maximumMovementMeters, 200)
+        XCTAssertNil(expiry(provenance(accuracy: 20), at: fix(north: 235, accuracy: 20)))
+        XCTAssertEqual(expiry(provenance(accuracy: 20), at: fix(north: 245, accuracy: 20)), .movement)
+    }
+
+    func testTwoStationaryFixesWithOverlappingUncertaintyNeverExpireResults() {
+        // The case behind the 250 m ceiling: both fixes are accepted, the phone has not moved, and
+        // the centres still land 450 m apart. The 250 m regions overlap, so this is not movement.
+        let stationary = provenance(accuracy: 250)
+        XCTAssertNil(expiry(stationary, at: fix(north: 450, accuracy: 250)))
+        XCTAssertNil(expiry(stationary, at: fix(north: 500, accuracy: 250)),
+                     "touching regions are still overlapping")
+    }
+
+    func testSeparatedCentresAreStillNotMovementUntilTheMarginClearsTheUncertainty() {
+        let uncertain = provenance(accuracy: 250)
+        // Regions no longer overlap at 600 m, but the margin has not been cleared: 250 + 250 + 200.
+        XCTAssertNil(expiry(uncertain, at: fix(north: 600, accuracy: 250)))
+        XCTAssertNil(expiry(uncertain, at: fix(north: 695, accuracy: 250)))
+        XCTAssertEqual(expiry(uncertain, at: fix(north: 705, accuracy: 250)), .movement)
+    }
+
+    func testAnImpreciseFixOnEitherEndWidensTheBand() {
+        XCTAssertNil(expiry(provenance(accuracy: 20), at: fix(north: 400, accuracy: 250)),
+                     "20 + 250 + 200 = 470")
+        XCTAssertEqual(expiry(provenance(accuracy: 20), at: fix(north: 480, accuracy: 250)), .movement)
+        XCTAssertNil(expiry(provenance(accuracy: 250), at: fix(north: 400, accuracy: 20)))
+    }
+
+    func testAnUnusableAccuracyIsReadAsTheWorstAnAcceptedFixCanBe() {
+        // 250 (assumed) + 0 + 200 = 450.
+        XCTAssertNil(expiry(provenance(accuracy: -1), at: fix(north: 440, accuracy: 0)))
+        XCTAssertEqual(expiry(provenance(accuracy: -1), at: fix(north: 460, accuracy: 0)), .movement)
+        XCTAssertNil(expiry(provenance(accuracy: .nan), at: fix(north: 440, accuracy: 0)))
+    }
+
+    func testAMoveOfAKilometreIsMovementWhateverTheAccuracy() {
+        XCTAssertEqual(expiry(provenance(accuracy: 250), at: fix(north: 1_000, accuracy: 250)), .movement)
     }
 }
 
@@ -214,14 +319,16 @@ private final class TestClock {
     init(_ now: Date) { self.now = now }
 }
 
+/// Answers each position request from a queue, then keeps repeating the last answer.
 @MainActor
 private final class PositionProbe {
     var calls = 0
-    var result: Result<Coordinates, Error>
-    init(_ result: Result<Coordinates, Error>) { self.result = result }
-    func position() async throws -> Coordinates {
+    private var answers: [Result<DeviceFix, Error>]
+    init(_ answers: Result<DeviceFix, Error>...) { self.answers = answers }
+    func position() async throws -> DeviceFix {
         calls += 1
-        return try result.get()
+        let answer = answers.count > 1 ? answers.removeFirst() : answers[0]
+        return try answer.get()
     }
 }
 
@@ -231,6 +338,13 @@ final class NearbyResultFreshnessTests: XCTestCase {
     private let here = Coordinates(latitude: 25.1972, longitude: 55.2744)
     private let start = Date(timeIntervalSince1970: 1_750_000_000)
     private let prayerNow = Date(timeIntervalSince1970: 1_750_000_000)
+
+    private func fix(latitudeOffset: Double = 0, accuracy: Double = 20) -> DeviceFix {
+        DeviceFix(
+            coordinates: Coordinates(latitude: here.latitude + latitudeOffset, longitude: here.longitude),
+            horizontalAccuracy: accuracy
+        )
+    }
 
     private func mosque() -> PrayerSpace {
         PrayerSpace(id: "a", name: "Masjid Aysha", kind: .mosque, coordinates: here,
@@ -250,10 +364,10 @@ final class NearbyResultFreshnessTests: XCTestCase {
         )
     }
 
-    private func searched(clock: TestClock) async -> NearbyPrayerSpacesModel {
+    private func searched(clock: TestClock, accuracy: Double = 20) async -> NearbyPrayerSpacesModel {
         let model = NearbyPrayerSpacesModel(clock: { clock.now })
         await model.search(
-            coordinate: { self.here },
+            fix: { self.fix(accuracy: accuracy) },
             service: FixedSpaceService(spaces: [mosque()]),
             routing: FixedRouting(known: routes)
         )
@@ -262,12 +376,20 @@ final class NearbyResultFreshnessTests: XCTestCase {
 
     // MARK: Provenance
 
-    func testASuccessfulSearchKeepsItsOriginAndTime() async {
+    func testASuccessfulSearchKeepsItsOriginAccuracyAndTime() async {
         let clock = TestClock(start)
-        let model = await searched(clock: clock)
+        let model = await searched(clock: clock, accuracy: 35)
 
-        XCTAssertEqual(model.provenance, SearchProvenance(origin: here, obtainedAt: start))
+        XCTAssertEqual(model.provenance, SearchProvenance(origin: here, originAccuracy: 35, obtainedAt: start))
         XCTAssertNil(model.expiryNotice)
+    }
+
+    func testASourceThatSuppliesNoAccuracyIsAssumedToBeTheWorstAcceptedOne() async {
+        let clock = TestClock(start)
+        let model = NearbyPrayerSpacesModel(clock: { clock.now })
+        await model.search(coordinate: { self.here }, service: FixedSpaceService(spaces: [mosque()]))
+
+        XCTAssertEqual(model.provenance?.originAccuracy, TransientCoordinateRequest.maximumHorizontalAccuracy)
     }
 
     func testASearchThatFindsNothingMappedAlsoKeepsItsProvenance() async {
@@ -327,7 +449,7 @@ final class NearbyResultFreshnessTests: XCTestCase {
         XCTAssertEqual(model.expiryNotice, .elapsedTime)
 
         await model.search(
-            coordinate: { self.here },
+            fix: { self.fix() },
             service: FixedSpaceService(spaces: [mosque()]),
             routing: FixedRouting(known: routes)
         )
@@ -343,8 +465,7 @@ final class NearbyResultFreshnessTests: XCTestCase {
         let clock = TestClock(start)
         let model = await searched(clock: clock)
         clock.now = start.addingTimeInterval(30)
-        let farAway = Coordinates(latitude: here.latitude + 0.01, longitude: here.longitude)
-        let probe = PositionProbe(.success(farAway))
+        let probe = PositionProbe(.success(fix(latitudeOffset: 0.01)))
 
         await model.revalidate(position: { try await probe.position() })
 
@@ -360,8 +481,21 @@ final class NearbyResultFreshnessTests: XCTestCase {
         let clock = TestClock(start)
         let model = await searched(clock: clock)
         clock.now = start.addingTimeInterval(30)
-        let nudged = Coordinates(latitude: here.latitude + 0.0005, longitude: here.longitude)
-        let probe = PositionProbe(.success(nudged))
+        let probe = PositionProbe(.success(fix(latitudeOffset: 0.0005)))
+
+        await model.revalidate(position: { try await probe.position() })
+
+        XCTAssertEqual(model.results.count, 1)
+        XCTAssertNil(model.expiryNotice)
+    }
+
+    func testTwoImpreciseFixesFromTheSameSpotDoNotExpireResults() async {
+        // Origin and revalidation fix both at the 250 m ceiling, centres about 440 m apart: the
+        // regions overlap, so the phone may well not have moved.
+        let clock = TestClock(start)
+        let model = await searched(clock: clock, accuracy: 250)
+        clock.now = start.addingTimeInterval(30)
+        let probe = PositionProbe(.success(fix(latitudeOffset: 0.004, accuracy: 250)))
 
         await model.revalidate(position: { try await probe.position() })
 
@@ -385,7 +519,7 @@ final class NearbyResultFreshnessTests: XCTestCase {
         let clock = TestClock(start)
         let model = await searched(clock: clock)
         clock.now = start.addingTimeInterval(NearbySearchFreshness.maximumAge + 1)
-        let probe = PositionProbe(.success(here))
+        let probe = PositionProbe(.success(fix()))
 
         await model.revalidate(position: { try await probe.position() })
 
@@ -396,7 +530,7 @@ final class NearbyResultFreshnessTests: XCTestCase {
 
     func testRevalidatingWithNothingHeldNeverReadsTheLocation() async {
         let model = NearbyPrayerSpacesModel(clock: { self.start })
-        let probe = PositionProbe(.success(here))
+        let probe = PositionProbe(.success(fix()))
 
         await model.revalidate(position: { try await probe.position() })
 
@@ -408,12 +542,73 @@ final class NearbyResultFreshnessTests: XCTestCase {
         let clock = TestClock(start)
         let model = await searched(clock: clock)
         clock.now = start.addingTimeInterval(NearbySearchFreshness.maximumAge + 1)
-        await model.revalidate(position: { here })
+        await model.revalidate(position: { fix() })
 
         model.reset()
 
         XCTAssertNil(model.provenance)
         XCTAssertNil(model.expiryNotice)
+    }
+
+    // MARK: Movement while a screen stays open
+
+    func testMovementWhileTheScreenStaysOpenExpiresResultsWithoutAnyLifecycleEvent() async {
+        // Today stays on screen throughout: no foreground transition, no navigation. The monitor
+        // that Today's `.task` runs sees the person still there, then driving away, and drops the
+        // results on its own.
+        let clock = TestClock(start)
+        let model = await searched(clock: clock)
+        clock.now = start.addingTimeInterval(60)
+        let probe = PositionProbe(
+            .success(fix(latitudeOffset: 0.0001)),
+            .success(fix(latitudeOffset: 0.0001)),
+            .success(fix(latitudeOffset: 0.05))
+        )
+
+        await model.monitorMovement(every: .milliseconds(5), position: { try await probe.position() })
+
+        XCTAssertEqual(probe.calls, 3, "checked immediately, then again each interval")
+        XCTAssertEqual(model.displayState, .idle)
+        XCTAssertTrue(model.results.isEmpty)
+        XCTAssertTrue(model.routes.isEmpty)
+        XCTAssertEqual(model.expiryNotice, .movement)
+        XCTAssertEqual(model.opportunity(for: prayerContext(), now: prayerNow), .noNearbySpaces)
+    }
+
+    func testTheMonitorReturnsAtOnceWhenThereAreNoResultsToProtect() async {
+        let model = NearbyPrayerSpacesModel(clock: { self.start })
+        let probe = PositionProbe(.success(fix()))
+
+        await model.monitorMovement(every: .milliseconds(5), position: { try await probe.position() })
+
+        XCTAssertEqual(probe.calls, 0)
+    }
+
+    func testTheMonitorStopsWhenItsScreenGoesAway() async {
+        let clock = TestClock(start)
+        let model = await searched(clock: clock)
+        let probe = PositionProbe(.success(fix()))
+
+        let monitor = Task { @MainActor in
+            await model.monitorMovement(every: .seconds(3_600), position: { try await probe.position() })
+        }
+        await Task.yield()
+        monitor.cancel()
+        await monitor.value
+
+        XCTAssertEqual(model.results.count, 1, "cancelling leaves the results as they were")
+    }
+
+    func testTheMonitorEndsWhenTheResultsExpireByTime() async {
+        let clock = TestClock(start)
+        let model = await searched(clock: clock)
+        clock.now = start.addingTimeInterval(NearbySearchFreshness.maximumAge + 1)
+        let probe = PositionProbe(.success(fix()))
+
+        await model.monitorMovement(every: .milliseconds(5), position: { try await probe.position() })
+
+        XCTAssertEqual(probe.calls, 0)
+        XCTAssertEqual(model.expiryNotice, .elapsedTime)
     }
 }
 
@@ -499,6 +694,72 @@ final class NearbyPrivacyDisclosureTests: XCTestCase {
 
         XCTAssertEqual(shipped, NearbySearchDisclosure.permissionPrompt)
         XCTAssertFalse((shipped ?? "").contains("stays on your device"))
+    }
+
+    // MARK: Absolute privacy claims
+
+    /// Phrases that claim a flow does not exist when the app has it: GPS coordinates reach Apple's
+    /// geocoder, a typed city name reaches it too, and nearby search reaches Overpass and Apple Maps.
+    private static let prohibitedAbsolutes = [
+        "no location leaves", "location never leaves", "nothing is uploaded", "none of it is uploaded",
+        "uploaded anywhere", "collects no personal data", "no network requests at all",
+        "search for a city instead and no", "no location is sent", "nothing leaves your device",
+        "nothing ever leaves"
+    ]
+
+    private static func normalised(_ text: String) -> String {
+        text.lowercased()
+            .replacingOccurrences(of: "\u{2019}", with: "'")
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+    }
+
+    func testInAppPrivacyCopyMakesNoProhibitedAbsoluteClaim() {
+        let copy = [PrivacyCopy.storedData, PrivacyCopy.location, PrivacyCopy.onboardingLocation]
+            + allDisclosures
+        for text in copy {
+            let flat = Self.normalised(text)
+            for phrase in Self.prohibitedAbsolutes {
+                XCTAssertFalse(flat.contains(phrase), "\"\(phrase)\" in: \(text)")
+            }
+        }
+    }
+
+    func testTheInAppLocationCopyStillNamesTheGeocoderAndNearbyServices() {
+        XCTAssertTrue(PrivacyCopy.location.contains("geocoding"))
+        XCTAssertTrue(PrivacyCopy.onboardingLocation.contains("geocoding"))
+        XCTAssertTrue(PrivacyCopy.storedData.contains("send your location"))
+    }
+
+    func testPublishedDocumentsMakeNoProhibitedAbsoluteClaim() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let files = ["README.md", "docs/PRIVACY-POLICY.md", "docs/rahmah-privacy.html",
+                     "docs/PRODUCTION-CHECKLIST.md", "project.yml"]
+
+        var scanned = 0
+        for file in files {
+            guard let raw = try? String(contentsOf: root.appendingPathComponent(file), encoding: .utf8) else { continue }
+            scanned += 1
+            let flat = Self.normalised(raw)
+            for phrase in Self.prohibitedAbsolutes {
+                XCTAssertFalse(flat.contains(phrase), "\"\(phrase)\" in \(file)")
+            }
+        }
+        if scanned == 0 { throw XCTSkip("Repository documents are not readable from the test host") }
+    }
+
+    func testThePolicyDocumentsStillDisclosePerRequestLocationFlows() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+        for file in ["docs/PRIVACY-POLICY.md", "docs/rahmah-privacy.html"] {
+            guard let raw = try? String(contentsOf: root.appendingPathComponent(file), encoding: .utf8) else {
+                throw XCTSkip("\(file) is not readable from the test host")
+            }
+            let flat = Self.normalised(raw)
+            XCTAssertTrue(flat.contains("overpass"), file)
+            XCTAssertTrue(flat.contains("geocod"), file)
+        }
     }
 
     func testOpenStreetMapAttributionLinksToTheCopyrightPage() {

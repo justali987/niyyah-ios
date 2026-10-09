@@ -34,7 +34,7 @@ struct TodayView: View {
     private func startNearbySearch() {
         Task {
             await nearby.search(
-                coordinate: { try await model.location.currentCoordinate() },
+                fix: { try await model.location.nearbySearchFix() },
                 service: MusallaPrayerSpaceProvider(),
                 routing: MapKitWalkingRouteProvider()
             )
@@ -98,10 +98,12 @@ struct TodayView: View {
                             PrayerOpportunityCard(
                                 state: nearby.displayState,
                                 expiry: nearby.expiryNotice,
+                                authorization: model.location.authorizationStatus,
                                 opportunity: opportunity,
                                 walkingMinutes: opportunity.facts?.walkingMinutes,
                                 onSearch: startNearbySearch,
-                                onOpenDetail: { showsNearbyDetail = true }
+                                onOpenDetail: { showsNearbyDetail = true },
+                                onRequestPermission: { model.location.requestPermissionForNearbySearch() }
                             )
                         }
                         .padding(.top, Spacing.lg)
@@ -147,6 +149,12 @@ struct TodayView: View {
             }
             .background(NiyyahColor.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            // Results on this screen are re-checked against where the phone is, every thirty
+            // seconds, for as long as they are held and Today is showing. Without it they would
+            // stay up while someone drove away, until the time limit.
+            .task(id: nearby.provenance) {
+                await nearby.monitorMovement(position: { try await model.location.currentFix() })
+            }
             // Deliberately unchanged: pull-to-refresh refreshes prayer times and the ordinary
             // location flow. It does not search for prayer spaces, because a gesture people make
             // absent-mindedly must not become an Overpass call.

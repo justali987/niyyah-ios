@@ -91,7 +91,7 @@ final class AppModel {
         // Coming back to the app is when someone has most likely moved. Separate from the Home fix
         // above: this reads the isolated device position and can only drop nearby results.
         Task {
-            await nearbyPrayerSpaces.revalidate(position: { try await self.location.currentCoordinate() })
+            await nearbyPrayerSpaces.revalidate(position: { try await self.location.currentFix() })
         }
         await rescheduleNotifications()
         await refreshLiveActivity()

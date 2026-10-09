@@ -21,3 +21,15 @@ enum NearbySearchDisclosure {
     /// For the iOS location permission prompt. Covers every use, not only nearby search.
     static let permissionPrompt = "Rahmah uses your location to calculate prayer times and the Qibla direction on your device. To show your city's name, iOS sends your coordinates to Apple's geocoding service. If you search for places to pray nearby, your coordinates are also sent to the OpenStreetMap Overpass service and to Apple Maps."
 }
+
+/// The in-app privacy statements that mention where data goes, kept as values so a test can hold
+/// them to the same rule as the published policy: no absolute claim that a flow the app actually
+/// has does not exist. Anything about "your data staying put" says which data.
+enum PrivacyCopy {
+
+    static let storedData = "Your prayer logs, reflections and settings are stored locally with SwiftData and are never uploaded. There is no Rahmah account and no Rahmah server. The few network features are listed below, including the ones that send your location."
+
+    static let location = "Your location powers prayer times and the Qibla, and the calculations happen on your device. To show your city's name, iOS asks Apple's geocoding service to turn the coordinates into a place — that request goes to Apple, not to us, and Rahmah keeps no copy. If you search for a city instead of using GPS, your phone's location isn't used for that, though Apple's geocoding service receives the city name you type. Nearby search is separate, and is described below."
+
+    static let onboardingLocation = "Rahmah uses your location to calculate accurate prayer times and the Qibla direction on your device. To show your city's name, iOS sends your coordinates to Apple's geocoding service. Rahmah has no server."
+}

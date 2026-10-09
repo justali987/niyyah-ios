@@ -7,13 +7,13 @@ struct PrivacyView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 privacyPoint("iphone", "Your prayer data stays on your device",
-                             "Your prayer logs, reflections and settings are stored locally with SwiftData. There is no Rahmah account and no server — nothing is uploaded.")
+                             LocalizedStringKey(PrivacyCopy.storedData))
                 // This used to claim location was "never sent anywhere", which was not true: turning
                 // a coordinate into a place name uses CLGeocoder, and that is a network call to
                 // Apple. Rahmah never receives or stores it, but the claim as written was false —
                 // and a privacy-first app in this category cannot afford an inaccurate privacy claim.
                 privacyPoint("location", "Location is used, never stored by us",
-                             "Your location powers prayer times and the Qibla, and the calculations happen on your device. To show your city's name, iOS asks Apple's geocoding service to turn the coordinates into a place — that request goes to Apple, not to us, and Rahmah keeps no copy. Search for a city instead and no location leaves your phone at all.")
+                             LocalizedStringKey(PrivacyCopy.location))
                 privacyPoint("rectangle.stack", "Widgets read a shared copy",
                              "Home and Lock Screen widgets read your location and settings from a private App Group container on your device, so they can show the same times.")
                 privacyPoint("checkmark.seal", "Tracking is yours to switch off",

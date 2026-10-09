@@ -90,10 +90,11 @@ struct PrayerIntelligenceView: View {
         .navigationTitle("Prayer Assistant")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.prayerTimes.refresh() }
-        // Opening this screen is a good moment to ask whether results found earlier are still about
-        // where the person is. Only reads the isolated device position, and only if results exist.
-        .task {
-            await nearby.revalidate(position: { try await model.location.currentCoordinate() })
+        // Checks, now and then every thirty seconds, that results found earlier are still about where
+        // the person is — for as long as this screen is open and has results. Only reads the
+        // isolated device position. Restarts for each new search, and ends when the results do.
+        .task(id: nearby.provenance) {
+            await nearby.monitorMovement(position: { try await model.location.currentFix() })
         }
     }
 
@@ -408,7 +409,7 @@ struct PrayerIntelligenceView: View {
     private func startSearch() {
         Task {
             await nearby.search(
-                coordinate: { try await model.location.currentCoordinate() },
+                fix: { try await model.location.nearbySearchFix() },
                 service: MusallaPrayerSpaceProvider(),
                 routing: MapKitWalkingRouteProvider()
             )

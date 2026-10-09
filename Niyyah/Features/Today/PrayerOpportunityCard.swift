@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 
 /// Today's summary of whether there is somewhere to pray within reach.
 ///
@@ -22,11 +23,17 @@ struct PrayerOpportunityCard: View {
     /// Set when results that were here have been dropped for being out of date, so the prompt can say
     /// why it is back.
     var expiry: ResultExpiry? = nil
+    /// Location authorisation, which decides what a "needs your location" failure offers: asking,
+    /// or somewhere to go when asking is no longer possible.
+    var authorization: CLAuthorizationStatus = .notDetermined
     let opportunity: PrayerOpportunity
     /// Walking time for the place the opportunity chose, when there is one.
     let walkingMinutes: Int?
     let onSearch: () -> Void
     let onOpenDetail: () -> Void
+    /// Asks for location permission for nearby search only. Must not be the ordinary permission
+    /// request, whose answer would also set Home.
+    var onRequestPermission: () -> Void = {}
 
     var body: some View {
         NiyyahCard {
@@ -71,7 +78,18 @@ struct PrayerOpportunityCard: View {
                         .font(NiyyahFont.cardTitle)
                         .foregroundStyle(NiyyahColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    searchAgain
+                    switch failure.action(authorization: authorization) {
+                    case .requestPermission:
+                        Button("Allow location", action: onRequestPermission)
+                            .buttonStyle(SecondaryButtonStyle())
+                            .padding(.top, Spacing.xxs)
+                    case .openPrayerAssistant:
+                        Button("Open Prayer Assistant", action: onOpenDetail)
+                            .buttonStyle(SecondaryButtonStyle())
+                            .padding(.top, Spacing.xxs)
+                    case .searchAgain:
+                        searchAgain
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

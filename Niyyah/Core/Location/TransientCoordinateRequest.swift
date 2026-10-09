@@ -14,6 +14,17 @@ enum DeviceLocationError: Error, Equatable {
     case cancelled
 }
 
+/// A physical device position together with how sure Core Location was of it.
+///
+/// The accuracy travels with the coordinate because two positions can only be compared honestly
+/// when each one's uncertainty is known: a phone that has not moved can report centres hundreds of
+/// metres apart if both fixes were indoor Wi-Fi ones.
+struct DeviceFix: Equatable, Sendable {
+    let coordinates: Coordinates
+    /// Horizontal accuracy radius in metres, as Core Location reported it. Always non-negative.
+    let horizontalAccuracy: Double
+}
+
 /// One shot at "where is the phone right now", and nothing else.
 ///
 /// This object exists so that the side effects of the ordinary location flow are **structurally
@@ -88,7 +99,7 @@ final class TransientCoordinateRequest: NSObject, CLLocationManagerDelegate {
     nonisolated static let maximumFixAge: TimeInterval = 30
 
     private var manager: CLLocationManager?
-    private var continuation: CheckedContinuation<Coordinates, Error>?
+    private var continuation: CheckedContinuation<DeviceFix, Error>?
     private var timeoutTask: Task<Void, Never>?
 
     // MARK: - What counts as a usable fix
@@ -116,19 +127,27 @@ final class TransientCoordinateRequest: NSObject, CLLocationManagerDelegate {
     /// manually chosen city, a travel location and Home live in `SettingsStore` and have no route
     /// into Core Location at all, so there is nothing here that could quietly substitute one.
     nonisolated static func usableCoordinate(from location: CLLocation?) -> Coordinates? {
+        usableFix(from: location)?.coordinates
+    }
+
+    /// The same rule as `usableCoordinate`, keeping the accuracy the position came with.
+    nonisolated static func usableFix(from location: CLLocation?) -> DeviceFix? {
         guard let location else { return nil }
         let age = -location.timestamp.timeIntervalSinceNow
         guard isUsable(location.coordinate,
                        horizontalAccuracy: location.horizontalAccuracy,
                        age: age)
         else { return nil }
-        return Coordinates(location.coordinate)
+        return DeviceFix(
+            coordinates: Coordinates(location.coordinate),
+            horizontalAccuracy: location.horizontalAccuracy
+        )
     }
 
     /// The single completion path. Every outcome goes through here, and the `continuation` being
     /// nilled first is what makes a second call a no-op — so a late delegate callback arriving after
     /// a timeout, or a success followed by an error, cannot resume twice.
-    private func finish(_ result: Result<Coordinates, Error>) {
+    private func finish(_ result: Result<DeviceFix, Error>) {
         guard let pending = continuation else { return }
         continuation = nil
 
@@ -145,6 +164,11 @@ final class TransientCoordinateRequest: NSObject, CLLocationManagerDelegate {
     /// Requests one fix. Never prompts: an unauthorised call fails immediately, because the decision
     /// about whether to ask belongs to the screen that can explain why it is asking.
     func coordinate() async throws -> Coordinates {
+        try await fix().coordinates
+    }
+
+    /// `coordinate()`, with the accuracy of the fix it returns.
+    func fix() async throws -> DeviceFix {
         let probe = CLLocationManager()
         let status = probe.authorizationStatus
         guard status == .authorizedWhenInUse || status == .authorizedAlways else {
@@ -159,12 +183,12 @@ final class TransientCoordinateRequest: NSObject, CLLocationManagerDelegate {
         // location flow had just obtained a device fix, which the screen was showing, while this
         // request sat waiting for a new one and gave up. The same `probe` is reused rather than
         // creating a second manager, so this costs nothing.
-        if let cached = Self.usableCoordinate(from: probe.location) {
+        if let cached = Self.usableFix(from: probe.location) {
             return cached
         }
 
         return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Coordinates, Error>) in
+            try await withCheckedThrowingContinuation { (c: CheckedContinuation<DeviceFix, Error>) in
                 continuation = c
 
                 let manager = CLLocationManager()
@@ -207,7 +231,10 @@ final class TransientCoordinateRequest: NSObject, CLLocationManagerDelegate {
                 .min { $0.accuracy < $1.accuracy }
 
             if let usable {
-                self.finish(.success(Coordinates(usable.coordinate)))
+                self.finish(.success(DeviceFix(
+                    coordinates: Coordinates(usable.coordinate),
+                    horizontalAccuracy: usable.accuracy
+                )))
             } else {
                 self.finish(.failure(DeviceLocationError.unavailable))
             }
