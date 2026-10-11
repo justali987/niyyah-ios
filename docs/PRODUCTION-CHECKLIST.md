@@ -48,8 +48,8 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
   - `fetch-signing-files` only accepts one bundle id per call, not both at once (`codemagic.yaml`).
   - App Store Connect rejected the upload with error 90474 ("must support all orientations for iPad multitasking") even though Niyyah is iPhone-only — caused by the widget extension being iPad-Home-Screen-eligible regardless of `TARGETED_DEVICE_FAMILY`. Fixed with an iPad-only `UISupportedInterfaceOrientations~ipad` key (all 4 orientations) that doesn't touch the iPhone runtime's portrait lock.
   - **First signed build uploaded to TestFlight successfully.** This is the first time Niyyah has run as a real compiled app anywhere, on any hardware.
-- 🟡 Add a **Privacy Manifest** (`PrivacyInfo.xcprivacy`) — Niyyah collects no data, but the manifest and any "required reason" API declarations (e.g. `UserDefaults`) should be present for App Review.
-- 🟡 App Store metadata: screenshots (light/dark, en/ar), description, keywords, privacy "nutrition label" (No Data Collected), age rating.
+- 🟡 Add a **Privacy Manifest** (`PrivacyInfo.xcprivacy`) — Niyyah has no server and receives no data itself, but coordinates do go to third-party services for geocoding, nearby search and walking routes, and how those flows are declared is an open release blocker (§10b). The manifest and any "required reason" API declarations (e.g. `UserDefaults`) should be present for App Review.
+- 🟡 App Store metadata: screenshots (light/dark, en/ar), description, keywords, privacy "nutrition label" (**do not answer "No Data Collected" until the privacy determination in §10b is made**), age rating.
 
 ## 6. Notifications — 🟡
 
@@ -92,6 +92,51 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
   Athan app found competitors already claim or ship both. Execution quality and content-sourcing rigor
   (every hadith/dhikr cited, authenticity grading disclosed) are the more defensible differentiators.
 
+## 10b. Deferred, known, and deliberately not fixed for v1
+
+**JRN-LOC-01 — Journey's nearby search uses the configured prayer location, not the device's.**
+
+The Journey tab's prayer-space finder (`MusallaFinderView`) takes its search origin from the location
+prayer times are calculated for, which may be a city chosen by hand or a travel location. Prayer
+Assistant does not have this problem: it was built around a transient physical-device coordinate
+(`TransientCoordinateRequest`) specifically to avoid it, and will not fall back to the configured
+place under any circumstance.
+
+Deferred rather than fixed because the fix belongs with Journey, and changing it during unrelated
+consolidation is how a working screen breaks quietly. The user-visible consequence is bounded: someone
+who has set a city by hand and is standing somewhere else sees that city's mosques under Journey.
+Prayer Assistant and Today are unaffected.
+
+**Post-launch.** Revisit by pointing Journey at `LocationService.currentCoordinate()`, the same
+transient path Prayer Assistant already uses.
+
+**Prayer Space Network — Foursquare seed and CloudKit store.**
+
+The Milestone 6A architecture ships dormant and is intended to stay that way for v1: the schema,
+repository, provider and seed normaliser all exist and are tested, and nothing constructs any of them.
+There is no iCloud entitlement, no CloudKit container, no production seed and no Foursquare runtime
+dependency. Activating it is a post-launch project requiring Apple-portal setup and current Foursquare
+dataset access, both of which are outside this release.
+
+**RELEASE BLOCKER — privacy determination for coordinates sent to Overpass, Apple Maps (MapKit) and Apple's geocoder.**
+
+Nearby search sends the phone's coordinates to the OpenStreetMap Overpass service and, for walking
+routes, to Apple Maps; showing a city name sends coordinates (or a typed city name) to Apple's
+geocoder. The in-app and published privacy text now says so, and no longer claims that nothing is
+collected or processed. Whether this counts as "data collection" for the App Store privacy label and
+`PrivacyInfo.xcprivacy` has **not** been decided. It needs a human privacy/legal determination, and
+nobody (agent or otherwise) should fill in either answer before then. Until it is made, the
+manifest's collected-data list is left as it was and is marked pending in its own comment, and the
+"No Data Collected" label in §5 must not be submitted. When the determination is made, the App Store
+answers, both manifests (`Niyyah/PrivacyInfo.xcprivacy`, `NiyyahWidgets/PrivacyInfo.xcprivacy` if
+affected), `docs/PRIVACY-POLICY.md`, `docs/rahmah-privacy.html`, the in-app Privacy screen and this
+checklist must all be made to agree with it.
+
+Separately, and independent of Prayer Intelligence: once location is authorised for prayer times,
+every launch and foreground takes a fix and adopts it as Home, which replaces a manually chosen city
+(travel is respected). Prayer Assistant no longer triggers or enables that flow, but the flow itself
+is unchanged and needs a product decision about whether a chosen city should survive it.
+
 ## 11. Nice-to-have, deliberately out of MVP scope
 
 - iCloud sync of logs/reflections (currently local-only by design; would need a privacy decision).
@@ -107,6 +152,8 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
 **Ship-ready as an engineering foundation:** architecture, design system, Today/Qibla/Journey/More,
 onboarding, widgets, intents, tests, CI, plus a companion layer (Quran reader, Zakat calculator, Tasbih
 counter, 99 Names/foundations primer, nearby mosque/musalla finder) and a sourced hadith/adhkar library.
-**Blocking for public release:** independent verification of prayer-time accuracy (§1), a qualified
+**Blocking for public release:** the privacy determination for coordinates sent to Overpass, Apple Maps
+and Apple's geocoder (§10b) — App Store privacy answers, manifests and published/in-app policy must match
+it —, independent verification of prayer-time accuracy (§1), a qualified
 Islamic-content review (§2) — now covering the expanded content too — proper licensing for the bundled
 athan audio clips (still using unlicensed test clips), and signing/store setup (§5).

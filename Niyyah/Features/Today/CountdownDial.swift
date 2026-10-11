@@ -46,7 +46,10 @@ struct CountdownDial: View {
             progressDot(progress: snapshot.progress)
 
             VStack(spacing: 0) {
-                Text("NEXT PRAYER")
+                // Sunrise is a marker, not one of the five, so it is not announced as a prayer.
+                // The marker itself is neither skipped nor recomputed — only the word above it
+                // changes, using the engine's own `isSalah`.
+                Text(next.prayer.isSalah ? "NEXT PRAYER" : "UPCOMING")
                     .font(.system(size: 11, weight: .bold))
                     .tracking(1.2)
                     .foregroundStyle(NiyyahColor.textTertiary)

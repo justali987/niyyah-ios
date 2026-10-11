@@ -16,9 +16,36 @@ import SwiftData
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @State private var activeSheet: TodaySheet?
+    @State private var showsNearbyDetail = false
 
     private var settings: SettingsStore { model.settings }
     private var provider: PrayerTimesProvider { model.prayerTimes }
+
+    /// The app-wide search, shared with Prayer Assistant. Today holds no instance of its own, so a
+    /// result found here is the one that screen shows, and neither searches twice.
+    private var nearby: NearbyPrayerSpacesModel { model.nearbyPrayerSpaces }
+
+    /// What the movement monitor is running for: restarted when either changes.
+    private struct NearbyMonitoring: Equatable {
+        let enabled: Bool
+        let provenance: SearchProvenance?
+    }
+
+    /// The only thing in Today that reaches Overpass, and it runs on a tap.
+    ///
+    /// Not called from `onAppear`, not from `refreshable`, not from a timer. Today opens several
+    /// times a day and a free public API does not deserve a request each time, nor does the battery.
+    /// The origin is the phone's own coordinate, exactly as on Prayer Assistant — there is no
+    /// fallback to the configured prayer city.
+    private func startNearbySearch() {
+        Task {
+            await nearby.search(
+                fix: { try await model.location.nearbySearchFix() },
+                service: MusallaPrayerSpaceProvider(),
+                routing: MapKitWalkingRouteProvider()
+            )
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -58,6 +85,34 @@ struct TodayView: View {
 
                     if usingPlaceholderLocation {
                         setLocationCard.padding(.top, Spacing.lg)
+                    }
+
+                    // Prayer Intelligence, summarised. Above Prepare/Remembrance because it answers
+                    // a question about the prayer that is coming, and below the dial and band
+                    // because those already said which prayer and when — this adds *where*, and
+                    // must not repeat them.
+                    //
+                    // Gated on the one flag the whole feature hangs off. Off, Today renders exactly
+                    // as it did before.
+                    if settings.prayerIntelligencePreferences.isEnabled {
+                        TimelineView(.everyMinute) { context in
+                            let summary = PrayerAssistantSummary(
+                                snapshot: provider.snapshot(at: context.date)
+                            )
+                            let opportunity = nearby.opportunity(for: summary, now: context.date)
+
+                            PrayerOpportunityCard(
+                                state: nearby.displayState,
+                                expiry: nearby.expiryNotice,
+                                authorization: model.location.authorizationStatus,
+                                opportunity: opportunity,
+                                walkingMinutes: opportunity.facts?.walkingMinutes,
+                                onSearch: startNearbySearch,
+                                onOpenDetail: { showsNearbyDetail = true },
+                                onRequestPermission: { model.location.requestPermissionForNearbySearch() }
+                            )
+                        }
+                        .padding(.top, Spacing.lg)
                     }
 
                     // One card slot, always occupied. Prepare owns it in the half-hour before a
@@ -100,9 +155,23 @@ struct TodayView: View {
             }
             .background(NiyyahColor.canvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            // Results on this screen are re-checked against where the phone is, every thirty
+            // seconds, for as long as they are held, Today is showing and the feature is on. Without
+            // it they would stay up while someone drove away, until the time limit. Switching the
+            // feature off restarts this task, which then drops the results and reads no position.
+            .task(id: NearbyMonitoring(enabled: settings.prayerIntelligencePreferences.isEnabled,
+                                       provenance: nearby.provenance)) {
+                await nearby.monitorMovement(position: { try await model.location.currentFix() })
+            }
+            // Deliberately unchanged: pull-to-refresh refreshes prayer times and the ordinary
+            // location flow. It does not search for prayer spaces, because a gesture people make
+            // absent-mindedly must not become an Overpass call.
             .refreshable {
                 model.location.startIfAuthorized()
                 provider.refresh()
+            }
+            .navigationDestination(isPresented: $showsNearbyDetail) {
+                PrayerIntelligenceView()
             }
         }
         .sheet(item: $activeSheet) { sheet in

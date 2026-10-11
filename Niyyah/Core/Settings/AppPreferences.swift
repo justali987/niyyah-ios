@@ -112,6 +112,9 @@ struct PersistedSettings: Codable, Equatable {
     var family: FamilyPreferences
     /// How the Quran reader presents itself — text size, script, and whether the translation shows.
     var quran: QuranPreferences
+    /// Prayer Intelligence. On by default; a stored `false` is preserved. See
+    /// `PrayerIntelligencePreferences`.
+    var prayerIntelligence: PrayerIntelligencePreferences
 
     /// Custom decoding so settings JSON persisted before newer fields existed still loads instead of
     /// failing the whole decode (which would silently reset every setting to default — see the
@@ -137,6 +140,9 @@ struct PersistedSettings: Codable, Equatable {
         playAthanDuringFocus = try c.decodeIfPresent(Bool.self, forKey: .playAthanDuringFocus) ?? false
         family = try c.decodeIfPresent(FamilyPreferences.self, forKey: .family) ?? FamilyPreferences()
         quran = try c.decodeIfPresent(QuranPreferences.self, forKey: .quran) ?? QuranPreferences()
+        prayerIntelligence = try c.decodeIfPresent(
+            PrayerIntelligencePreferences.self, forKey: .prayerIntelligence
+        ) ?? PrayerIntelligencePreferences()
     }
 
     init(
@@ -156,7 +162,8 @@ struct PersistedSettings: Codable, Equatable {
         hadithOfDayEnabled: Bool = true,
         playAthanDuringFocus: Bool = false,
         family: FamilyPreferences = FamilyPreferences(),
-        quran: QuranPreferences = QuranPreferences()
+        quran: QuranPreferences = QuranPreferences(),
+        prayerIntelligence: PrayerIntelligencePreferences = PrayerIntelligencePreferences()
     ) {
         self.prayer = prayer
         self.notifications = notifications
@@ -175,6 +182,7 @@ struct PersistedSettings: Codable, Equatable {
         self.playAthanDuringFocus = playAthanDuringFocus
         self.family = family
         self.quran = quran
+        self.prayerIntelligence = prayerIntelligence
     }
 
     static let `default` = PersistedSettings(

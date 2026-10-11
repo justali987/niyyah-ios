@@ -26,6 +26,18 @@ final class AppModel {
     let clipNarrator = ClipNarrator()
     let prayerTimes: PrayerTimesProvider
 
+    /// One nearby-prayer-space search, shared by Today's summary card and the full Prayer Assistant.
+    ///
+    /// Lives here rather than as `@State` on either screen so that a search happens once. Two
+    /// instances would mean tapping "Find places nearby" on Today and then opening Prayer Assistant
+    /// fires a second Overpass call for the same question, from the same spot, seconds apart — which
+    /// is both wasteful and exactly the kind of traffic a free public API throttles.
+    ///
+    /// Holding it does nothing on its own. Nothing here searches on launch, on appear, on foreground
+    /// or on a timer; the model sits `.idle` until somebody presses a button, and the result then
+    /// stays for the session so moving between the two screens costs nothing.
+    let nearbyPrayerSpaces = NearbyPrayerSpacesModel()
+
     /// Set once the SwiftData context exists (in `bootstrap`).
     private(set) var journal: JournalStore?
 
@@ -38,6 +50,7 @@ final class AppModel {
 
     init() {
         prayerTimes = PrayerTimesProvider(settings: settings)
+        Self.connectNearbyFeature(settings: settings, model: nearbyPrayerSpaces)
 
         // When a fresh GPS fix resolves, adopt it as home (unless travelling) and refresh everything.
         location.onResolvedSnapshot = { [weak self] snapshot in
@@ -50,6 +63,16 @@ final class AppModel {
                     await self.refreshLiveActivity()
                 }
             }
+        }
+    }
+
+    /// Makes the "Nearby prayer spaces" setting govern the nearby model: it is consulted before every
+    /// search and position read, and flipping it off clears what the model holds at that moment.
+    /// Static and taking both objects so a test can exercise exactly what the app runs.
+    static func connectNearbyFeature(settings: SettingsStore, model: NearbyPrayerSpacesModel) {
+        model.isFeatureEnabled = { [unowned settings] in settings.prayerIntelligencePreferences.isEnabled }
+        settings.onPrayerIntelligenceEnabledChange = { [unowned model] isEnabled in
+            model.featureEnabledChanged(to: isEnabled)
         }
     }
 
@@ -76,6 +99,11 @@ final class AppModel {
         location.startIfAuthorized()
         prayerTimes.refresh()
         consumePendingCommand()
+        // Coming back to the app is when someone has most likely moved. Separate from the Home fix
+        // above: this reads the isolated device position and can only drop nearby results.
+        Task {
+            await nearbyPrayerSpaces.revalidate(position: { try await self.location.currentFix() })
+        }
         await rescheduleNotifications()
         await refreshLiveActivity()
     }

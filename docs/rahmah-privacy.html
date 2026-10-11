@@ -57,21 +57,27 @@
   </svg>
 
   <h1>Privacy Policy — Rahmah</h1>
-  <p class="updated">Last updated: 11 August 2026</p>
+  <p class="updated">Last updated: 7 October 2026</p>
 
   <p>Rahmah is a prayer companion for iPhone: prayer times, Qibla direction, Quran,
   supplications, and a section of narrated clips for children.</p>
 
-  <p class="lede">Rahmah has no account, no server of its own, and collects no personal data.</p>
+  <p class="lede">Rahmah has no account and no server of its own, and does not itself receive your personal data. Location is one of the few places the app talks to someone else's service on your behalf; see below.</p>
 
   <p>This policy explains that in detail, including the few cases where the app talks
   to someone else's service on your behalf.</p>
 
-  <h2>What we collect</h2>
-  <p>Nothing.</p>
-  <p>There is no sign-up, no login, no email address, no analytics, no advertising,
-  and no third-party tracking of any kind. We operate no server that receives your
-  information, so there is no database of users to leak, sell, or hand over.</p>
+  <h2>What Rahmah receives, and what your phone sends elsewhere</h2>
+  <p>Rahmah itself receives nothing from you. There is no sign-up, no login, no email
+  address, no analytics, no advertising, and no third-party tracking of any kind.
+  We operate no server that receives your information, so there is no database of
+  users to leak, sell, or hand over.</p>
+  <p>Some features do send information from your phone directly to other companies'
+  services: your coordinates (to Apple, and, if you search for places to pray
+  nearby, to OpenStreetMap's Overpass service and to Apple Maps), a typed city name
+  (to Apple), and the number of a Quran surah you open. They are all listed below.
+  Those services' own privacy policies govern what they do with it; Rahmah does not
+  receive it and does not control it.</p>
 
   <h2>What stays on your device</h2>
   <p>All of the following is stored only on your iPhone, and is deleted when you
@@ -85,8 +91,9 @@
   </ul>
   <p>Your prayer logs and reflections are stored using Apple's on-device database
   (SwiftData). Settings are stored in a private container shared between the app and
-  its Home Screen widgets, so the widgets can show the same times. None of it is
-  uploaded anywhere.</p>
+  its Home Screen widgets, so the widgets can show the same times. Rahmah does not
+  upload any of this stored data. Your location is also used live for the lookups
+  described under Location below.</p>
   <p>You can delete your prayer history at any time from <strong>More → Privacy →
   Delete prayer history</strong>, and you can turn prayer logging off entirely —
   times, Qibla and reminders keep working without it.</p>
@@ -101,14 +108,29 @@
     coordinates to Apple. That request is between your iPhone and Apple, governed by
     <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple's Privacy Policy</a>.
     Rahmah never receives or stores the result beyond the city name shown on screen.</li>
-    <li><strong>You can avoid it entirely.</strong> Search for your city by name
-    instead of using GPS, and no location leaves your phone.</li>
+    <li><strong>You can avoid the location lookup for prayer times.</strong> Search for
+    your city by name instead of using GPS. Your phone's location is then not used
+    for that purpose, though Apple's geocoding service receives the city name you
+    type. This applies only to setting up prayer times; nearby search, below, is
+    separate.</li>
+  </ol>
+  <p>Searching for places to pray nearby is a third case, and only happens when you
+  press a search button:</p>
+  <ol start="3">
+    <li><strong>Nearby search sends your coordinates to two services.</strong> Your
+    phone's current coordinates go to the OpenStreetMap Overpass API to find mapped
+    mosques and prayer rooms. To work out walking times, your coordinates and the
+    coordinates of up to five of those places go to Apple Maps. Like any internet
+    request, these reveal your device's network address to the service. Rahmah does
+    not receive them and does not control what those services keep; see their own
+    privacy policies. Results show "Map data © OpenStreetMap contributors".</li>
   </ol>
   <p>We never transmit your location to any server of ours, because we do not have one.</p>
 
   <h2>When the app contacts other services</h2>
-  <p>Rahmah works offline apart from two optional features. Neither sends any
-  identifier, account, or personal information — there is nothing to send.</p>
+  <p>Rahmah works offline apart from a few optional features. None of them sends a
+  Rahmah account or identifier — there is none — but nearby search does send your
+  coordinates, as described above.</p>
   <table>
     <tr><th>Feature</th><th>Service</th><th>What is sent</th></tr>
     <tr>
@@ -124,11 +146,16 @@
     <tr>
       <td>Nearby prayer spaces</td>
       <td><a href="https://overpass-api.de" rel="noopener">OpenStreetMap Overpass API</a></td>
-      <td>Your approximate coordinates, to find mosques nearby</td>
+      <td>Your current coordinates, to find mosques nearby</td>
+    </tr>
+    <tr>
+      <td>Walking times to nearby prayer spaces</td>
+      <td>Apple Maps (MapKit)</td>
+      <td>Your current coordinates and those of up to five nearby places</td>
     </tr>
   </table>
-  <p>If you never open the Quran tab or the prayer-space finder, the app makes no
-  network requests at all beyond the geocoding described above.</p>
+  <p>If you never open the Quran tab or search for nearby prayer spaces, the app makes
+  no network requests beyond the lookups described above.</p>
 
   <h2>Children</h2>
   <p>Rahmah includes a Family section with short narrated clips for children. It is
@@ -136,7 +163,7 @@
   <ul>
     <li>No advertising, ever</li>
     <li>No autoplay into recommended content, and no algorithmic feed</li>
-    <li>No data collected about the child, and no account</li>
+    <li>Rahmah receives no data about the child, and there is no account</li>
     <li>No web browsing, links out, or user-generated content</li>
     <li>Access is behind a grown-up question, with a daily time limit a parent sets</li>
   </ul>
@@ -148,14 +175,18 @@
   and no notification passes through us.</p>
 
   <h2>Your rights</h2>
-  <p>Because we hold no data about you, there is nothing for us to disclose, correct,
-  export, or erase on request. Deleting the app removes everything Rahmah stored.</p>
-  <p>If you are covered by the GDPR, UK GDPR, CCPA, or the UAE's data protection law,
-  the practical effect is the same: we are not processing your personal data.</p>
+  <p>Rahmah operates no server and holds no data about you, so there is nothing on our
+  side to disclose, correct, export, or erase on request. Deleting the app removes
+  everything Rahmah stored on your phone.</p>
+  <p>Information your phone sends to Apple, OpenStreetMap or alquran.cloud, as listed
+  above, is held by them and not by Rahmah. If you are covered by the GDPR, UK GDPR,
+  CCPA, or the UAE's data protection law and want to exercise rights over that
+  information, contact those services.</p>
 
   <h2>Third-party components</h2>
   <p>Rahmah uses the open-source Lottie library to display animations. It is bundled
-  into the app, runs entirely on your device, and sends nothing anywhere.</p>
+  into the app and the animations ship inside it; Rahmah does not load them over the
+  network.</p>
 
   <h2>Changes</h2>
   <p>If this policy changes, the date at the top changes with it, and the updated

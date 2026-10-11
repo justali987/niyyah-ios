@@ -92,6 +92,27 @@ struct MoreView: View {
                     Text("Narrated clips for children. Behind a grown-up question, with a daily limit you set.")
                 }
 
+                // An ordinary preference now, worded as one, sitting beside the other things a person
+                // can decide to see or not see. It reads as a product choice because it is one: some
+                // people will not want a card asking about nearby mosques on their home screen.
+                //
+                // The second route into Prayer Assistant that used to live here is gone. Today owns
+                // discovery and its card carries "See nearby places" through to the same screen, so a
+                // duplicate entry buried under More was one path too many — and the only one a user
+                // had to go looking for.
+                //
+                // The toggle itself stays rather than being hidden. It is still the feature's single
+                // gate and still the rollback: off, nothing appears on Today, and the detail screen is
+                // unreachable. Hiding it would also strand anyone who had already switched it off,
+                // with no way back.
+                Section {
+                    Toggle(isOn: $settings.prayerIntelligencePreferences.isEnabled) {
+                        Label("Nearby prayer spaces", systemImage: "location.magnifyingglass")
+                    }
+                } footer: {
+                    Text("Shows a card on Today that can find mosques and prayer rooms around you, with how long they take to walk to. Nothing is searched until you ask.")
+                }
+
                 Section("Appearance") {
                     Picker(selection: $settings.language) {
                         ForEach(AppLanguage.allCases) { Text($0.displayName).tag($0) }

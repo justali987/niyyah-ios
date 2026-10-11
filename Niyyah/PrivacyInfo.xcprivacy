@@ -9,13 +9,18 @@
   time, free disk space, active keyboard) is genuinely unused — verified by
   searching the source, not assumed.
 
-  The collected-data list is empty because the app really does collect nothing:
-  no account, no analytics, no third-party trackers, and prayer logs and
-  reflections never leave the device. The two network calls it makes (the Quran
-  text/audio from alquran.cloud, and nearby prayer spaces from the OpenStreetMap
-  Overpass API) send no identifier and no personal data — a surah number and a
-  coordinate respectively — so neither is "data collection" in Apple's sense.
-  Both are disclosed in the app's own Privacy screen.
+  PENDING HUMAN DETERMINATION (release blocker, docs/PRODUCTION-CHECKLIST.md section 10b):
+  the collected-data list below is empty only because the classification of the coordinate
+  flows described below has not been decided. It is not a finding that nothing is collected.
+  Rahmah has no account, no analytics, no third-party trackers, and prayer logs and
+  reflections never leave the device. Its network calls are the Quran text/audio
+  from alquran.cloud (a surah number), nearby prayer spaces from the OpenStreetMap
+  Overpass API (the phone's coordinates), and walking routes from Apple's MapKit
+  (the phone's coordinates and up to five destination coordinates). No Rahmah
+  account or identifier is attached to any of them. Whether sending coordinates to
+  those services counts as "data collection" for the App Store privacy label and
+  this manifest has not been determined and needs a human decision; the list below
+  has not been changed. All of it is disclosed in the app's own Privacy screen.
 
   NSPrivacyTracking is false: nothing here is linked to third-party data for
   advertising, and there are no tracking domains to list.

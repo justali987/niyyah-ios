@@ -85,7 +85,7 @@ struct OnboardingView: View {
         stepScaffold(
             symbol: "location.circle",
             title: "Where are you?",
-            message: "Rahmah uses your location to calculate accurate prayer times and the Qibla direction. It never leaves your device."
+            message: LocalizedStringKey(PrivacyCopy.onboardingLocation)
         ) {
             VStack(spacing: Spacing.sm) {
                 if let home = model.settings.home {
