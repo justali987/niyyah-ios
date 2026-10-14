@@ -9,9 +9,10 @@ import AVFoundation
 /// with its own short sound regardless. This mirrors the same "no push server, foreground-only" honest
 /// limitation already documented for the Live Activity.
 ///
-/// Looks for a bundled `athan.mp3` resource; if it isn't present (not yet added to the project),
-/// `hasBundledAudio` is `false` and `checkAndPlay` is a no-op — the scheduling/dedup machinery works
-/// standalone so the audio file can be dropped in later without any other code changes.
+/// Asks `AthanAudio` for the bundled recitation; if none is present, `hasBundledAudio` is `false` and
+/// `checkAndPlay` is a no-op — the scheduling/dedup machinery works standalone, so a licensed file can
+/// be dropped in later without any other code changes. More hides its athan controls in that state,
+/// so the toggle is never offered for an athan that cannot play.
 @MainActor
 @Observable
 final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
@@ -26,16 +27,10 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
     /// granularity plus minor scheduling jitter, without firing for a prayer time long past).
     private let triggerWindow: TimeInterval = 20
 
-    var hasBundledAudio: Bool { Self.resourceURL != nil }
-
-    /// Accepts whichever common audio format the bundled file happens to be in — AVAudioPlayer plays
-    /// all of these natively on iOS 17, so no conversion is required for whatever gets dropped in.
-    private static var resourceURL: URL? {
-        ["mp3", "m4a", "wav", "aac", "flac", "caf"]
-            .lazy
-            .compactMap { Bundle.main.url(forResource: "athan", withExtension: $0) }
-            .first
-    }
+    /// Whether the full-recitation asset is bundled. `AthanAudio` owns the lookup, because the
+    /// notification path needs the same question answered about its own separate file, and More needs
+    /// both answers together to decide whether to offer the athan at all.
+    var hasBundledAudio: Bool { AthanAudio.current.hasPlayback }
 
     /// Call once a second (or so) while the app is foregrounded. Plays the adhan the first time `now`
     /// lands within `triggerWindow` of an unhandled salah time in `timetable`.
@@ -56,7 +51,7 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     private func play() {
-        guard let url = Self.resourceURL else { return }
+        guard let url = AthanAudio.playbackURL else { return }
         do {
             // `.playback` (rather than `.ambient`) so the adhan is heard even if the silent switch is
             // on — the same choice virtually every other adhan app makes, since a missed call to

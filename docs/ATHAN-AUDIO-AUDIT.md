@@ -1,0 +1,150 @@
+# Rahmah — Bundled Athan Audio Audit
+
+**Audited at:** `05dddfe` (main, PR #3 merged)
+**Question asked:** what are these files, where did they come from, and may Rahmah distribute them
+commercially on the App Store?
+
+**Answer: provenance is unrecorded for both files, so commercial distribution rights cannot be
+established. Both are release blockers.**
+
+---
+
+## 1. What is bundled
+
+| File | Size | Added in | Commit message says | Purpose |
+|---|---|---|---|---|
+| `Niyyah/Resources/Audio/athan.mp3` | 331 KB | `b184e2e` (2026-07-24) | *"Bundled a 30s trimmed clip for now"* | Full recitation, played in-app while foregrounded |
+| `Niyyah/Resources/Audio/athan_notification.wav` | 2.5 MB | `85abadb` (2026-07-25) | *"Fix: at-time prayer notifications now actually play the athan"* | Short clip attached to the at-time notification |
+
+They are two separate assets by necessity, not duplication: `UNNotificationSound` accepts only Linear
+PCM in WAV/AIFF/CAF and silently falls back to the default chime at 30 seconds or more, so the
+notification clip cannot be the mp3.
+
+## 2. Provenance: what the repository records
+
+**Nothing.** This was searched exhaustively:
+
+| Where provenance would be recorded | Result |
+|---|---|
+| Commit messages for both files | No source named. `athan.mp3`'s says *"for now"* |
+| `docs/family-content-credits.md` (the project's asset-provenance register) | Audio not mentioned at all |
+| `CreditsView.swift` (the in-app credits screen) | **No athan credit entry.** Credits Quran text, translation, recitation, IndoPak script, adhkar, hadith, OSM, Apple Maps, Lottie, and the family animations — the athan is absent |
+| Embedded file metadata | No reciter, author, copyright or source string in either file |
+| `README.md`, any `LICENSE`, any per-asset note | Nothing |
+
+`docs/PRODUCTION-CHECKLIST.md:159` already states the position plainly: *"still using unlicensed test
+clips."*
+
+### What this means
+
+The adhan as a **recitation** is not copyrightable — it is a fixed liturgical formula in the public
+domain. What is copyrightable is the **specific recording**: the muadhin's performance and whoever
+made and fixed that recording hold rights in it. A recording obtained from an unknown source is not
+licensed by default, and "it is religious content" is not a licence. Several widely-circulated adhan
+recordings are commercial masters belonging to broadcasters or publishers.
+
+**No conclusion about these particular files can be drawn without knowing where they came from — and
+the repository does not know.** That is the finding. It is not a claim that they infringe, and not a
+claim that they are safe.
+
+## 3. Risk if shipped as-is
+
+Rahmah would be distributing two unlicensed audio recordings commercially, worldwide, under the
+user's own developer account. The practical exposure is a takedown or a rights claim after launch,
+which is materially worse than resolving it now — an App Store removal is public and affects an app
+whose entire proposition is trustworthiness.
+
+## 4. Resolutions, in order of preference
+
+### Option A — Record a muadhin (clean, already prepared)
+
+`docs/athan-recording-permission.md` is a complete, signable release form, with recording guidance
+(record the full adhan even though the notification clip is short; the Fajr adhan includes *aṣ-ṣalātu
+khayrun min an-nawm*). This yields an unambiguous, exclusive, free-of-royalty asset and a recording
+Rahmah genuinely owns the right to use.
+
+**Cost:** one signature and one recording session. **Blocks release until done.**
+
+### Option B — Ship v1 with no athan audio (code-safe today)
+
+Delete both files. **Verified safe:** both consumers already handle absence.
+
+- `AthanPlayer` finds no playback asset → `checkAndPlay` returns early, nothing plays
+- `NotificationScheduler` finds no notification asset → `content.sound` falls back to `.default`
+- As of this branch, More hides the athan toggles entirely in that state (§5)
+
+The at-time notification still fires, with the system chime. The user still gets every prayer
+reminder; they just do not hear a recitation.
+
+**Cost:** v1 ships without an athan. **Unblocks the release gate immediately**, and Option A can land
+in v1.1 without any other code change.
+
+### Option C — Licence a recording explicitly
+
+Buy or obtain written permission for a specific recording. Workable, but slower than A and costs
+money for an asset A produces free.
+
+### Not an option
+
+Keeping the files while "assuming" they are fine, or crediting them to an unnamed source. A credit
+line is not a licence, and inventing a source would be worse than the current silence.
+
+## 5. Engineering fix made on this branch
+
+The audit surfaced a real defect, independent of the licensing question.
+
+**`AthanPlayer.hasBundledAudio` existed from day one and was never called.** It was written precisely
+for the missing-file case, correctly, and nothing consumed it. `MoreView` showed "Play the athan" and
+its "Play during Prayer Focus" sub-toggle unconditionally. So Option B — the most likely resolution —
+would have shipped two switches that governed nothing, plus a footer sentence promising an athan the
+build could not play.
+
+Fixed in this branch:
+
+- **New `Niyyah/Core/Audio/AthanAudio.swift`** — one source of truth for athan asset availability.
+  Both lookups previously lived privately beside their own consumers, so nothing could ask the
+  combined question "is there any athan at all?"
+- **`MoreView`** now hides both athan toggles, and drops the athan sentence from the section footer,
+  when neither asset is bundled. The stored preference is deliberately left untouched, so it survives
+  a build shipped without audio and applies again the moment a licensed recording lands.
+- **`AthanPlayer` and `NotificationScheduler`** now read from `AthanAudio` instead of duplicating the
+  extension lists.
+- **`NiyyahTests/AthanAudioAvailabilityTests.swift`** — 11 tests on the pure availability decision,
+  asserted through an injected resource-existence check rather than `Bundle.main`, so they hold both
+  before and after the audio files are removed. Includes a guard that mp3 can never be accepted as a
+  notification sound — that silent failure is exactly what commit `85abadb` had to fix.
+
+`TodayView`'s "Playing the athan" banner needs no gate: it is bound to `model.athan.isPlaying`, which
+cannot become true without a playback asset.
+
+## 6. The same gap exists for the bundled photos — out of scope here, but flagged
+
+While tracing the audio register, the same check was run on everything else bundled. One other gap of
+exactly this class turned up:
+
+**Ten JPEG photographs** (~1.1 MB) in `Niyyah/Resources/Photos/` — five `hadith_*.jpg` shown as
+header strips above hadith cards, five `ramadan_*.jpg` behind Ramadan's daily cards. Added in
+`4b6cbc1` and `cf8f63d` (both 2026-07-26).
+
+- No source named in either commit message
+- Not listed in `docs/family-content-credits.md`
+- **No credit entry in `CreditsView.swift`**
+- No embedded EXIF author, copyright or source string in any of the ten files
+
+This is the same unresolved question as the athan: stock photography is licensed per-image, and
+several common sources require attribution or forbid commercial redistribution. `family-content-credits.md`
+notes Pixabay as an approved future source but records nothing as having been taken from it.
+
+**This needs the same answer as the athan before release.** It is listed in
+`docs/RELEASE-BLOCKERS.md` as its own blocker rather than folded into this one, because the
+resolutions differ — photos can be replaced individually, and unlike the athan their absence has no
+graceful-degradation path verified yet.
+
+## 7. Verified state after this branch
+
+| Check | Result |
+|---|---|
+| Does the app still build and run with both audio files absent? | Yes — both consumers guard for it, and now so does the UI |
+| Would a user see a control that does nothing? | No — gated, with tests |
+| Is the athan credited anywhere in-app? | **No** — and it must not be until its source is known |
+| Is the licensing question resolved? | **No. This is a human decision** (§4) |

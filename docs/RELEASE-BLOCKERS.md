@@ -1,0 +1,90 @@
+# Rahmah v1 — Release Blocker Checklist
+
+**Maintained at:** branch `claude/release-readiness`, from `main` at `05dddfe`
+**Last updated:** 2026-10-14
+
+Every row has evidence, an owner, and a condition that closes it. **Owner "you"** means it needs a
+decision or an action in a console/room engineering cannot reach. **Owner "engineering"** means it
+can be closed with code.
+
+Status: 🔴 blocking · 🟡 needs a decision, may not block · ✅ closed
+
+---
+
+## A. Blocking — must close before App Store submission
+
+| # | Blocker | Evidence | Owner | Closes when |
+|---|---|---|---|---|
+| **A1** | 🔴 **Athan audio provenance unknown.** Two bundled recordings with no recorded source; cannot affirm commercial distribution rights | `docs/ATHAN-AUDIO-AUDIT.md`. No source in commits `b184e2e`/`85abadb`, not in `family-content-credits.md`, no credit entry in `CreditsView`, no file metadata. `PRODUCTION-CHECKLIST.md:159`: *"still using unlicensed test clips"* | **you** | Either a signed release form exists (`docs/athan-recording-permission.md`) for a new recording, **or** both files are deleted. Code is already safe for deletion — verified, with tests |
+| **A2** | 🔴 **Photograph provenance unknown.** Ten bundled JPEGs with no recorded source | `docs/ATHAN-AUDIO-AUDIT.md` §6. Added `4b6cbc1`/`cf8f63d`; no source in either commit, absent from `family-content-credits.md`, **no credit entry in `CreditsView`**, no EXIF author/copyright in any of the ten | **you** | Each image's licence is recorded in `family-content-credits.md` and credited in-app, **or** the images are deleted (`photoAssetName` is already optional, so cards render without them) |
+| **A3** | 🔴 **Islamic content not reviewed by a qualified person** | `docs/ISLAMIC-CONTENT-REVIEW.md`. 50 adhkar, 5 hadith, 99 Divine Names, 35 family clips, 9 animations, 10 photos — all unreviewed by anyone qualified | **you** (reviewer) | §10 of that document is signed, and every ❌ item is removed |
+| **A4** | 🔴 **Live privacy policy is two versions stale.** The published page omits the Apple Maps walking-route flow the app actually performs | Live page: "Last updated 11 August 2026", no mention of Apple Maps. Repo `docs/rahmah-privacy.html`: "7 October 2026", names "Apple Maps (MapKit)". Verified by fetching both | **you** | `docs/rahmah-privacy.html` is deployed to `abualigroup.ae/rahmah/` and the live page shows 7 October 2026 and contains "Apple Maps" |
+| **A5** | 🔴 **App Privacy label unanswered**, and the manifest ships an empty collected-data list pending that answer | `docs/PRIVACY-DISCLOSURE-ASSESSMENT.md` §3. `PrivacyInfo.xcprivacy` carries `PENDING HUMAN DETERMINATION`; enforced by `testWhileTheAppStoreDeclarationIsUndecidedEveryArtefactSaysSo` | **you** | A decision is recorded on declaring Precise Location, **and** `PrivacyInfo.xcprivacy` is updated to match the App Store answer (a mismatch is itself a review problem) |
+| **A6** | 🔴 **App Store listing name does not match the app.** Record is "Niyyah : Prayer Times & Qibla"; the app installs as "Rahmah" | `docs/APP-STORE-READINESS.md` §3.2. Record created 2026-07-24 (`CLOUD-BUILD-SETUP.md:30`); `CFBundleDisplayName: Rahmah` in all three targets | **you** | The App Store Connect record is renamed to a unique name led by "Rahmah" |
+| **A7** | 🔴 **Screenshots wrong size and stale.** Five at 1284×2778 (6.5"), captured 2026-08-10 — before all Prayer Intelligence work | `docs/APP-STORE-READINESS.md` §3.3. `screenshots/raw/` dated 2026-08-10; PR #3 merged 2026-10-11, so none show nearby prayer spaces, the Prayer Assistant or walking times | **you** | A 6.9-inch set (size confirmed against App Store Connect's live spec, not a third-party guide) is captured from the final build |
+| **A8** | 🔴 **No marketing copy exists.** No description, subtitle or keywords anywhere in the repository, in either locale | `docs/APP-STORE-READINESS.md` §3.4. Repository-wide search found none | **you** (engineering can draft) | Description, subtitle and keywords exist for en and ar. Must not make a first-or-only claim — see `PRODUCTION-CHECKLIST.md:91` |
+| **A9** | 🔴 **Age rating and content-rights questionnaires unanswered.** Content rights cannot be truthfully affirmed until A1 and A2 close | `docs/APP-STORE-READINESS.md` §3.6–3.7 | **you** | Both answered from the app's actual content, after A1–A3 |
+
+## B. Needs a decision — may or may not block
+
+| # | Item | Evidence | Owner | Closes when |
+|---|---|---|---|---|
+| **B1** | 🟡 **Winter prayer-time accuracy unverified** against an authoritative UAE source | `docs/WINTER-PRAYER-TIME-VALIDATION.md`. Summer verified to the minute against IACAD's own page; IACAD publishes no non-today date anywhere, confirmed directly. Engine astronomy cross-checked at the solstice, which is a weaker and different claim | **you** | You decide whether it blocks. If yes: one December calendar screenshot, compared per §3, pinned per §5. If no: record the decision |
+| **B2** | 🟡 **Lottie animations never visually reviewed.** Licensing is settled; content is not | `docs/family-content-credits.md`: *"Not yet visually reviewed"* — chosen by title, downloaded on a machine that cannot render them | **you** (reviewer) | Items 6.1–6.4 of `ISLAMIC-CONTENT-REVIEW.md` are done. Folds into A3 |
+| **B3** | 🟡 **Family parental gate not assessed** against Apple's requirement | `MoreView.showFamilyGate` exists; whether it satisfies Apple's parental-gate rule was not evaluated | **you** / engineering | Either the gate is confirmed sufficient, or engineering is asked to strengthen it. Depends on A9's age-rating answer |
+| **B4** | 🟡 **Support page describes athan settings** that will not exist if A1 resolves by deletion | `docs/rahmah-support.html` has an "athan and reminders" section | **you** | Edited to match whatever A1 decides, before redeploying with A4 |
+| **B5** | 🟡 **Non-UAE calculation methods have no empirical check**, in any season | `PRODUCTION-CHECKLIST.md`. `.gulfRegion`, MWL, ISNA, Karachi, Umm al-Qura and the rest are bare angle presets | **you** | Accepted as a known v1 limitation (they are options, not defaults, and each states its parameters), or validated per region. **Recommend accepting** — UAE-first v1 |
+
+## C. Closed on this branch
+
+| # | Item | What was done | Evidence |
+|---|---|---|---|
+| **C1** | ✅ **Athan toggles were ungated.** `AthanPlayer.hasBundledAudio` was written for the missing-file case and never called, so More showed "Play the athan" and its Focus sub-toggle unconditionally — and the section footer promised an athan the build might not have | New `AthanAudio` as one source of truth for both assets; `MoreView` hides both toggles and drops the athan sentence when neither is bundled; `AthanPlayer` and `NotificationScheduler` now read from it instead of duplicating extension lists | `Niyyah/Core/Audio/AthanAudio.swift`, `NiyyahTests/AthanAudioAvailabilityTests.swift` (11 tests, bundle-independent) |
+| **C2** | ✅ **No seasonal regression guard existed** for prayer times | Nine winter tests: December ordering, solstice daylight minimum, winter-vs-summer daylight, day-to-day smoothness, no-DST, plausibility bands, Isha-stays-an-angle, determinism | `NiyyahTests/WinterPrayerTimeValidationTests.swift` |
+| **C3** | ✅ **No way to get Rahmah's own winter numbers** without a Mac | A worksheet generator prints the full December 2026 Dubai table to the CI log, so the comparison uses the live engine's output at the commit being checked rather than a hand-typed table | `testPrintDecemberWorksheetForHumanComparison` |
+| **C4** | ✅ **Location-data flows were never enumerated** against Apple's definition of "collect" | Every network egress point and Core Location use audited to file and line; Apple's requirement separated from the unresolved legal judgement | `docs/PRIVACY-DISCLOSURE-ASSESSMENT.md` |
+| **C5** | ✅ **Photograph provenance gap was unknown** | Found while tracing the audio register; now tracked as A2 | `docs/ATHAN-AUDIO-AUDIT.md` §6 |
+| **C6** | ✅ **Stale live privacy policy was unknown** | Found by fetching the live page and diffing against the repo copy; now tracked as A4 | `docs/APP-STORE-READINESS.md` §3.1 |
+
+---
+
+## D. Explicitly not blockers
+
+Recorded so they do not get re-litigated.
+
+| Item | Why not |
+|---|---|
+| In-app privacy policy link | Apple requires one only for apps with accounts or subscriptions. Rahmah has neither; the in-app Privacy screen covers the substance |
+| App preview video | Optional |
+| `DEVELOPMENT_TEAM` empty in `project.yml` | Correct — Codemagic's `fetch-signing-files --create` resolves it at build time. Proven by successful TestFlight uploads |
+| `screenshots/` gitignored | Deliberate; they are not build inputs. Worth a backup, not a fix |
+| Export compliance | `ITSAppUsesNonExemptEncryption: false` avoids the questionnaire |
+| iPad screenshots | `TARGETED_DEVICE_FAMILY: 1` — iPhone only |
+| Dormant CloudKit / Foursquare code | Performs zero runtime operations. Out of scope by standing instruction |
+| Prayer Intelligence feature work | Frozen for v1 by standing instruction. Belongs to v1.1 |
+
+---
+
+## E. Critical path
+
+The shortest route to submission, respecting the gate order:
+
+```
+A1 athan decision ─┐
+A2 photo decision ─┼─→ A3 content review ─→ A5 privacy label ─→ merge to main
+B1 winter decision ┘                                              │
+                                                                  ▼
+                                                        final build-* tag
+                                                                  │
+                                    ┌─────────────────────────────┤
+                                    ▼                             ▼
+                        A6 rename · A7 screenshots      A4 deploy policy (+B4)
+                        A8 copy · A9 questionnaires
+                                    │                             │
+                                    └──────────→ submit ←─────────┘
+```
+
+**The fastest unblock:** A1 and A2 both close immediately by deletion, and A1's deletion is already
+verified code-safe with tests on this branch. That turns the two hardest legal questions into a
+single decision — *ship v1 without an athan and without photographs* — and leaves A3 (the content
+review) as the only remaining item on the critical path that cannot be done in a console.

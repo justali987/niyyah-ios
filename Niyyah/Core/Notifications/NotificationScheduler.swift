@@ -152,11 +152,6 @@ final class NotificationScheduler {
     /// and silently fall back to the default chime for anything 30 seconds or longer, so this has to
     /// be its own pre-trimmed, pre-converted asset rather than reusing the in-app playback file.
     private static var athanNotificationSound: UNNotificationSound? {
-        for ext in ["wav", "caf", "aiff"] {
-            if Bundle.main.url(forResource: "athan_notification", withExtension: ext) != nil {
-                return UNNotificationSound(named: UNNotificationSoundName("athan_notification.\(ext)"))
-            }
-        }
-        return nil
+        AthanAudio.notificationSoundFilename.map { UNNotificationSound(named: UNNotificationSoundName($0)) }
     }
 }
