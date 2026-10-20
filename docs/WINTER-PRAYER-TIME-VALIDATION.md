@@ -128,16 +128,66 @@ numbers swapped.
 
 ## 4. Worksheet
 
+### Rahmah's December 2026 output — generated, not typed
+
+Produced by `testPrintDecemberWorksheetForHumanComparison` in CI run
+[38582587874](https://github.com/justali987/niyyah-ios/actions/runs/38582587874) at commit
+`22941ae`. Dubai (25.2048, 55.2708), method `.dubai`, Asia/Dubai. Reproduce it on any run by
+searching the `build-and-test` job log for `RAHMAH COMPUTED`.
+
+| Day | Fajr | Sunrise | Dhuhr | Asr | Maghrib | Isha |
+|---|---|---|---|---|---|---|
+| 1 | 05:25 | 06:44 | 12:11 | 15:09 | 17:31 | 18:49 |
+| 2 | 05:26 | 06:45 | 12:11 | 15:09 | 17:32 | 18:49 |
+| 3 | 05:27 | 06:46 | 12:12 | 15:10 | 17:32 | 18:49 |
+| 4 | 05:27 | 06:46 | 12:12 | 15:10 | 17:32 | 18:50 |
+| 5 | 05:28 | 06:47 | 12:12 | 15:10 | 17:32 | 18:50 |
+| 6 | 05:29 | 06:48 | 12:13 | 15:10 | 17:32 | 18:50 |
+| 7 | 05:29 | 06:48 | 12:13 | 15:10 | 17:32 | 18:50 |
+| 8 | 05:30 | 06:49 | 12:14 | 15:11 | 17:32 | 18:51 |
+| 9 | 05:30 | 06:50 | 12:14 | 15:11 | 17:33 | 18:51 |
+| 10 | 05:31 | 06:50 | 12:15 | 15:11 | 17:33 | 18:51 |
+| 11 | 05:32 | 06:51 | 12:15 | 15:11 | 17:33 | 18:52 |
+| 12 | 05:32 | 06:52 | 12:16 | 15:12 | 17:33 | 18:52 |
+| 13 | 05:33 | 06:52 | 12:16 | 15:12 | 17:34 | 18:52 |
+| 14 | 05:33 | 06:53 | 12:16 | 15:12 | 17:34 | 18:53 |
+| 15 | 05:34 | 06:53 | 12:17 | 15:13 | 17:34 | 18:53 |
+| 16 | 05:34 | 06:54 | 12:17 | 15:13 | 17:35 | 18:53 |
+| 17 | 05:35 | 06:55 | 12:18 | 15:14 | 17:35 | 18:54 |
+| 18 | 05:36 | 06:55 | 12:18 | 15:14 | 17:36 | 18:54 |
+| 19 | 05:36 | 06:56 | 12:19 | 15:15 | 17:36 | 18:55 |
+| 20 | 05:37 | 06:56 | 12:19 | 15:15 | 17:37 | 18:55 |
+| **21** | **05:37** | **06:57** | **12:20** | **15:15** | **17:37** | **18:56** |
+| 22 | 05:38 | 06:57 | 12:20 | 15:16 | 17:38 | 18:56 |
+| 23 | 05:38 | 06:58 | 12:21 | 15:16 | 17:38 | 18:57 |
+| 24 | 05:39 | 06:58 | 12:21 | 15:17 | 17:39 | 18:57 |
+| 25 | 05:39 | 06:59 | 12:22 | 15:18 | 17:39 | 18:58 |
+| 26 | 05:39 | 06:59 | 12:22 | 15:18 | 17:40 | 18:58 |
+| 27 | 05:40 | 07:00 | 12:23 | 15:19 | 17:40 | 18:59 |
+| 28 | 05:40 | 07:00 | 12:23 | 15:19 | 17:41 | 18:59 |
+| 29 | 05:41 | 07:00 | 12:24 | 15:20 | 17:41 | 19:00 |
+| 30 | 05:41 | 07:01 | 12:24 | 15:20 | 17:42 | 19:01 |
+| 31 | 05:41 | 07:01 | 12:25 | 15:21 | 17:43 | 19:01 |
+
+**What this column already shows, without any authority to compare against:** the shape is correct.
+Fajr and Sunrise drift later all month, Maghrib and Isha turn and begin lengthening after the
+solstice, daylight bottoms out at 10h34m across the solstice week, and Isha stays 78–79 minutes after
+Maghrib rather than a fixed 90 — confirming the 18.2° angle is live, not a stand-in interval.
+
+**What it does not show:** whether any of these match Awqaf. That is Step 2.
+
+### Comparison
+
 Fill the authority column from Step 2. Leave it empty rather than guessing.
 
-| Date | Prayer | Rahmah (from CI log) | Authority (source: ________) | Diff (min) |
+| Date | Prayer | Rahmah | Authority (source: ________) | Diff (min) |
 |---|---|---|---|---|
-| 2026-12-01 | Fajr / Sunrise / Dhuhr / Asr / Maghrib / Isha | | | |
-| 2026-12-07 | " | | | |
-| 2026-12-14 | " | | | |
-| **2026-12-21** (solstice) | " | | | |
-| 2026-12-28 | " | | | |
-| 2026-12-31 | " | | | |
+| 2026-12-01 | Fajr / Sunrise / Dhuhr / Asr / Maghrib / Isha | 05:25 / 06:44 / 12:11 / 15:09 / 17:31 / 18:49 | | |
+| 2026-12-07 | " | 05:29 / 06:48 / 12:13 / 15:10 / 17:32 / 18:50 | | |
+| 2026-12-14 | " | 05:33 / 06:53 / 12:16 / 15:12 / 17:34 / 18:53 | | |
+| **2026-12-21** (solstice) | " | 05:37 / 06:57 / 12:20 / 15:15 / 17:37 / 18:56 | | |
+| 2026-12-28 | " | 05:40 / 07:00 / 12:23 / 15:19 / 17:41 / 18:59 | | |
+| 2026-12-31 | " | 05:41 / 07:01 / 12:25 / 15:21 / 17:43 / 19:01 | | |
 
 Five or six spread dates are enough to detect a systematic offset. If any shows an error over
 2 minutes, do the full month before concluding anything.

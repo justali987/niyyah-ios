@@ -90,9 +90,20 @@ final class WinterPrayerTimeValidationTests: XCTestCase {
     // MARK: - The solstice behaves like the solstice
 
     func testTheShortestDayOfDecemberFallsAtTheSolstice() {
-        // A real astronomical check that needs no prayer-time authority: daylight (sunrise to
-        // Maghrib) must bottom out at the December solstice, the 21st in 2026. Asserted as a window
-        // rather than a single date because these times are whole minutes, so neighbouring days tie.
+        // A real astronomical check that needs no prayer-time authority: daylight must bottom out at
+        // the December solstice, the 21st in 2026.
+        //
+        // Asserted loosely, for a measured reason. Daylight changes by *seconds* per day either side
+        // of the solstice, so once rounded to whole minutes a wide band of dates ties at the
+        // minimum — the engine's real output ties at 640 minutes on 17, 19, 21, 23, 25 and 27
+        // December, alternating with 641 on the even days in between. A first version of this test
+        // demanded the tie fall inside 19–24 and failed on that rounding pattern, not on anything
+        // astronomical. What is genuinely checkable is that the flat region is centred on the
+        // solstice and that the month's ends are longer than its middle.
+        //
+        // Note this measures Maghrib − Sunrise, which carries the method's +3 and −3 adjustments and
+        // so runs six minutes longer than true daylight. That is a constant offset, so it cancels
+        // out of every day-to-day comparison below.
         let daylight = Dictionary(uniqueKeysWithValues: allDecemberDays.map { d -> (Int, Int) in
             let t = december(d)
             return (d, minutes(t.maghrib) - minutes(t.sunrise))
@@ -100,13 +111,21 @@ final class WinterPrayerTimeValidationTests: XCTestCase {
         let shortest = daylight.values.min()!
         let shortestDays = daylight.filter { $0.value == shortest }.keys.sorted()
 
-        XCTAssertTrue(
-            shortestDays.allSatisfy { (19...24).contains($0) },
-            "shortest daylight should sit at the solstice, got December \(shortestDays)"
-        )
         XCTAssertLessThanOrEqual(
-            daylight[21]! - shortest, 2,
-            "December 21 should be within 2 minutes of the month's shortest day"
+            daylight[21]! - shortest, 1,
+            "December 21 should itself sit at the month's minimum, give or take a minute of rounding"
+        )
+        XCTAssertTrue(
+            shortestDays.allSatisfy { abs($0 - 21) <= 7 },
+            "the flat minimum should be centred on the solstice, got December \(shortestDays)"
+        )
+        XCTAssertGreaterThanOrEqual(
+            daylight[1]! - shortest, 4,
+            "1 December should be meaningfully longer than the solstice"
+        )
+        XCTAssertGreaterThanOrEqual(
+            daylight[31]! - shortest, 1,
+            "31 December should already be lengthening again"
         )
     }
 
