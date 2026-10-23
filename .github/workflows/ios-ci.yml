@@ -22,7 +22,91 @@ on:
   workflow_dispatch:
 
 jobs:
+  budget-gate:
+    # A cheap ubuntu guard (1x minutes) standing in front of the 10x macOS job.
+    #
+    # It exists only for the autonomous-agent pilot (docs/AGENT-COORDINATION.md): branches under
+    # `agent/pilot/` are capped at PILOT_BUDGET macOS runs per rolling seven days. Every other
+    # branch — including ordinary feature work — is waved straight through and behaves exactly as
+    # it did before this job existed.
+    #
+    # When the cap is reached, `build-and-test` is SKIPPED rather than failed. The distinction
+    # matters: a failed check is something the agent cycle would try to fix, and it would push a
+    # commit to do so, spending the very minutes the cap exists to protect. A skipped check leaves
+    # the pull request in a state the protocol assigns to nobody, which is the intended stall.
+    #
+    # This is a soft guard. It cannot stop spending that has already happened, and it is not a
+    # billing control — the only hard stop against a paid overage is the account's spending limit
+    # in GitHub's billing settings.
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      proceed: ${{ steps.gate.outputs.proceed }}
+      reason: ${{ steps.gate.outputs.reason }}
+    steps:
+      - name: Check the pilot budget
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PILOT_BUDGET: "2"
+          REPO: ${{ github.repository }}
+          THIS_RUN: ${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          # A human starting a run by hand is never budgeted.
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "reason=manual run - not budgeted" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          case "$BRANCH" in
+            agent/pilot/*) ;;
+            *)
+              echo "proceed=true" >> "$GITHUB_OUTPUT"
+              echo "reason=$BRANCH is not a pilot branch - not budgeted" >> "$GITHUB_OUTPUT"
+              exit 0 ;;
+          esac
+
+          SINCE=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh api "repos/$REPO/actions/workflows/ios-ci.yml/runs?per_page=100" > runs.json
+
+          # Only runs that actually reached the macOS job count. A run whose build-and-test was
+          # itself skipped by this gate spent no macOS minutes and must not consume budget.
+          USED=0
+          for id in $(jq -r --arg since "$SINCE" --argjson this "$THIS_RUN" \
+                '[.workflow_runs[]
+                  | select(.created_at > $since)
+                  | select(.head_branch | startswith("agent/pilot/"))
+                  | select(.id != $this)
+                  | .id] | .[]' runs.json); do
+            n=$(gh api "repos/$REPO/actions/runs/$id/jobs" \
+                  --jq '[.jobs[] | select(.name == "build-and-test") | select(.conclusion != "skipped")] | length')
+            USED=$((USED + n))
+          done
+
+          echo "Pilot macOS runs in the last 7 days: $USED (budget $PILOT_BUDGET)"
+          if [ "$USED" -ge "$PILOT_BUDGET" ]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "reason=pilot budget exhausted - $USED of $PILOT_BUDGET macOS runs used in the last 7 days" >> "$GITHUB_OUTPUT"
+          else
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "reason=pilot run $((USED + 1)) of $PILOT_BUDGET this week" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Say what was decided
+        run: |
+          echo "${{ steps.gate.outputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.gate.outputs.reason }}"
+
   build-and-test:
+    needs: budget-gate
+    if: needs.budget-gate.outputs.proceed == 'true'
     # A macOS runner is the only requirement — everything targets the iOS Simulator, which never
     # needs code signing (see project.yml's CODE_SIGNING_ALLOWED=NO on the test target and the
     # CODE_SIGNING_ALLOWED=NO flag passed on the xcodebuild command line below). No Apple Developer
