@@ -50,6 +50,10 @@ jobs:
     # billing control — the only hard stop against a paid overage is the account's spending limit
     # in GitHub's billing settings.
     runs-on: ubuntu-latest
+    # Pilot runs share one concurrency group, so a gate that hung would hold the whole group behind
+    # it for the six-hour default. Two API calls do not need five minutes; anything longer is a
+    # fault, and a timed-out gate fails closed exactly like any other error.
+    timeout-minutes: 5
     permissions:
       actions: read
       contents: read
