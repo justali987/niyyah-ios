@@ -94,11 +94,15 @@ jobs:
             exit 0
           fi
 
+          # Defence in depth: the reason string is consumed downstream, so no raw branch name goes
+          # into it. Anything outside a conservative charset becomes '?'.
+          SAFE_BRANCH=$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._/-' '?')
+
           case "$BRANCH" in
             agent/pilot/*) ;;
             *)
               echo "proceed=true" >> "$GITHUB_OUTPUT"
-              echo "reason=$BRANCH is not a pilot branch - not budgeted" >> "$GITHUB_OUTPUT"
+              echo "reason=$SAFE_BRANCH is not a pilot branch - not budgeted" >> "$GITHUB_OUTPUT"
               exit 0 ;;
           esac
 
@@ -140,6 +144,18 @@ jobs:
             fi
             jq -e 'has("jobs") and (.jobs | type == "array")' jobs.json > /dev/null 2>&1 \
               || fail_closed "unexpected response shape for jobs of run $id"
+
+            # A run with no budget-gate job predates this gate, so the gate never governed it and
+            # cannot retroactively charge it. Counting such runs would make the very first gated
+            # pilot cycle unrunnable: an ungated run already exists on agent/pilot/cycle-test, and
+            # with a budget of two it would leave room for only one gated run, not the two the
+            # pilot needs. The honest consequence is recorded in docs/AGENT-COORDINATION.md §5a —
+            # the first pilot week spends one more macOS run than the cap names.
+            gated=$(jq -r '[.jobs[] | select(.name == "budget-gate")] | length' jobs.json) \
+              || fail_closed "could not inspect jobs of run $id"
+            is_number "$gated" || fail_closed "gate-job count for run $id is not a number"
+            [ "$gated" -gt 0 ] || continue
+
             n=$(jq -r '[.jobs[]
                         | select(.name == "build-and-test")
                         | select(.conclusion != "skipped")] | length' jobs.json) \
@@ -158,9 +174,20 @@ jobs:
           fi
 
       - name: Say what was decided
+        env:
+          # Never interpolate a ${{ }} expression directly into `run:`. GitHub substitutes it into
+          # the script *text* before any shell sees it, so a value containing a quote and a
+          # semicolon becomes runner commands. Branch names are attacker-controlled and `"`, `;`,
+          # `$` and backticks are all legal in a git ref — `git check-ref-format` accepts
+          # `refs/heads/zzz";id;#`. Passing the value through the environment means the shell only
+          # ever sees it as data.
+          #
+          # The gate step above was already written this way. This step was not, which is exactly
+          # the kind of inconsistency that survives review.
+          REASON: ${{ steps.gate.outputs.reason }}
         run: |
-          echo "${{ steps.gate.outputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "${{ steps.gate.outputs.reason }}"
+          printf '%s\n' "$REASON" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$REASON"
 
   build-and-test:
     needs: budget-gate

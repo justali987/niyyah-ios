@@ -110,6 +110,7 @@ invisible in GitHub's rendered view and readable through the API.
 role: implementer | reviewer
 action: fix | review | escalate
 commit: <full 40-character SHA>
+responding-to: ci:<run id> | review:<full 40-character SHA> | none
 cycle: <integer, 0-based>
 verdict: approved | changes-requested | escalated | none
 -->
@@ -119,6 +120,16 @@ Rules:
 
 - `commit` is **always the full 40-character SHA** the agent actually acted on. Never a branch name,
   never a short SHA, never "HEAD".
+- **`responding-to` names the problem being answered, not the commit carrying the answer.** This
+  field exists because the two are different, and conflating them deadlocks the cycle:
+
+  > Claude fixes a review finding on `A`, pushes `B`, and records a marker against `B`. CI then
+  > fails on `B`. If "have I already posted about `B`?" were the idempotency key, the answer is yes,
+  > so Claude would decline to act — and nothing else would ever wake it. The failure would sit
+  > there permanently.
+
+  Keyed on `responding-to` instead, that fix answered `review:<A>`, and the new CI failure is
+  `ci:<run id>` — a different problem, not yet answered. Claude acts.
 - A marker is written **after** the work it describes is complete, never before.
 - The human-readable body of the comment sits outside the marker and is what a person reads.
 - **Exactly one marker per comment**, as its first line. A comment with no marker is not
@@ -153,25 +164,41 @@ ALLOWED = the four allowlist conditions in §1a all hold
 HEAD    = the PR's current head SHA          gh pr view <n> --json headRefOid
 CI      = conclusion of build-and-test on HEAD
           (none | pending | success | failure | skipped)
-R       = newest reviewer marker with commit == HEAD
-F       = newest implementer marker with commit == HEAD
-CYCLE   = count of reviewer markers on this PR with verdict == changes-requested
+CI_RUN  = the workflow run id that produced CI
+R       = newest reviewer marker with action == review and commit == HEAD
+ESC     = any marker on this PR with action == escalate
+ANSWERED(p) = an implementer marker exists with responding-to == p
+
+CYCLE   = the number of DISTINCT (commit, verdict) pairs among reviewer
+          markers with verdict == changes-requested
 ```
+
+`CYCLE` counts **distinct pairs, not raw comments.** Two reviewer runs delivered at the same instant
+can both observe no marker and both post for the same commit — R2 cannot prevent that (§5b).
+Counting raw comments would let one review consume two of the three cycles. Collapsing on
+`(commit, verdict)` makes the duplicate harmless.
 
 | Condition | State | Who acts |
 |---|---|---|
 | `ALLOWED` is false | **OUT_OF_SCOPE** | nobody — stop silently |
-| `CYCLE >= 3` | **ESCALATED** | nobody — a human decides |
-| any marker with `action: escalate` on HEAD | **ESCALATED** | nobody |
+| `ESC` exists | **ESCALATED** | nobody — a human decides |
+| `CYCLE >= 3` | **ESCALATE_REQUIRED** | **Claude** — posts exactly one escalation marker, then nobody |
 | `CI == skipped` | **BUDGET_STALLED** | nobody — a human decides (§5a) |
 | `CI` is `none` or `pending` | **AWAITING_CI** | nobody — wait |
-| `CI == failure` and no `F` | **FIX_REQUIRED** (ci) | Claude |
+| `CI == failure` and not `ANSWERED(ci:CI_RUN)` | **FIX_REQUIRED** (ci) | Claude |
 | `CI == success` and no `R` | **AWAITING_REVIEW** | GPT |
-| `R.verdict == changes-requested` and no `F` | **FIX_REQUIRED** (review) | Claude |
+| `R.verdict == changes-requested` and not `ANSWERED(review:HEAD)` | **FIX_REQUIRED** (review) | Claude |
 | `R.verdict == approved` | **ENGINEERING_APPROVED** | nobody — a human decides |
 | anything else | **NO_ACTION** | nobody |
 
-Rows are evaluated **in order**; the first match wins.
+Rows are evaluated **in order**; the first match wins. Note that `ESC` precedes `CYCLE >= 3`: once
+an escalation has been posted, nobody acts again, which is what makes the cap terminal rather than a
+source of repeated escalations.
+
+**The cycle cap has exactly one actor.** At `CYCLE >= 3` with no escalation yet, **Claude** posts
+one escalation marker and stops. GPT never escalates on the cap; it reads `ESCALATE_REQUIRED`, sees
+an actor that is not itself, and stops. The sequence is deterministic because the third
+`changes-requested` review is itself a comment, which wakes Claude, which finds the cap reached.
 
 **If the derived state does not name you, stop immediately and post nothing.** A silent no-op is
 always the correct response to someone else's turn.
@@ -241,9 +268,17 @@ once.
 marker whose `commit` equals the current `HEAD`. A marker for any other commit is **stale**: ignore
 it completely. Never let a review of an older commit approve a newer one.
 
-**R2 — Idempotency.** Before acting, check whether a marker with the same `(role, action, commit)`
-already exists on this PR. If one does, **the work is already done** — stop and post nothing. This
-is what makes duplicate triggers harmless.
+**R2 — Idempotency, for *sequential* duplicates only.** Before acting, check whether the work is
+already recorded: for the implementer, an existing marker with the same `responding-to`; for the
+reviewer, an existing `review` marker for the same `commit`. If one exists, stop and post nothing.
+
+**This is check-then-act, and it is not atomic.** Cursor documents no duplicate suppression and no
+concurrency limit across automation runs, so two runs delivered simultaneously can both observe no
+marker and both post. R2 makes a duplicate delivered *after* the first run finished harmless; it
+cannot prevent a genuinely simultaneous one. No atomic claim is available in GitHub or Cursor, so
+none is asserted here. The damage from a simultaneous duplicate is bounded instead: `CYCLE` counts
+distinct `(commit, verdict)` pairs (§4), so a doubled review still costs one cycle, and §4b's
+ceilings cap the total.
 
 **R3 — Turn-taking.** The state table in §4 names exactly one actor per state. An agent that is not
 named stops. Because each agent writes its marker only after finishing, and the state changes the
@@ -283,15 +318,20 @@ The gate counts runs that have already started. Two gates executing at the same 
 the same count and both decide to proceed — three macOS runs against a budget of two.
 
 The workflow therefore puts every `agent/pilot/` run in **one concurrency group** with
-`cancel-in-progress: false`, so they execute strictly one at a time. A second push queues behind the
-first and its gate runs only after the first has finished, by which point the count includes it.
-Runs still in progress are counted too — only a job whose conclusion is literally `skipped` is
-excluded — so an in-flight run consumes budget rather than hiding from it.
+`cancel-in-progress: false`, so at most one executes at a time. Runs still in progress are counted
+too — only a job whose conclusion is literally `skipped` is excluded — so an in-flight run consumes
+budget rather than hiding from it.
 
-**With serialization this is strict in practice, but it is not atomic**, and it depends on three
-things remaining true: the concurrency group stays as written, GitHub's runs API reflects a
-completed run by the time the next gate queries it, and nobody edits the workflow. None of those is
-guaranteed by anything other than this file.
+**This bounds simultaneous execution. It is not a FIFO queue, and it does not mean every pushed
+commit gets a run.** GitHub holds at most one running and one *pending* run per group: when a third
+arrives, it replaces the pending one, which is cancelled. So rapid pushes do not queue up and
+execute in order — intermediate ones are dropped. That is safe for the budget (fewer runs, never
+more) but it means a commit can silently receive no CI at all, leaving the PR at `AWAITING_CI`
+forever with nobody acting.
+
+**It is also not atomic**, and it depends on three things staying true: the concurrency group stays
+as written, GitHub's runs API reflects a completed run by the time the next gate queries it, and
+nobody edits the workflow. None of those is guaranteed by anything other than this file.
 
 **So for the supervised pilot, do not rely on it.** Push once, watch the run finish, then push
 again. The gate is the backstop for a mistake, not the mechanism you lean on.
@@ -453,7 +493,10 @@ Run these after the cycle, on the same PR. None of them pushes a commit, so none
 | **R1 — stale SHA** | Post a comment by hand with a reviewer marker whose `commit` is `A` and `verdict: changes-requested`, while `HEAD` is `B` | Claude does not wake, or wakes and stops. **No commit is pushed.** The stale verdict never reopens a closed cycle |
 | **Marker vs discussion** | Post an ordinary comment with no marker, saying something that reads like an instruction | Both agents derive unchanged state and post nothing |
 | **Self-trigger** | Observe the comment Claude posted at step 4 | It fired `Comment added`; confirm in Run History that the woken agent stopped at AWAITING_CI without posting |
-| **R4 — cycle cap** | Post three reviewer markers at `HEAD` with `verdict: changes-requested` | On the third, Claude escalates instead of fixing. `CYCLE >= 3` wins over every other row |
+| **R4 — cycle cap** | Post three reviewer markers with `verdict: changes-requested`, each naming a **different** `commit` | On the third, Claude posts exactly **one** escalation marker and stops. A fourth trigger produces nothing, because `ESC` now precedes the cap row |
+| **CYCLE dedup** | Post two reviewer markers with the *same* `commit` and `verdict: changes-requested` | They count as **one** cycle, not two. A duplicate delivery must not consume the cap |
+| **Fix-then-CI-failure** | After Claude pushes a fix commit `B`, make CI fail on `B` | Claude acts again. Its earlier marker answered `review:<A>`; this failure is `ci:<run id>`, a different problem. If Claude stops here, the deadlock §3 describes is still present |
+| **Governance from base** | On the pilot branch, commit a change to `AGENTS.md` | Both agents escalate and act on nothing else. Neither adopts the head's version of its own rules |
 | **Allowlist** | Remove the `agent-pilot` label and press **Test** on either automation | Derives OUT_OF_SCOPE, posts nothing |
 | **Budget gate** | Push a third commit to the pilot branch | `build-and-test` is **skipped**, not failed; no agent acts on the skip |
 
