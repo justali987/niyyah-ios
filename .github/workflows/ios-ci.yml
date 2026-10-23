@@ -21,6 +21,17 @@ on:
       - "LICENSE"
   workflow_dispatch:
 
+# Pilot branches share a single concurrency group so their runs serialize. The budget gate works by
+# counting runs that have already happened, and two gates executing at the same moment would both
+# read the same count and both decide to proceed — three runs against a budget of two. Serializing
+# closes most of that window; see docs/AGENT-COORDINATION.md §5a for the part it cannot close.
+#
+# Everything else gets a group unique to its own run, which is the same as no grouping at all, so
+# ordinary branches behave exactly as they did before.
+concurrency:
+  group: ${{ startsWith(github.head_ref || github.ref_name, 'agent/pilot/') && 'agent-pilot-ci' || format('ungrouped-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
   budget-gate:
     # A cheap ubuntu guard (1x minutes) standing in front of the 10x macOS job.
@@ -56,7 +67,21 @@ jobs:
           EVENT: ${{ github.event_name }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
-          set -euo pipefail
+          # Deliberately NOT `set -e`. An aborting step would fail the job, and a failed check is
+          # something the agent cycle treats as a defect to fix — it would push a commit and spend
+          # the very minutes this gate protects. Every error path below instead ends in
+          # `fail_closed`, which exits 0 with proceed=false, so the macOS job is SKIPPED and the
+          # pull request stalls into a state the protocol assigns to nobody.
+          set -uo pipefail
+
+          fail_closed() {
+            echo "FAIL CLOSED: $1"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "reason=fail-closed - $1" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          is_number() { case "${1:-}" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac; }
 
           # A human starting a run by hand is never budgeted.
           if [ "$EVENT" = "workflow_dispatch" ]; then
@@ -73,27 +98,56 @@ jobs:
               exit 0 ;;
           esac
 
-          SINCE=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
-          gh api "repos/$REPO/actions/workflows/ios-ci.yml/runs?per_page=100" > runs.json
+          is_number "$PILOT_BUDGET" || fail_closed "PILOT_BUDGET is not a number"
+          is_number "$THIS_RUN"     || fail_closed "run id is not a number"
+
+          SINCE=$(date -u -d '7 days ago' +%Y-%m-%d) \
+            || fail_closed "could not compute the start of the budget window"
+
+          # `created>=` keeps total_count scoped to the window, so it can be used to detect a
+          # result set too large to read in one page.
+          if ! gh api "repos/$REPO/actions/workflows/ios-ci.yml/runs?per_page=100&created=%3E%3D$SINCE" \
+                 > runs.json 2> gh.err; then
+            fail_closed "could not list workflow runs - $(head -c 200 gh.err | tr '\n' ' ')"
+          fi
+
+          jq -e 'has("workflow_runs") and (.workflow_runs | type == "array")' runs.json > /dev/null 2>&1 \
+            || fail_closed "unexpected response shape when listing runs"
+
+          TOTAL=$(jq -r '.total_count // empty' runs.json)
+          is_number "$TOTAL" || fail_closed "total_count missing or not a number"
+          [ "$TOTAL" -le 100 ] \
+            || fail_closed "$TOTAL runs since $SINCE exceeds one page - cannot count reliably"
+
+          IDS=$(jq -r --argjson this "$THIS_RUN" \
+                '[.workflow_runs[]
+                  | select(.head_branch | startswith("agent/pilot/"))
+                  | select(.id != $this)
+                  | .id] | .[]' runs.json) \
+            || fail_closed "could not extract run ids"
 
           # Only runs that actually reached the macOS job count. A run whose build-and-test was
           # itself skipped by this gate spent no macOS minutes and must not consume budget.
           USED=0
-          for id in $(jq -r --arg since "$SINCE" --argjson this "$THIS_RUN" \
-                '[.workflow_runs[]
-                  | select(.created_at > $since)
-                  | select(.head_branch | startswith("agent/pilot/"))
-                  | select(.id != $this)
-                  | .id] | .[]' runs.json); do
-            n=$(gh api "repos/$REPO/actions/runs/$id/jobs" \
-                  --jq '[.jobs[] | select(.name == "build-and-test") | select(.conclusion != "skipped")] | length')
+          for id in $IDS; do
+            is_number "$id" || fail_closed "run id '$id' is not a number"
+            if ! gh api "repos/$REPO/actions/runs/$id/jobs" > jobs.json 2> gh.err; then
+              fail_closed "could not read jobs for run $id - $(head -c 200 gh.err | tr '\n' ' ')"
+            fi
+            jq -e 'has("jobs") and (.jobs | type == "array")' jobs.json > /dev/null 2>&1 \
+              || fail_closed "unexpected response shape for jobs of run $id"
+            n=$(jq -r '[.jobs[]
+                        | select(.name == "build-and-test")
+                        | select(.conclusion != "skipped")] | length' jobs.json) \
+              || fail_closed "could not count jobs for run $id"
+            is_number "$n" || fail_closed "job count for run $id is not a number"
             USED=$((USED + n))
           done
 
-          echo "Pilot macOS runs in the last 7 days: $USED (budget $PILOT_BUDGET)"
+          echo "Pilot macOS runs since $SINCE: $USED (budget $PILOT_BUDGET)"
           if [ "$USED" -ge "$PILOT_BUDGET" ]; then
             echo "proceed=false" >> "$GITHUB_OUTPUT"
-            echo "reason=pilot budget exhausted - $USED of $PILOT_BUDGET macOS runs used in the last 7 days" >> "$GITHUB_OUTPUT"
+            echo "reason=pilot budget exhausted - $USED of $PILOT_BUDGET macOS runs used since $SINCE" >> "$GITHUB_OUTPUT"
           else
             echo "proceed=true" >> "$GITHUB_OUTPUT"
             echo "reason=pilot run $((USED + 1)) of $PILOT_BUDGET this week" >> "$GITHUB_OUTPUT"

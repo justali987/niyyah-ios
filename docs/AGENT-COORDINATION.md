@@ -200,6 +200,37 @@ And if the same trigger were delivered twice, R2 finds an implementer marker alr
 **at most one comment per run**, and only after finishing its work — so a run can wake at most one
 other run, and only when the state has genuinely advanced.
 
+## 4b. Circuit breakers against a billing loop
+
+§4a's argument has a hole worth naming: it holds **only while agents obey the rule that a no-op
+posts nothing**. An agent that helpfully announces "nothing to do here" would post a comment, which
+fires `Comment added`, which wakes an agent, which announces again. Each firing bills Cursor usage.
+Nothing in GitHub or Cursor would stop it, and no CI minutes would be spent, so the macOS budget
+gate would never notice.
+
+Two countable breakers close it. Both are evaluated during state derivation, before any work.
+
+**B1 — Every comment an agent posts carries exactly one marker, as its first line.** An agent that
+has nothing to say posts nothing at all. There is no such thing as a markerless agent comment, so
+every agent comment is countable and subject to R2.
+
+**B2 — Hard ceilings per pull request.** If **either** of these holds, the agent performs no work:
+
+- the PR carries **8 or more** `RAHMAH:v1` markers, or
+- the PR carries **30 or more** comments in total, from anyone
+
+At the ceiling: if no `action: escalate` marker exists yet, post exactly one and stop. If one
+already exists, **post nothing**. That is what makes the breaker terminal rather than a new loop.
+
+Eight markers is generous — a full three-cycle run to the cap uses six, two per cycle. The total
+comment ceiling is the backstop for the case B1 is meant to prevent but cannot guarantee: a
+malfunctioning agent commenting without markers still trips it, because it counts every comment
+regardless of content.
+
+**What these are not.** They bound one pull request. They do not bound an agent that malfunctions
+across many PRs, and they do not cap Cursor spend. The only hard stops there are Cursor's own usage
+controls and the automation's Inactive toggle — see §5a.
+
 ## 5. The five safety rules
 
 These exist because a duplicated trigger, a stale review or a runaway loop costs real money — macOS
@@ -246,10 +277,35 @@ Three details that matter:
 - **Nothing else is affected.** Non-pilot branches and `workflow_dispatch` are waved through
   unbudgeted, so ordinary work is untouched.
 
+### Concurrent runs, and how strict the cap really is
+
+The gate counts runs that have already started. Two gates executing at the same instant would read
+the same count and both decide to proceed — three macOS runs against a budget of two.
+
+The workflow therefore puts every `agent/pilot/` run in **one concurrency group** with
+`cancel-in-progress: false`, so they execute strictly one at a time. A second push queues behind the
+first and its gate runs only after the first has finished, by which point the count includes it.
+Runs still in progress are counted too — only a job whose conclusion is literally `skipped` is
+excluded — so an in-flight run consumes budget rather than hiding from it.
+
+**With serialization this is strict in practice, but it is not atomic**, and it depends on three
+things remaining true: the concurrency group stays as written, GitHub's runs API reflects a
+completed run by the time the next gate queries it, and nobody edits the workflow. None of those is
+guaranteed by anything other than this file.
+
+**So for the supervised pilot, do not rely on it.** Push once, watch the run finish, then push
+again. The gate is the backstop for a mistake, not the mechanism you lean on.
+
 ### What it cannot guarantee
 
 **This is a soft guard, not a billing control.** It cannot stop spending that has already happened,
 it cannot see minutes consumed by other repositories on the account, and a workflow edit removes it.
+
+It does **fail closed**: any API error, malformed response, unexpected value, or result set too
+large to page through sets `proceed=false` rather than letting the run through. The step is
+deliberately not `set -e`, because an aborting step fails the job — and a failed check is something
+the agent cycle would try to fix by pushing a commit, spending exactly the minutes the gate exists
+to protect.
 
 > **The only hard stop against a paid overage is the account's spending limit in GitHub's billing
 > settings.** Set it to **$0** and an overage becomes impossible rather than merely discouraged.
@@ -368,6 +424,25 @@ label. Without that label the protocol refuses to run (§1a), which is itself wo
 Step 7 is the most important row in the table. If anything moves after step 6, stop and do not
 activate.
 
+### The one question only this pilot can answer
+
+Immediately after step 3 and again after step 6 — both of them GPT Reviewer runs — check that the
+reviewer wrote nothing:
+
+```bash
+git fetch origin
+git log --format='%H %an %ae %s' origin/agent/pilot/cycle-test
+gh pr view <n> --json commits --jq '.commits | length'
+```
+
+The commit count must be **unchanged** across each reviewer run, and no commit may appear that the
+reviewer's run could have produced.
+
+This is the empirical test of §10's open question: removing the "Open Pull Request" tool removes the
+documented way for GPT to write, but whether a cloud agent also carries ambient git credentials is
+undocumented. **If a commit appears here, stop the pilot** — the separation of duties does not hold
+and no amount of prompt wording will fix it.
+
 ### The guard tests — 0 CI runs
 
 Run these after the cycle, on the same PR. None of them pushes a commit, so none costs a macOS run.
@@ -396,9 +471,46 @@ Only then activate.
 
 Recorded because a system like this fails quietly, and whoever operates it should know where.
 
+### Unverified, and verifiable only by running the pilot
+
+**Whether GPT can write to the repository at all is not established.** The automation clones the
+repository, so the reviewer certainly has a working copy it could edit locally. Removing the "Open
+Pull Request" tool removes the documented path to opening or updating a pull request. What is *not*
+documented anywhere is whether a Cursor cloud agent also carries ambient git credentials that would
+let it `git push` without that tool.
+
+If it does, no configuration here stops it. The controls that remain are detection, not prevention:
+
+- After GPT's run in the pilot, check `git log --format='%H %an %ae %s' origin/<branch>` and confirm
+  no commit appeared that GPT's run could have authored.
+- Confirm the PR's commit count is unchanged across the reviewer's run.
+
+**Treat the first supervised cycle as the test of this specific question**, and do not widen the
+pilot until it has been answered by observation.
+
+**Cursor's branch filter behaviour is unverified.** The filter is configured in Cursor's UI and its
+glob semantics are not documented — in particular whether `*` crosses a `/`, which matters because
+pilot branches are `agent/pilot/<name>`. Two consequences:
+
+- Do **not** treat the Cursor branch filter as the allowlist. §1a's four checks, performed inside
+  the agent, are the real control; the filter is an optimisation that saves a wasted firing.
+- If the filter turns out not to match, the automation simply fires more often than needed and the
+  extra firings are no-ops. That is the safe direction to fail.
+
+For reference, the glob semantics that *are* known: the budget gate uses a shell `case` pattern,
+where `agent/pilot/*` **does** match `agent/pilot/cycle-test` because `*` crosses `/` in shell
+globbing. GitHub Actions' own `branches:` filter behaves differently — there `*` stops at `/` and
+`agent/pilot/**` would be required. The workflow does not use a `branches:` filter for this, and
+should not start without re-checking that distinction.
+
+### Known and accepted
+
 - **Read-only is enforced by configuration, not cryptography.** GPT is read-only because its
   automation lacks the "Open Pull Request" tool and because this document says so. A misconfiguration
   would silently remove that boundary. Check the tool list when changing either automation.
+- **A marker is only as trustworthy as whoever can comment.** Anyone with comment access can forge
+  one. Inside the pilot allowlist that is the repository's collaborators, which is an acceptable
+  trust boundary — and a reason never to extend the allowlist to PRs from forks.
 - **Cursor documents no loop or concurrency guarantees for automations.** R1–R5 are this system's own
   protection and the only protection there is.
 - **Cost is not capped by the protocol.** Every Claude push triggers a macOS CI run at a 10× minute
