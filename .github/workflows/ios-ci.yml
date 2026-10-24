@@ -145,17 +145,12 @@ jobs:
             jq -e 'has("jobs") and (.jobs | type == "array")' jobs.json > /dev/null 2>&1 \
               || fail_closed "unexpected response shape for jobs of run $id"
 
-            # A run with no budget-gate job predates this gate, so the gate never governed it and
-            # cannot retroactively charge it. Counting such runs would make the very first gated
-            # pilot cycle unrunnable: an ungated run already exists on agent/pilot/cycle-test, and
-            # with a budget of two it would leave room for only one gated run, not the two the
-            # pilot needs. The honest consequence is recorded in docs/AGENT-COORDINATION.md §5a —
-            # the first pilot week spends one more macOS run than the cap names.
-            gated=$(jq -r '[.jobs[] | select(.name == "budget-gate")] | length' jobs.json) \
-              || fail_closed "could not inspect jobs of run $id"
-            is_number "$gated" || fail_closed "gate-job count for run $id is not a number"
-            [ "$gated" -gt 0 ] || continue
-
+            # Every earlier run on a pilot branch counts, including runs from before this gate
+            # existed. The budget is a limit on macOS runs actually spent, not on runs this job
+            # happened to govern: leaving the older ones out would let a first pilot week spend
+            # more than the cap names while the documentation claimed otherwise. The consequence
+            # for the pilot schedule is handled in docs/AGENT-COORDINATION.md section 9, by
+            # waiting for the older runs to leave the window rather than by not counting them.
             n=$(jq -r '[.jobs[]
                         | select(.name == "build-and-test")
                         | select(.conclusion != "skipped")] | length' jobs.json) \
