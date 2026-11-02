@@ -44,14 +44,14 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
             guard delta >= 0 else { continue }
             handledKeys.insert(key)
             if delta <= triggerWindow {
-                play()
+                play(for: prayer)
                 return // one at a time; the dedup set keeps this from re-firing for the same prayer.
             }
         }
     }
 
-    private func play() {
-        guard let url = AthanAudio.playbackURL else { return }
+    private func play(for prayer: Prayer) {
+        guard let url = AthanAudio.playbackURL(for: prayer) else { return }
         do {
             // `.playback` (rather than `.ambient`) so the adhan is heard even if the silent switch is
             // on — the same choice virtually every other adhan app makes, since a missed call to

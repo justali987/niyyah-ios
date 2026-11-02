@@ -127,7 +127,7 @@ final class NotificationScheduler {
                 // only play in-app. This is a short (<30s, Apple's hard cap for custom notification
                 // sounds — anything longer silently falls back to the default chime) trimmed clip in a
                 // notification-compatible format (WAV; iOS doesn't accept mp3 here).
-                content.sound = (athanEnabled ? Self.athanNotificationSound : nil) ?? .default
+                content.sound = (athanEnabled ? Self.athanNotificationSound(for: item.prayer) : nil) ?? .default
             case .preReminder:
                 content.body = String(localized: "\(name) in \(item.minutesBefore) minutes — time to prepare.")
                 content.sound = .default
@@ -151,7 +151,12 @@ final class NotificationScheduler {
     /// from `AthanPlayer`'s: iOS local notifications only accept Linear PCM in WAV/AIFF/CAF (not mp3),
     /// and silently fall back to the default chime for anything 30 seconds or longer, so this has to
     /// be its own pre-trimmed, pre-converted asset rather than reusing the in-app playback file.
-    private static var athanNotificationSound: UNNotificationSound? {
-        AthanAudio.notificationSoundFilename.map { UNNotificationSound(named: UNNotificationSoundName($0)) }
+    ///
+    /// Per prayer, because Fajr's adhan includes *aṣ-ṣalātu khayrun min an-nawm* and the other four
+    /// do not. The notification is also the version most people actually hear at Fajr, since the app
+    /// is rarely open at that hour.
+    private static func athanNotificationSound(for prayer: Prayer) -> UNNotificationSound? {
+        AthanAudio.notificationSoundFilename(for: prayer)
+            .map { UNNotificationSound(named: UNNotificationSoundName($0)) }
     }
 }

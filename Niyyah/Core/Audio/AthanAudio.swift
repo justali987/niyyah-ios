@@ -19,6 +19,25 @@ enum AthanAudio {
     static let playbackResourceName = "athan"
     static let notificationResourceName = "athan_notification"
 
+    /// Fajr has its own recitation. The Fajr adhan includes *aṣ-ṣalātu khayrun min an-nawm*
+    /// ("prayer is better than sleep"), which the other four do not, so playing the ordinary adhan
+    /// at Fajr would be quietly wrong rather than merely generic.
+    static let fajrPlaybackResourceName = "athan_fajr"
+    static let fajrNotificationResourceName = "athan_notification_fajr"
+
+    /// Which resource names to try, in order, for a prayer.
+    ///
+    /// Fajr falls back to the ordinary adhan when no Fajr recording is bundled. That fallback is
+    /// deliberate: a build carrying only the general file should still play something at Fajr rather
+    /// than fall silent, and §`AthanPlayer` already treats "nothing bundled" as a no-op.
+    static func playbackNames(for prayer: Prayer) -> [String] {
+        prayer == .fajr ? [fajrPlaybackResourceName, playbackResourceName] : [playbackResourceName]
+    }
+
+    static func notificationNames(for prayer: Prayer) -> [String] {
+        prayer == .fajr ? [fajrNotificationResourceName, notificationResourceName] : [notificationResourceName]
+    }
+
     /// Every format `AVAudioPlayer` plays natively on iOS 17, so a licensed recording can be dropped
     /// in as whatever it arrives as, without conversion.
     static let playbackExtensions = ["mp3", "m4a", "wav", "aac", "flac", "caf"]
@@ -44,10 +63,17 @@ enum AthanAudio {
     /// `Bundle.main` would pin whichever files happen to be shipping — and these files are expected
     /// to be replaced or removed — so it would fail for a reason that has nothing to do with the
     /// logic it was meant to guard.
+    /// Considers the Fajr-specific names as well as the general ones: a build carrying only a Fajr
+    /// recording still has an athan to offer, so the controls should still appear.
     static func availability(resourceExists: (String, String) -> Bool) -> Availability {
-        Availability(
-            hasPlayback: playbackExtensions.contains { resourceExists(playbackResourceName, $0) },
-            hasNotificationSound: notificationExtensions.contains { resourceExists(notificationResourceName, $0) }
+        func anyExists(_ names: [String], _ extensions: [String]) -> Bool {
+            names.contains { name in extensions.contains { resourceExists(name, $0) } }
+        }
+        return Availability(
+            hasPlayback: anyExists([playbackResourceName, fajrPlaybackResourceName], playbackExtensions),
+            hasNotificationSound: anyExists(
+                [notificationResourceName, fajrNotificationResourceName], notificationExtensions
+            )
         )
     }
 
@@ -56,22 +82,32 @@ enum AthanAudio {
         availability { name, ext in Bundle.main.url(forResource: name, withExtension: ext) != nil }
     }
 
-    /// The file `AthanPlayer` plays, or `nil` when no playback asset is bundled.
-    static var playbackURL: URL? {
-        let name = playbackResourceName
-        return playbackExtensions
+    /// The recitation `AthanPlayer` plays for a prayer, or `nil` when nothing suitable is bundled.
+    static func playbackURL(for prayer: Prayer) -> URL? {
+        playbackNames(for: prayer)
             .lazy
-            .compactMap { Bundle.main.url(forResource: name, withExtension: $0) }
+            .compactMap { name in
+                playbackExtensions
+                    .lazy
+                    .compactMap { Bundle.main.url(forResource: name, withExtension: $0) }
+                    .first
+            }
             .first
     }
 
-    /// The filename `UNNotificationSound` needs, or `nil` when no notification asset is bundled.
-    static var notificationSoundFilename: String? {
-        let name = notificationResourceName
-        return notificationExtensions
+    /// The filename `UNNotificationSound` needs for a prayer, or `nil` when nothing is bundled.
+    static func notificationSoundFilename(for prayer: Prayer) -> String? {
+        notificationNames(for: prayer)
             .lazy
-            .compactMap { ext -> String? in
-                Bundle.main.url(forResource: name, withExtension: ext) == nil ? nil : "\(name).\(ext)"
+            .compactMap { name in
+                notificationExtensions
+                    .lazy
+                    .compactMap { ext -> String? in
+                        Bundle.main.url(forResource: name, withExtension: ext) == nil
+                            ? nil
+                            : "\(name).\(ext)"
+                    }
+                    .first
             }
             .first
     }

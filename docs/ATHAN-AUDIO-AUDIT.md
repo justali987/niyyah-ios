@@ -4,8 +4,15 @@
 **Question asked:** what are these files, where did they come from, and may Rahmah distribute them
 commercially on the App Store?
 
-**Answer: provenance is unrecorded for both files, so commercial distribution rights cannot be
-established. Both are release blockers.**
+> **RESOLVED, 2 November 2026.** Both placeholder files have been replaced by a commissioned
+> recording with full rights assigned in writing, and the fee is paid. Option A below is what
+> happened. The audit is kept as written because the reasoning still applies to the photographs
+> (§6), which remain open — and because a resolved finding is worth being able to re-read.
+>
+> See `docs/family-content-credits.md` for the agreement's terms and what is now bundled.
+
+**Answer, as audited: provenance was unrecorded for both files, so commercial distribution rights
+could not be established. Both were release blockers.**
 
 ---
 

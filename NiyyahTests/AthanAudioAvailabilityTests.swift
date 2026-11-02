@@ -104,8 +104,14 @@ final class AthanAudioAvailabilityTests: XCTestCase {
         // Whatever this build happens to ship, `AthanPlayer` and `AthanAudio` must answer the same
         // question identically — asserted as agreement rather than as a fixed value, so it holds both
         // before and after the audio files are replaced or removed.
-        XCTAssertEqual(AthanAudio.playbackURL != nil, AthanAudio.current.hasPlayback)
-        XCTAssertEqual(AthanAudio.notificationSoundFilename != nil, AthanAudio.current.hasNotificationSound)
+        //
+        // Phrased across all five prayers rather than one, because availability now means "some
+        // prayer has something to play". A build carrying only a Fajr recording is available, and
+        // asking about Dhuhr alone would wrongly report it as empty.
+        let anyPlayback = Prayer.salah.contains { AthanAudio.playbackURL(for: $0) != nil }
+        let anyNotification = Prayer.salah.contains { AthanAudio.notificationSoundFilename(for: $0) != nil }
+        XCTAssertEqual(anyPlayback, AthanAudio.current.hasPlayback)
+        XCTAssertEqual(anyNotification, AthanAudio.current.hasNotificationSound)
     }
 
     @MainActor
@@ -115,10 +121,76 @@ final class AthanAudioAvailabilityTests: XCTestCase {
 
     func testTheNotificationFilenameCarriesAnAcceptedExtension() {
         // If something is found, the name handed to `UNNotificationSound` must be `name.ext` with an
-        // extension iOS will actually play.
-        guard let filename = AthanAudio.notificationSoundFilename else { return } // nothing bundled
-        XCTAssertTrue(filename.hasPrefix(AthanAudio.notificationResourceName + "."))
-        let ext = String(filename.dropFirst(AthanAudio.notificationResourceName.count + 1))
-        XCTAssertTrue(AthanAudio.notificationExtensions.contains(ext), "unexpected extension \(ext)")
+        // extension iOS will actually play. A wrong extension does not error — it silently plays the
+        // default chime, which is the failure mode this whole file exists to prevent.
+        for prayer in Prayer.salah {
+            guard let filename = AthanAudio.notificationSoundFilename(for: prayer) else { continue }
+            let accepted = AthanAudio.notificationNames(for: prayer).flatMap { name in
+                AthanAudio.notificationExtensions.map { "\(name).\($0)" }
+            }
+            XCTAssertTrue(accepted.contains(filename), "\(prayer.rawValue) got unexpected \(filename)")
+        }
+    }
+
+    // MARK: - Fajr has its own recitation
+
+    func testFajrPrefersItsOwnRecordingWhenBothAreBundled() {
+        // The Fajr adhan includes aṣ-ṣalātu khayrun min an-nawm and the other four do not, so
+        // playing the ordinary adhan at Fajr is wrong rather than merely generic.
+        let names = AthanAudio.playbackNames(for: .fajr)
+        XCTAssertEqual(names.first, AthanAudio.fajrPlaybackResourceName, "Fajr must try its own file first")
+        XCTAssertEqual(AthanAudio.notificationNames(for: .fajr).first, AthanAudio.fajrNotificationResourceName)
+    }
+
+    func testFajrFallsBackToTheOrdinaryAdhanWhenNoFajrRecordingIsBundled() {
+        // A build carrying only the general file should still sound at Fajr rather than fall silent.
+        XCTAssertEqual(AthanAudio.playbackNames(for: .fajr).last, AthanAudio.playbackResourceName)
+        XCTAssertEqual(AthanAudio.notificationNames(for: .fajr).last, AthanAudio.notificationResourceName)
+        XCTAssertTrue(availability(containing: ["athan.mp3"]).hasPlayback)
+    }
+
+    func testTheOtherFourPrayersNeverReachForTheFajrRecording() {
+        // The regression that matters in the other direction: Dhuhr must not play the Fajr adhan,
+        // which would add a line that does not belong to it.
+        for prayer in Prayer.salah where prayer != .fajr {
+            XCTAssertEqual(
+                AthanAudio.playbackNames(for: prayer), [AthanAudio.playbackResourceName],
+                "\(prayer.rawValue) must consider only the ordinary adhan"
+            )
+            XCTAssertEqual(
+                AthanAudio.notificationNames(for: prayer), [AthanAudio.notificationResourceName],
+                "\(prayer.rawValue) must consider only the ordinary notification clip"
+            )
+        }
+    }
+
+    func testAFajrOnlyBundleStillCountsAsHavingAnAthan() {
+        // Availability means "some prayer has something to play". If only the Fajr files shipped,
+        // More must still offer the athan controls rather than hiding a working feature.
+        let playbackOnly = availability(containing: ["athan_fajr.mp3"])
+        XCTAssertTrue(playbackOnly.hasPlayback)
+        XCTAssertTrue(playbackOnly.hasAny)
+
+        let notificationOnly = availability(containing: ["athan_notification_fajr.wav"])
+        XCTAssertTrue(notificationOnly.hasNotificationSound)
+        XCTAssertTrue(notificationOnly.hasAny)
+    }
+
+    func testTheFourResourceNamesAreAllDistinct() {
+        // Each file is a different recording or a different cut; one must never satisfy another's
+        // lookup.
+        let names = [
+            AthanAudio.playbackResourceName,
+            AthanAudio.fajrPlaybackResourceName,
+            AthanAudio.notificationResourceName,
+            AthanAudio.fajrNotificationResourceName
+        ]
+        XCTAssertEqual(Set(names).count, names.count, "resource names must be distinct: \(names)")
+    }
+
+    func testMp3IsStillRejectedForTheFajrNotificationClip() {
+        // Same silent-fallback trap as the ordinary clip, on the file most people actually hear —
+        // the app is rarely open at Fajr.
+        XCTAssertFalse(availability(containing: ["athan_notification_fajr.mp3"]).hasNotificationSound)
     }
 }

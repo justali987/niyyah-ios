@@ -51,6 +51,14 @@ struct CreditsView: View {
                 )
             }
 
+            Section("The call to prayer") {
+                credit(
+                    "Adhan",
+                    detail: "Recited by Sayed Walid Rahimi, commissioned for Rahmah.",
+                    terms: "Recorded for this app, with full rights assigned in writing. Fajr has its own recitation."
+                )
+            }
+
             Section("Maps and places") {
                 credit(
                     "Prayer spaces",

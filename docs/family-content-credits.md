@@ -1,5 +1,50 @@
 # Family section — third-party content credits
 
+> This file is the project's asset-provenance register. Anything bundled that Rahmah did not author
+> is recorded here, with its source and its terms, so the question "may we ship this?" has one
+> answer in one place.
+
+## Adhan audio — commissioned, rights assigned
+
+**Status: cleared for commercial release.** This replaced two undocumented placeholder clips that
+had shipped since July 2026 with no recorded source (see `docs/ATHAN-AUDIO-AUDIT.md`).
+
+| | |
+|---|---|
+| Reciter | Sayed Walid Rahimi |
+| Commissioned via | Upwork, job #1027185225, "Professional Arabic Adhan (Azaan) Voice Recording" |
+| Agreement | Voice Recording Rights Assignment and Consent Agreement, signed by both parties 2 November 2026 |
+| Fee | One-time USD $50, paid. Rights assign on payment (clause 5.1) — confirmed paid |
+| Rights | All rights assigned: worldwide, exclusive, perpetual, irrevocable, royalty-free, transferable, sublicensable (clause 5) |
+| Mobile apps | Named explicitly as a permitted use (clause 6.1) |
+| Moral rights | Waived, including objection to edits — which is what permits the trimmed notification clips (clause 7) |
+| Warranties | Original, performed solely by the artist, no third-party audio, samples or music, no AI (clause 12), with indemnity (clause 13) |
+| Credit | Optional under clause 8.2. Rahmah credits him anyway, in the Credits screen |
+
+**The signed agreement is held by the owner and is deliberately not committed to this repository.**
+It carries the reciter's personal email address and signature, and this repository may not stay
+private.
+
+### What is bundled
+
+| File | Source | Treatment |
+|---|---|---|
+| `athan.mp3` | Regular adhan, processed (mosque ambience) | As delivered — MP3 320 kbps, 2m48s |
+| `athan_fajr.mp3` | Fajr adhan, processed (mosque ambience) | As delivered — MP3 320 kbps, 3m14s |
+| `athan_notification.wav` | Regular adhan, original clean | Trimmed to 25s with a 2s fade, converted to mono 44.1 kHz 16-bit linear PCM |
+| `athan_notification_fajr.wav` | Fajr adhan, original clean | Same treatment |
+
+The notification clips are cut from the **clean** versions rather than the processed ones: a
+25-second cut through a 2–3 second reverb tail sounds truncated, and a notification has to read
+clearly at low volume. They must stay under 30 seconds and in linear PCM — iOS does not error on a
+longer or wrongly-encoded sound, it silently substitutes the default chime.
+
+The masters (all eight delivered files, raw and processed) are **not** in this repository. They are
+roughly 230 MB and belong in the owner's own archive, not in git history.
+
+---
+
+
 All clips' words, structure and scene design are Niyyah's own. The animated illustrations inside
 some steps are free assets from LottieFiles, each published under the **Lottie Simple License
 (FL 9.13.21)** — free for commercial use, no attribution required. Credited here anyway, both as a
