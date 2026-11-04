@@ -23,20 +23,33 @@ No competitor name appears in the keywords. Apple rejects trademarked terms.
 
 ---
 
-## 1. App name — 30 characters
+## 1. App name — 30 characters — **DECIDED**
 
-The App Store Connect record is currently **"Niyyah : Prayer Times & Qibla"**, which no longer
-matches the app: it installs as **Rahmah**. Renaming it is blocker A6 and your decision — these are
-options, not a recommendation, since naming is under your freeze.
+> ### `Rahmah: Prayer Times & Qibla`
+>
+> **28 characters.** Chosen 5 November 2026.
 
-| Option | Chars | Note |
-|---|---|---|
-| `Rahmah: Prayer Times & Qibla` | 28 | Closest to the existing record; keeps both search terms |
-| `Rahmah: Muslim Prayer Times` | 27 | "Muslim" is a heavily searched qualifier |
-| `Rahmah — Prayer Times, Quran` | 28 | Leads with Quran instead of Qibla |
+The App Store Connect record currently reads **"Niyyah : Prayer Times & Qibla"**, which no longer
+matches an app that installs as **Rahmah**. Apple's Guideline 2.3.7 requires the two to correspond,
+so this was a rejection risk independent of taste. Renaming the record is the remaining action, and
+it is yours — see blocker A6.
 
-Whichever you pick, **drop its words from the keyword list** — Apple already indexes the name, and
-repeating them wastes characters.
+**"Rahmah" appears to be available.** Checked against Apple's own search API in the UAE, US and GB
+stores: **zero exact matches** for "Rahmah". Nearby but distinct are `ArRahmah`, `ArRahmah Dua`,
+`ArRahmah Duaa` (one Islamic institute) and `Rahma - رحمة`. Two caveats: App Store names are unique
+globally and that API ranks rather than enumerates, so **App Store Connect refusing the name as you
+type it is the only definitive check**; and availability is not findability.
+
+### Why this one
+
+- It is closest to the existing record, so the change reads as a rename rather than a new app.
+- It keeps the two highest-volume search terms in the most heavily weighted field.
+- **Qibla is under-served relative to demand** — competitors tend to lead with prayer times.
+
+Rejected: *Rahmah: Muslim Prayer Times* (drops Qibla, a real feature with real volume);
+*Rahmah — Prayer Times, Quran* (leads with the most competed-on part of the app); and bare *Rahmah*
+(cleanest and apparently available, but the name field is weighted heavily in search, and
+surrendering every term in it is a steep cost for a first release with no installed base).
 
 ## 2. Subtitle — 30 characters
 
@@ -57,10 +70,17 @@ Comma-separated, **no spaces after commas** (they count). Assumes the name conta
 and "Qibla", so neither appears here.
 
 ```
-azan,adhan,athan,salah,namaz,namaaz,quran,adhkar,dua,dhikr,hijri,ramadan,masjid,musalla,tasbih
+azan,adhan,athan,salah,namaz,namaaz,quran,adhkar,dua,dhikr,hijri,ramadan,masjid,musalla,tasbih,fajr
 ```
 
-**94 characters.** Six spare — add `sunnah` if you want it, or leave the margin.
+**99 characters**, one spare.
+
+**Checked against the chosen name and subtitle: no word appears in both.** Apple already indexes
+"Rahmah", "Prayer", "Times" and "Qibla" from the name, so repeating any of them here would waste
+characters — which is why `qibla` is deliberately absent.
+
+`fajr` was added with the spare characters rather than `sunnah`, which would have run to 101. It
+earns its place twice over: high search volume, and Fajr now has its own recitation in the app.
 
 Transliteration variants are deliberate: people search *azan*, *adhan* and *athan* for the same
 thing, and *namaz* and *namaaz* both appear. `musalla` is included because the prayer-space feature
@@ -222,8 +242,9 @@ Apple accepts this for a 1.0 and it is more honest than inventing a changelog.
 
 ## Submission checklist for these fields
 
-- [ ] App name decided and the ASC record renamed (blocker A6)
-- [ ] Keyword list adjusted so it does not repeat the chosen name
+- [x] App name decided — `Rahmah: Prayer Times & Qibla`
+- [ ] ASC record renamed to match (blocker A6)
+- [x] Keyword list checked against the name — no collisions
 - [ ] Arabic read by a native speaker, including the two flagged items above
 - [ ] Reciter's name confirmed in Arabic script
 - [ ] Copy checked against the build actually being submitted
