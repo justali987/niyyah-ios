@@ -345,3 +345,25 @@
 "Subtracted" = "المخصوم";
 "Result" = "النتيجة";
 "Zakat is only due once your zakatable wealth reaches the nisab — traditionally the value of 87.48g of gold or 612.36g of silver. Prices change daily, so enter today's value yourself from your local zakat authority or a current gold/silver price source; Rahmah doesn't fetch live market data." = "لا تجب الزكاة إلا إذا بلغ مالك الزكوي النصاب — وهو تقليديًا قيمة ٨٧٫٤٨ غرامًا من الذهب أو ٦١٢٫٣٦ غرامًا من الفضة. والأسعار تتغير يوميًا، فأدخل قيمة اليوم بنفسك من هيئة الزكاة لديك أو من مصدر سعري حديث للذهب والفضة؛ فرحمة لا تجلب بيانات السوق مباشرة.";
+
+/* ── Interpolated strings ──────────────────────────────────────────────────
+   SwiftUI and Foundation build these keys by substituting format specifiers
+   for the interpolations, so the key is "%lld min walk" and NOT the source
+   text. A wrong specifier binds to nothing and fails silently, the same way a
+   wrong character does — so these were derived from the declared Swift types
+   (Int -> %lld, String -> %@), and the separator was read from the source
+   rather than assumed: it is U+00B7 MIDDLE DOT, not an em dash.
+
+   VERIFY ON DEVICE. Nothing here can be proven correct without a build.
+
+   Only strings with no plural agreement are in this file. Anything counting
+   a noun lives in Localizable.stringsdict, because Arabic needs six plural
+   forms and a .strings file can only express one — "٥ دقيقة" would be wrong
+   where "٥ دقائق" is right.
+   ────────────────────────────────────────────────────────────────────────── */
+
+"Rahmah %@ · Made with care" = "رحمة %@ · صُنع بعناية";
+"Read all %lld" = "اقرأها كاملة (%lld)";
+"%lld° from north" = "%lld° من الشمال";
+"Day %lld" = "اليوم %lld";
+"Imsak is Fajr minus %lld minutes, a common precaution. Follow your local mosque if it differs." = "الإمساك هو الفجر ناقص %lld دقائق، وهو احتياط شائع. واتبع مسجدك إن خالف ذلك.";

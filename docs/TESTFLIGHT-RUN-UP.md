@@ -79,7 +79,30 @@ inside every documented constraint — but Apple's fallback is silent by design,
 quirk on a real device would look identical to everything working until you notice it is the wrong
 sound.
 
-### 4b. The photoless Ramadan card
+### 4b. Arabic — the interpolated strings
+
+**Switch the device to Arabic for this.** Arabic coverage went from 31% to 85%, and the interpolated
+strings are the part that cannot be verified any other way: SwiftUI builds their keys by substituting
+format specifiers, so a wrong specifier **binds to nothing and fails silently** — you see English
+where Arabic should be, with no error anywhere.
+
+| Where | Expect | Failure looks like |
+|---|---|---|
+| Prayer Assistant, a routed result | `١٢ دقيقة مشيًا` | "12 min walk" in English |
+| Quran surah list | `… · ٧ آيات` | "· 7 ayahs" |
+| Prayer Focus duration picker | `٥ دقائق` **and** `١٥ دقيقة` | Either the English, or `٥ دقيقة` — see below |
+| A pre-prayer reminder notification | Arabic throughout | English fragment mid-sentence |
+| More, at the very bottom | `رحمة ١٫٠ · صُنع بعناية` | English version string |
+
+**The Prayer Focus picker is the one to look at closely.** Arabic agrees nouns with the count across
+six categories, and 5 and 15 fall in different ones: `٥ دقائق` but `١٥ دقيقة`. If both read `دقيقة`
+the `.stringsdict` is not binding and only the singular form is coming through — which looks almost
+right, and is wrong half the time.
+
+Also worth a glance while you are in Arabic: the layout mirrors to right-to-left, so check nothing
+is clipped or overlapping on Today and in the Prayer Assistant.
+
+### 4c. The photoless Ramadan card
 
 `ramadan_small_acts.jpg` was removed and the "Small acts" card now draws a navy-into-ink gradient
 instead. **Nobody has seen it rendered.** The gradient is fixed rather than adaptive because the
@@ -87,7 +110,7 @@ card's text is hard-coded white — check it reads properly in **both** light an
 
 Ramadan cards rotate by day, so you may need to wait for card 3 or change the device date.
 
-### 4c. Everything the smoke test already covers
+### 4d. Everything the smoke test already covers
 
 Prayer times against a local source, the Qibla, a surah loading, and a nearby prayer-space search
 from a real location where the results make geographic sense. The last one is a judgement about

@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Arabic plurals.
+
+  These live here rather than in Localizable.strings because Arabic agrees its
+  nouns with the count across SIX categories, and a .strings file can hold only
+  one form. "٥ دقيقة" is wrong where "٥ دقائق" is right, and the Prayer Focus
+  picker offers both 5 and 15 minutes — so a single form is wrong for some of
+  its own options, every time.
+
+  The categories, and what governs them:
+    zero  0
+    one   1
+    two   2
+    few   3–10, and anything ending 3–10 (103, 1007…)
+    many  11–99, and anything ending 11–99
+    other everything else (100, 101, 1000…) and fractions
+
+  Note that Arabic "many" takes the SINGULAR noun — ١٥ دقيقة — which is why a
+  naive single form looks right for 11–99 and wrong for 3–10. That is exactly
+  the trap this file exists to avoid.
+
+  MACHINE-DRAFTED. A native speaker must read these. Verify on an Arabic
+  device: a wrong format specifier binds to nothing and fails silently.
+-->
+<plist version="1.0">
+<dict>
+
+    <!-- Prayer Intelligence: walking time to a prayer space. -->
+    <key>%lld min walk</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@minutes@ مشيًا</string>
+        <key>minutes</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>zero</key>
+            <string>أقل من دقيقة</string>
+            <key>one</key>
+            <string>دقيقة واحدة</string>
+            <key>two</key>
+            <string>دقيقتان</string>
+            <key>few</key>
+            <string>%lld دقائق</string>
+            <key>many</key>
+            <string>%lld دقيقة</string>
+            <key>other</key>
+            <string>%lld دقيقة</string>
+        </dict>
+    </dict>
+
+    <!-- Same, with the place name. Separator is U+00B7 MIDDLE DOT, read from source. -->
+    <key>%@ · %lld min walk</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%1$@ · %2$#@minutes@ مشيًا</string>
+        <key>minutes</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>zero</key>
+            <string>أقل من دقيقة</string>
+            <key>one</key>
+            <string>دقيقة واحدة</string>
+            <key>two</key>
+            <string>دقيقتان</string>
+            <key>few</key>
+            <string>%lld دقائق</string>
+            <key>many</key>
+            <string>%lld دقيقة</string>
+            <key>other</key>
+            <string>%lld دقيقة</string>
+        </dict>
+    </dict>
+
+    <!-- Prayer Focus duration picker, and the Family daily limit. -->
+    <key>%lld minutes</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@minutes@</string>
+        <key>minutes</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>zero</key>
+            <string>بلا حد</string>
+            <key>one</key>
+            <string>دقيقة واحدة</string>
+            <key>two</key>
+            <string>دقيقتان</string>
+            <key>few</key>
+            <string>%lld دقائق</string>
+            <key>many</key>
+            <string>%lld دقيقة</string>
+            <key>other</key>
+            <string>%lld دقيقة</string>
+        </dict>
+    </dict>
+
+    <!-- Family clip length, under a minute. -->
+    <key>%lld sec</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@seconds@</string>
+        <key>seconds</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>zero</key>
+            <string>٠ ثانية</string>
+            <key>one</key>
+            <string>ثانية واحدة</string>
+            <key>two</key>
+            <string>ثانيتان</string>
+            <key>few</key>
+            <string>%lld ثوانٍ</string>
+            <key>many</key>
+            <string>%lld ثانية</string>
+            <key>other</key>
+            <string>%lld ثانية</string>
+        </dict>
+    </dict>
+
+    <!-- Quran surah list: ayah count. Separator is U+00B7 MIDDLE DOT. -->
+    <key>%@ · %lld ayahs</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%1$@ · %2$#@ayahs@</string>
+        <key>ayahs</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>zero</key>
+            <string>بلا آيات</string>
+            <key>one</key>
+            <string>آية واحدة</string>
+            <key>two</key>
+            <string>آيتان</string>
+            <key>few</key>
+            <string>%lld آيات</string>
+            <key>many</key>
+            <string>%lld آية</string>
+            <key>other</key>
+            <string>%lld آية</string>
+        </dict>
+    </dict>
+
+    <!-- Qibla, spoken form for VoiceOver. -->
+    <key>Qibla %lld degrees from north</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>القبلة %#@degrees@ من الشمال</string>
+        <key>degrees</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>zero</key>
+            <string>صفر درجة</string>
+            <key>one</key>
+            <string>درجة واحدة</string>
+            <key>two</key>
+            <string>درجتان</string>
+            <key>few</key>
+            <string>%lld درجات</string>
+            <key>many</key>
+            <string>%lld درجة</string>
+            <key>other</key>
+            <string>%lld درجة</string>
+        </dict>
+    </dict>
+
+    <!-- Ramadan countdown. -->
+    <key>Around %lld days away (calculated). Your local authority confirms the start by moon sighting.</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>يبعد نحو %#@days@ (بالحساب). وجهتك المحلية تؤكد البداية برؤية الهلال.</string>
+        <key>days</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>zero</key>
+            <string>اليوم</string>
+            <key>one</key>
+            <string>يوم واحد</string>
+            <key>two</key>
+            <string>يومين</string>
+            <key>few</key>
+            <string>%lld أيام</string>
+            <key>many</key>
+            <string>%lld يومًا</string>
+            <key>other</key>
+            <string>%lld يوم</string>
+        </dict>
+    </dict>
+
+    <!-- Pre-prayer reminder notification. Separator is U+2014 EM DASH here. -->
+    <key>%@ in %lld minutes — time to prepare.</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%1$@ بعد %2$#@minutes@ — حان وقت الاستعداد.</string>
+        <key>minutes</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>lld</string>
+            <key>zero</key>
+            <string>لحظات</string>
+            <key>one</key>
+            <string>دقيقة واحدة</string>
+            <key>two</key>
+            <string>دقيقتين</string>
+            <key>few</key>
+            <string>%lld دقائق</string>
+            <key>many</key>
+            <string>%lld دقيقة</string>
+            <key>other</key>
+            <string>%lld دقيقة</string>
+        </dict>
+    </dict>
+
+</dict>
+</plist>
