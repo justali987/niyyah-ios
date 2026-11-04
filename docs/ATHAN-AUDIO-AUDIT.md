@@ -155,3 +155,54 @@ graceful-degradation path verified yet.
 | Would a user see a control that does nothing? | No — gated, with tests |
 | Is the athan credited anywhere in-app? | **No** — and it must not be until its source is known |
 | Is the licensing question resolved? | **No. This is a human decision** (§4) |
+
+---
+
+## 8. The full-athan question, and why v1 ships a 25-second clip
+
+Raised on 4 November 2026: other athan apps play the full adhan without the app being open. If they
+can, why can't Rahmah?
+
+### The cap is real
+
+Apple's `UNNotificationSound` documentation is explicit: *"Sound files must be less than 30 seconds
+in length. If the sound file is longer than 30 seconds, the system plays the default sound
+instead."* Muslim Pro's own support pages give the same reason for their truncated adhan.
+
+So no notification, from any app, plays a three-minute adhan. That part is settled.
+
+### But "no workaround exists" was wrong
+
+Three approaches do exist, and apps that appear to play the full athan are using one of them.
+
+**AlarmKit (iOS 26+) — the sanctioned route.** Apple's documentation states an AlarmKit alarm
+*"overrides both a device's focus and silent mode."* It presents like a Clock alarm, with a Stop
+button, so it **keeps sounding until dismissed** — which is what people experience as "the full
+athan". It needs `NSAlarmKitUsageDescription` and a runtime authorization prompt, but **no special
+entitlement**. Third-party sources suggest alarm sounds carry the same `.caf`/`.aiff`/`.wav` and
+30-second constraints; Apple's documentation does not say, and the looping behaviour may make it
+moot. Unverified — check before building.
+
+**Background audio mode — how it was done before iOS 26.** Declare `UIBackgroundModes: audio`, keep
+a near-silent audio session alive continuously so the app is never suspended, then play the full
+recitation at prayer time. Muslim Pro's "Sleep Mode" is this.
+
+**Chained 30-second notifications.** Audible gaps, a cluttered lock screen. Not seriously
+considered.
+
+### The decision, and why
+
+**v1 ships the 25-second clip. AlarmKit is a v1.1 feature.**
+
+Background audio is rejected outright, on two grounds. It drains battery around the clock, which is
+incompatible with an app whose whole proposition is being calm and light. And App Store guideline
+2.5.4 restricts background modes to their intended purpose — playing silence to stay resident is a
+known rejection risk, and this is a first submission.
+
+AlarmKit is the right answer, but not now. Rahmah's deployment target is iOS 17 and AlarmKit needs
+iOS 26, so it would be availability-gated to current devices only. It also brings its own permission
+prompt, a widget extension requirement for countdown presentations, and a different alerting UI —
+real feature work, outside the v1 scope freeze, days before a first submission.
+
+It makes a clear v1.1 headline: the athan sounds through silent mode and keeps going until you stop
+it.
