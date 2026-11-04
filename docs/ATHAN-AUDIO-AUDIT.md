@@ -134,9 +134,24 @@ header strips above hadith cards, five `ramadan_*.jpg` behind Ramadan's daily ca
 `4b6cbc1` and `cf8f63d` (both 2026-07-26).
 
 - No source named in either commit message
-- Not listed in `docs/family-content-credits.md`
-- **No credit entry in `CreditsView.swift`**
+- Not listed in `docs/family-content-credits.md` *(since corrected — it is now)*
+- No credit entry in `CreditsView.swift` — correct, and no obligation to have one
 - No embedded EXIF author, copyright or source string in any of the ten files
+
+> **Correction, 4 November 2026.** The claim above that provenance was unrecorded was **wrong**, and
+> the error was mine: I searched commit messages, the asset register, the credits screen and EXIF,
+> but not **code comments**. Two of them — in `SampleContent.swift` and `PhotoBackedCard.swift` —
+> record the images as **Unsplash License**, free for commercial use with no attribution required.
+>
+> That is a claim rather than a verified source list, and it covers only the Ramadan path; the five
+> `hadith_*` images carry no licence comment. But "a recorded claim naming a permissive licence" is a
+> materially different position from "nothing at all", and the difference changed the decision.
+>
+> Resolved by removing `ramadan_small_acts.jpg` — the single bundled image containing a person,
+> which is precisely what the Unsplash License does not cover — and recording the rest honestly,
+> caveat included, in `docs/family-content-credits.md`. The lesson worth keeping: an audit that
+> searches four places and finds nothing has established something about those four places, not
+> about the world.
 
 This is the same unresolved question as the athan: stock photography is licensed per-image, and
 several common sources require attribution or forbid commercial redistribution. `family-content-credits.md`
