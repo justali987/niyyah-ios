@@ -1,8 +1,9 @@
 # A9 — Age rating and content rights, answered
 
 **Drafted 5 November 2026.** Every answer below is derived from the app's actual content, with the
-file and line it comes from. Two answers are genuine judgement calls rather than mechanical reads;
-both are marked 🟡 and neither is settled here — they are yours.
+file and line it comes from. Two answers were genuine judgement calls rather than mechanical reads. **Both were decided
+on 5 November 2026** and are marked ✅ below, with the reasoning kept so the choice stays
+auditable rather than just recorded.
 
 Nothing in this document has been entered into App Store Connect. It exists so that when you open
 the questionnaire you are confirming findings rather than researching them.
@@ -34,6 +35,7 @@ date will ask them. Both answers for Rahmah are **No** (see §2.5), so it change
 ## 1. Recommendation up front
 
 **Answer the questionnaire so Rahmah rates 4+, and do _not_ opt into the Kids Category.**
+✅ **Confirmed 5 November 2026.**
 
 The Kids Category is opt-in, and opting in would be a mistake here. Rahmah is a prayer companion for
 adults that happens to contain a children's section — not a children's app. Opting in would impose
@@ -73,34 +75,39 @@ protective feature.
 | Question | Answer | Evidence |
 |---|---|---|
 | **Medical or Treatment Information** — diagnoses, managing conditions, medication, emergency or treatment guidance | ❌ **No** | None present |
-| **Health or Wellness Topics** — self-care or lifestyle recommendations such as calorie tracking, dieting advice or exercise recommendations | 🟡 **Recommend No — your call** | See below |
+| **Health or Wellness Topics** — self-care or lifestyle recommendations such as calorie tracking, dieting advice or exercise recommendations | ✅ **No** — decided 5 Nov 2026 | See below |
 
-🟡 **The one to think about.** Rahmah's Journey tab logs prayers and surfaces gentle observations
+✅ **Decided: No.** The reasoning, kept because the call was not obvious: Rahmah's Journey tab logs prayers and surfaces gentle observations
 about patterns, and the More screen calls the setting "Prayer logging & patterns". Structurally that
 is habit tracking. But Apple's definition is explicitly about *health and lifestyle* — calories,
 dieting, exercise — and Rahmah offers no advice in any of those domains. Prayer is religious
 practice, not self-care guidance, and the app is careful never to frame it as self-improvement: the
 analytics are documented as *"Never a score to beat"*
 ([JourneyAnalytics.swift:14](Niyyah/Core/Journey/JourneyAnalytics.swift:14)), with no streaks and no
-targets. **I recommend No.** If you would rather be conservative, answering Yes at the "Infrequent"
-level would not push Rahmah above 4+ on its own — so the downside of over-declaring here is small,
-which is an argument for declaring if you are at all unsure.
+targets.
+
+**Answered No.** The conservative alternative was available and nearly free — "Infrequent"
+would not have pushed Rahmah above 4+ — so this was decided on accuracy rather than on
+avoiding risk. Worth noting that this is the opposite reasoning to A5, where declaring was
+chosen *because* it was correct either way. The difference: over-declaring a privacy label
+still describes a data flow that genuinely happens, whereas declaring a wellness topic Rahmah
+does not offer would simply be untrue.
 
 ### 2.4 Violence
 
 | Question | Answer |
 |---|---|
 | **Cartoon or Fantasy Violence** | ❌ **No** |
-| **Realistic Violence** | 🟡 **Recommend No — your call, see below** |
+| **Realistic Violence** | ✅ **No** — decided 5 Nov 2026 |
 | **Prolonged Graphic or Sadistic Realistic Violence** | ❌ **No** |
-| **Guns or Other Weapons** | 🟡 **Recommend No — same question** |
+| **Guns or Other Weapons** | ✅ **No** — decided 5 Nov 2026 |
 
 **Bundled content is clean.** All five hadith concern intention, prayer, kindness and speech
 (`NiyyahKit/Content/`). The 35 family clips cover prayer, Ramadan, Hajj and the Islamic calendar.
 The nine Lottie animations are decorative — though note they are still **visually unreviewed**
 (blocker B2), so this answer rests on their titles for those nine items.
 
-🟡 **The judgement call is scripture.** Rahmah fetches the full Quran text and a Saheeh International
+✅ **Decided: No.** The judgement call was scripture, and the reasoning is kept here: Rahmah fetches the full Quran text and a Saheeh International
 translation from `alquran.cloud` on demand ([QuranService.swift](Niyyah/Core/Quran/QuranService.swift)).
 The Quran contains passages describing historical warfare. Two honest readings:
 
@@ -109,9 +116,10 @@ The Quran contains passages describing historical warfare. Two honest readings:
   rated 4+. The app depicts nothing; it renders typeset scripture.
 - **Yes, infrequent**: the text is accessible in the app and does reference armed conflict.
 
-I recommend **No**, but I am not qualified to rule on how scripture should be classified, and this
-sits next to A3. **It is a reasonable item to put to the same reviewer**, since they are already
-reading the content pack — it costs you nothing to ask them while they have it open.
+**Answered No**, on the first reading: the app depicts nothing, it renders typeset scripture
+fetched on demand. This also removes A9's dependency on A3, which was the only thing linking
+them. The questionnaire stays editable until the build is submitted for review, so if the
+content reviewer raises it unprompted the answer can still be revised.
 
 ### 2.5 The questions expected 16 November 2026
 
@@ -165,13 +173,13 @@ position — just know what it rests on.
 |---|---|
 | **B2** | The nine Lottie animations are still visually unreviewed, and §2.4's "No" partly rests on their titles. Folds into A3 |
 | **B3** | Now largely answered: the gate is the spelled-out-arithmetic pattern Apple's guidance expects, and nothing behind it is dangerous — no purchases, no links, no data sharing. Since §1 recommends staying out of the Kids Category, Apple's strict gate rule does not bind anyway |
-| **A3** | If the reviewer is willing, ask them the §2.4 scripture question while they have the content pack open |
+| **A3** | No longer blocks A9 — the §2.4 scripture question was answered on 5 Nov 2026. Worth mentioning to the reviewer only if they raise it themselves |
 
 ---
 
 ## 5. Order to do this in
 
-1. Finish **A3**. If the reviewer answers the scripture question, §2.4 stops being a judgement call.
+1. ~~Finish A3 first~~ — no longer a dependency; §2.4 was answered on 5 Nov 2026. A9 can be completed now.
 2. Answer the age rating questions above in **App Information**. Expect **4+**.
 3. Do **not** opt into the Kids Category.
 4. Affirm content rights per §3.

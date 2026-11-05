@@ -9,18 +9,31 @@
   time, free disk space, active keyboard) is genuinely unused — verified by
   searching the source, not assumed.
 
-  PENDING HUMAN DETERMINATION (release blocker, docs/PRODUCTION-CHECKLIST.md section 10b):
-  the collected-data list below is empty only because the classification of the coordinate
-  flows described below has not been decided. It is not a finding that nothing is collected.
-  Rahmah has no account, no analytics, no third-party trackers, and prayer logs and
-  reflections never leave the device. Its network calls are the Quran text/audio
-  from alquran.cloud (a surah number), nearby prayer spaces from the OpenStreetMap
-  Overpass API (the phone's coordinates), and walking routes from Apple's MapKit
-  (the phone's coordinates and up to five destination coordinates). No Rahmah
-  account or identifier is attached to any of them. Whether sending coordinates to
-  those services counts as "data collection" for the App Store privacy label and
-  this manifest has not been determined and needs a human decision; the list below
-  has not been changed. All of it is disclosed in the app's own Privacy screen.
+  DECIDED 5 November 2026 — Precise Location is declared. See
+  docs/PRIVACY-LABEL-DECISION.md for the full reasoning; the short form follows.
+
+  Rahmah sends the phone's coordinates to three places: the OpenStreetMap Overpass
+  API (nearby prayer spaces), Apple's MapKit (walking routes, with up to five
+  destination coordinates), and Apple's CLGeocoder (turning a coordinate into a
+  place name). The Quran call carries a surah number only. No Rahmah account or
+  identifier is attached to any of them — there is no account to attach.
+
+  Apple defines "collect" as transmitting data off the device in a way that allows
+  access for longer than is needed to service the request in real time. Two of the
+  three endpoints are Apple's own. The third, Overpass, is volunteer-run
+  infrastructure whose log retention is not a term Rahmah has agreed and cannot
+  observe — so whether that flow is collection depends on a fact about somebody
+  else's server, which nobody here can establish.
+
+  Declaring is correct under either answer, and that asymmetry is the whole reason
+  for the decision. Over-declaring is not a violation; an inaccurate label is
+  grounds for rejection and, after release, removal — against an app whose entire
+  proposition is trustworthiness. The declaration below still says what matters to
+  a reader: not linked to identity, never used for tracking, App Functionality only.
+
+  Prayer logs and reflections are not listed because they never leave the device.
+  There is no account, no analytics and no third-party tracker anywhere in the app.
+  All of this is disclosed in the app's own Privacy screen.
 
   NSPrivacyTracking is false: nothing here is linked to third-party data for
   advertising, and there are no tracking domains to list.
@@ -38,7 +51,22 @@
     <array/>
 
     <key>NSPrivacyCollectedDataTypes</key>
-    <array/>
+    <array>
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypePreciseLocation</string>
+            <!-- Not linked: there is no account or identifier to link it to. -->
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <false/>
+            <!-- Not tracking: nothing is joined with third-party data for advertising. -->
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+    </array>
 
     <key>NSPrivacyAccessedAPITypes</key>
     <array>
