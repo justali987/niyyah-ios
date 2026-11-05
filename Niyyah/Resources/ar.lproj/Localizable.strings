@@ -367,3 +367,35 @@
 "%lld° from north" = "%lld° من الشمال";
 "Day %lld" = "اليوم %lld";
 "Imsak is Fajr minus %lld minutes, a common precaution. Follow your local mosque if it differs." = "الإمساك هو الفجر ناقص %lld دقائق، وهو احتياط شائع. واتبع مسجدك إن خالف ذلك.";
+
+/* ── Parent gate ───────────────────────────────────────────────────────
+   Added 6 Nov 2026. Without these the gate rendered an Arabic heading above an
+   English question, and a parent who does not read English could not pass it —
+   which locked them out of the only screen where the daily limit is set or the
+   Family section is switched off.
+
+   The mechanism survives translation intact: the gate works because a
+   pre-reader can recognise a numeral but cannot read a word, and سبعة is no
+   more readable to a five-year-old than "seven". The numerals on the keypad
+   are Western digits in both languages, which is what the UAE uses day to day.
+
+   The numbers are the ordinary citation forms used for arithmetic. Two
+   phrasings were available for the question and the other is
+   "كم يساوي %@ في %@؟"; حاصل ضرب was chosen as the more standard
+   mathematical wording. Worth a second opinion during the A8 read.
+
+   VERIFY ON DEVICE, like everything else in this file.
+   ──────────────────────────────────────────────────────────── */
+
+"What is %@ times %@?" = "كم حاصل ضرب %@ في %@؟";
+"zero" = "صفر";
+"one" = "واحد";
+"two" = "اثنان";
+"three" = "ثلاثة";
+"four" = "أربعة";
+"five" = "خمسة";
+"six" = "ستة";
+"seven" = "سبعة";
+"eight" = "ثمانية";
+"nine" = "تسعة";
+"Delete" = "حذف";

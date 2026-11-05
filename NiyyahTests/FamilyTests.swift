@@ -1,4 +1,5 @@
 import XCTest
+import Foundation
 @testable import Niyyah
 
 /// Tests for the Family section: the daily-limit ledger (the one rule a parent depends on), the
@@ -217,5 +218,52 @@ final class FamilyTests: XCTestCase {
                 XCTAssertNil(clip.credit, "\(clip.id) is Niyyah's own content and should not credit anyone")
             }
         }
+    }
+
+    // MARK: - Localisation coverage
+
+    private static var repositoryRoot: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    /// Every string the parent gate shows must exist in Arabic. This is not cosmetic: the gate is
+    /// the only way into Family settings, so an untranslated question locks an Arabic-reading
+    /// parent out of the daily limit and the switch that hides the section.
+    ///
+    /// `testParentGateQuestionSpellsNumbersAsWords` cannot catch this, and no test could while it
+    /// resolved strings the normal way — `String(localized:)` returns the *test host's* locale, so
+    /// a missing Arabic key reads back as perfectly good English. This reads the file instead.
+    ///
+    /// The required keys are derived from the code rather than retyped. The question's key comes
+    /// from `LocalizedStringResource.key`, which is what the interpolation actually built, so
+    /// rewording the question fails this test instead of silently losing its translation.
+    func testArabicCoversEveryStringTheParentGateNeeds() throws {
+        let arabic = try Self.repositoryFile("Niyyah/Resources/ar.lproj/Localizable.strings")
+
+        // `spelled` has no key accessor, so its output is only the key when the host is English.
+        try XCTSkipUnless(ParentGateChallenge.spelled(7) == "seven",
+                          "Test host is not English, so the gate's keys cannot be read back.")
+
+        var required = Set<String>()
+        for _ in 0..<200 { required.insert(ParentGateChallenge.random().question.key) }
+        for n in 0...9 { required.insert(ParentGateChallenge.spelled(n)) }
+        // Literals in ParentGateView with no accessor to derive them from.
+        required.formUnion(["For a grown-up", "Not now", "Delete"])
+
+        let missing = required.filter { !arabic.contains("\"\($0)\" = ") }.sorted()
+        XCTAssertTrue(
+            missing.isEmpty,
+            "Niyyah/Resources/ar.lproj/Localizable.strings is missing \(missing.count) key(s) the "
+                + "parent gate needs: \(missing.joined(separator: ", ")). Without them the gate "
+                + "shows English text to an Arabic reader, who then cannot reach Family settings."
+        )
+    }
+
+    private static func repositoryFile(_ path: String) throws -> String {
+        guard let text = try? String(contentsOf: repositoryRoot.appendingPathComponent(path),
+                                     encoding: .utf8) else {
+            throw XCTSkip("\(path) is not readable from the test host")
+        }
+        return text
     }
 }
