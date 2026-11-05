@@ -23,33 +23,38 @@ No competitor name appears in the keywords. Apple rejects trademarked terms.
 
 ---
 
-## 1. App name — 30 characters — **DECIDED**
+## 1. App name — 30 characters — **SET**
 
-> ### `Rahmah: Prayer Times & Qibla`
+> ### `Rahmah: Salah & Life`
 >
-> **28 characters.** Chosen 5 November 2026.
+> **20 characters.** Entered in App Store Connect on 5 November 2026 and accepted, which is the
+> only definitive proof the name was free — App Store names are unique globally.
 
-The App Store Connect record currently reads **"Niyyah : Prayer Times & Qibla"**, which no longer
-matches an app that installs as **Rahmah**. Apple's Guideline 2.3.7 requires the two to correspond,
-so this was a rejection risk independent of taste. Renaming the record is the remaining action, and
-it is yours — see blocker A6.
+This is not the name this document recommended. The recommendation was
+`Rahmah: Prayer Times & Qibla` (28 characters), and the reasoning for it is kept below, because it
+is still the reasoning that governs the keyword field.
 
-**"Rahmah" appears to be available.** Checked against Apple's own search API in the UAE, US and GB
-stores: **zero exact matches** for "Rahmah". Nearby but distinct are `ArRahmah`, `ArRahmah Dua`,
-`ArRahmah Duaa` (one Islamic institute) and `Rahma - رحمة`. Two caveats: App Store names are unique
-globally and that API ranks rather than enumerates, so **App Store Connect refusing the name as you
-type it is the only definitive check**; and availability is not findability.
+**What the change costs, and what it does not.** It does not cost compliance. Guideline 2.3.7 asks
+only that the store record and the installed app correspond, and both now read **Rahmah**, which is
+what closed blocker A6. What it costs is search. The name is the most heavily weighted field Apple
+indexes, and this one spends it on *Salah* — which was already a keyword, so it is now paid for
+twice — and *Life*, which almost nobody searches. Three terms the recommended name would have
+carried for free, **qibla**, **prayer** and **times**, had to be bought back out of the
+100-character keyword budget instead. §3 was rebuilt for that and reflects the name as set.
 
-### Why this one
+### Why the longer name was recommended
 
-- It is closest to the existing record, so the change reads as a rename rather than a new app.
 - It keeps the two highest-volume search terms in the most heavily weighted field.
 - **Qibla is under-served relative to demand** — competitors tend to lead with prayer times.
 
-Rejected: *Rahmah: Muslim Prayer Times* (drops Qibla, a real feature with real volume);
-*Rahmah — Prayer Times, Quran* (leads with the most competed-on part of the app); and bare *Rahmah*
-(cleanest and apparently available, but the name field is weighted heavily in search, and
-surrendering every term in it is a steep cost for a first release with no installed base).
+**"Rahmah" was checked for availability** against Apple's own search API in the UAE, US and GB
+stores: **zero exact matches**. Nearby but distinct are `ArRahmah`, `ArRahmah Dua`, `ArRahmah Duaa`
+(one Islamic institute) and `Rahma - رحمة`. That check was indicative only, since the API ranks
+rather than enumerates; App Store Connect accepting the name on save is what settled it.
+
+Rejected along the way: *Rahmah: Muslim Prayer Times* (drops Qibla, a real feature with real
+volume); *Rahmah — Prayer Times, Quran* (leads with the most competed-on part of the app); and bare
+*Rahmah* (cleanest, but surrenders every term in the field Apple weights most).
 
 ## 2. Subtitle — 30 characters
 
@@ -66,25 +71,40 @@ defensible, and "calm" sets the tone before anyone opens the app.
 
 ## 3. Keywords — 100 characters
 
-Comma-separated, **no spaces after commas** (they count). Assumes the name contains "Prayer Times"
-and "Qibla", so neither appears here.
+Comma-separated, **no spaces after commas** (they count). **Rebuilt 5 November 2026** for the name
+as actually set — see §1.
 
 ```
-azan,adhan,athan,salah,namaz,namaaz,quran,adhkar,dua,dhikr,hijri,ramadan,masjid,musalla,tasbih,fajr
+qibla,prayer,times,azan,adhan,athan,namaz,quran,adhkar,dua,dhikr,compass,ramadan,masjid,musalla,fajr
 ```
 
-**99 characters**, one spare.
+**Exactly 100 characters**, sixteen words, nothing spare.
 
-**Checked against the chosen name and subtitle: no word appears in both.** Apple already indexes
-"Rahmah", "Prayer", "Times" and "Qibla" from the name, so repeating any of them here would waste
-characters — which is why `qibla` is deliberately absent.
+### What changed, and why
 
-`fajr` was added with the spare characters rather than `sunnah`, which would have run to 101. It
-earns its place twice over: high search volume, and Fajr now has its own recitation in the app.
+`salah` came out: it is in the app name now, and Apple indexes the name already, so keeping it here
+would have paid twice for one word. That freed the budget for the three terms the name no longer
+carries — `qibla`, `prayer` and `times`. Apple combines keywords into phrases by itself, so `prayer`
+and `times` match the query *prayer times* without the phrase being stored as such.
+
+`hijri` was dropped to make room for `compass`. Both wanted the last slot and only one fitted. The
+call went to `compass` because *qibla compass* is one of the highest-volume queries in this category
+and Apple matches it only when **both** words are available — `qibla` on its own does not. The Hijri
+calendar is a real feature, so this is a genuine loss, only a smaller one. `namaaz` and `tasbih`
+also came out in the rebuild.
+
+Checked against the name and the subtitle: **no word appears in both.** Already indexed free from
+the name are *Rahmah*, *Salah* and *Life*; from the subtitle, *account*, *tracking* and *calm*.
 
 Transliteration variants are deliberate: people search *azan*, *adhan* and *athan* for the same
-thing, and *namaz* and *namaaz* both appear. `musalla` is included because the prayer-space feature
-is genuinely about finding one, and almost nobody competes on that word.
+thing, and *namaz* is how a large part of the audience writes it. `musalla` is kept because the
+prayer-space feature is genuinely about finding one, and almost nobody competes on that word.
+`fajr` earns its place twice over: high search volume, and Fajr now has its own recitation.
+
+**The Arabic keyword field is still empty.** App Store Connect keeps a separate 100-character
+keyword list per localisation. This one is English. If an Arabic localisation is published, it needs
+its own list — transliterations like *azan* and *namaz* are pointless in Arabic script, and the
+English list cannot simply be reused.
 
 ## 4. Promotional text — 170 characters
 
@@ -242,9 +262,10 @@ Apple accepts this for a 1.0 and it is more honest than inventing a changelog.
 
 ## Submission checklist for these fields
 
-- [x] App name decided — `Rahmah: Prayer Times & Qibla`
-- [ ] ASC record renamed to match (blocker A6)
-- [x] Keyword list checked against the name — no collisions
+- [x] App name set in App Store Connect — `Rahmah: Salah & Life`
+- [x] ASC record renamed, Guideline 2.3.7 satisfied (blocker A6 closed 5 Nov 2026)
+- [x] Keyword list rebuilt for the name as set — no collisions (§3)
+- [ ] Arabic keyword field drafted, if an Arabic localisation is published
 - [ ] Arabic read by a native speaker, including the two flagged items above
 - [ ] Reciter's name confirmed in Arabic script
 - [ ] Copy checked against the build actually being submitted
