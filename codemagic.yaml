@@ -18,7 +18,7 @@
 
 workflows:
   ios-testflight:
-    name: Niyyah iOS · TestFlight
+    name: Rahmah iOS · TestFlight
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -56,9 +56,11 @@ workflows:
       #
       #     git tag build-$(date +%Y%m%d-%H%M) && git push origin --tags
       #
-      # Requires Codemagic's GitHub integration to actually be receiving events for this repo. If a
-      # tag push doesn't start a build, that integration needs enabling once in the Codemagic UI
-      # (Apps → Niyyah → Settings → Webhooks); the repo currently has no classic webhook configured.
+      # This requires Codemagic's GitHub integration to actually be receiving events for the repo,
+      # and as of 5 Nov 2026 it is: GitHub's delivery log shows an active Codemagic webhook with
+      # `create` and `push` both delivered 202, and tag build-20261105-1906 produced TestFlight
+      # build #42 end to end without anyone touching the web UI. If a tag push ever stops starting
+      # a build, that integration is the first thing to check (Apps → Settings → Webhooks).
       events:
         - tag
       tag_patterns:

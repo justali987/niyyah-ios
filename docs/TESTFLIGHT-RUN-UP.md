@@ -46,7 +46,7 @@ beside it.
 
 ## 3. While it runs
 
-Codemagic's workflow is `ios-testflight` ("Niyyah iOS · TestFlight"). It generates the project from
+Codemagic's workflow is `ios-testflight` ("Rahmah iOS · TestFlight"). It generates the project from
 `project.yml`, sets the build number from its own counter, fetches or creates signing files for
 **both** bundle IDs, builds a signed IPA and uploads.
 

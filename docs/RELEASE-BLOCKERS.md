@@ -65,8 +65,7 @@ Recorded so they do not get re-litigated.
 | iPad screenshots | `TARGETED_DEVICE_FAMILY: 1` — iPhone only |
 | Dormant CloudKit / Foursquare code | Performs zero runtime operations. Out of scope by standing instruction |
 | Prayer Intelligence feature work | Frozen for v1 by standing instruction. Belongs to v1.1 |
-| Codemagic workflow still titled "Niyyah iOS · TestFlight" | Cosmetic and internal to Codemagic — invisible to testers and to Apple, and it has no bearing on the product name, the bundle id or Guideline 2.3.7 (see A6). Renaming it means editing `codemagic.yaml`, which the changed-files gate treats as build-relevant, so the fix alone would cost a full macOS run (~90 billable minutes). **Deferred 6 Nov 2026 — bundle with the next real code change** |
-| Stale comment in `codemagic.yaml` claiming no webhook is configured | Wrong as of 5 Nov 2026. GitHub’s delivery log shows an active Codemagic webhook on this repository with `create` and `push` both delivered `OK 202`, and tag `build-20261105-1906` produced TestFlight build **#42** end to end. The comment is misleading but harmless, and the same ~90-minute cost argument applies. **Deferred 6 Nov 2026 — bundle with the next real code change** |
+| Codemagic workflow title and its stale webhook comment | ✅ **Both fixed 6 Nov 2026**, folded into the parent-gate commit exactly as planned, so they cost no build of their own. The label now reads "Rahmah iOS · TestFlight" and the comment records what is actually true: an active webhook delivering `create` and `push` at 202, and tag `build-20261105-1906` producing TestFlight build #42 end to end. The workflow **key** `ios-testflight`, the `events:` list and the `tag_patterns:` block were left untouched — Codemagic identifies the workflow by its key, and build triggers are off limits by standing instruction. |
 
 ---
 
