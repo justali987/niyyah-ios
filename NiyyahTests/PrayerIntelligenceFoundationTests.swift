@@ -982,9 +982,15 @@ final class NearbyPrivacyDisclosureTests: XCTestCase {
         XCTAssertTrue(PrivacyCopy.storedData.contains("send your location"))
     }
 
+    /// Repository files scanned for prohibited absolute claims. Hoisted out of the test below
+    /// because the CI gate needs the same list: these are documents a *test* reads, so editing
+    /// one can fail the build, and the gate must not treat them as inert documentation.
+    static let scannedDocuments = ["README.md", "docs/PRIVACY-POLICY.md",
+                                   "docs/rahmah-privacy.html", "docs/PRODUCTION-CHECKLIST.md",
+                                   "project.yml"]
+
     func testPublishedDocumentsMakeNoProhibitedAbsoluteClaim() throws {
-        let files = ["README.md", "docs/PRIVACY-POLICY.md", "docs/rahmah-privacy.html",
-                     "docs/PRODUCTION-CHECKLIST.md", "project.yml"]
+        let files = Self.scannedDocuments
 
         var scanned = 0
         for file in files {
@@ -1066,6 +1072,29 @@ final class NearbyPrivacyDisclosureTests: XCTestCase {
             (widgetParsed?["NSPrivacyCollectedDataTypes"] as? [[String: Any]])?.isEmpty, true,
             "the widget makes no network requests and must declare no collection"
         )
+    }
+
+    /// The CI gate skips the macOS build when a push touched documentation only. That is safe
+    /// only while no test reads the documentation in question — and several do. If a document
+    /// joins `scannedDocuments` without joining the gate's exception list, a change to it would
+    /// skip the very build that would have caught the problem. This test is what stops the two
+    /// lists drifting apart in silence.
+    func testTheCIGateKnowsWhichDocumentsTheTestsRead() throws {
+        let workflow = try Self.repositoryFile(".github/workflows/ios-ci.yml")
+
+        // Only the documentation entries matter here. project.yml is neither under docs/ nor a
+        // .md file, so the gate already counts it as build-relevant.
+        let documents = Self.scannedDocuments.filter { $0.hasSuffix(".md") || $0.hasSuffix(".html") }
+        XCTAssertFalse(documents.isEmpty, "the scanned list should contain documents")
+
+        for document in documents {
+            XCTAssertTrue(
+                workflow.contains(document),
+                "\(document) is read by the test suite but is not named in the CI gate's "
+                    + "exception list in .github/workflows/ios-ci.yml, so a change to it would "
+                    + "skip the macOS build that validates it. Add it to the gate's case arm."
+            )
+        }
     }
 
     func testOpenStreetMapAttributionLinksToTheCopyrightPage() {

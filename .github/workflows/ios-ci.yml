@@ -260,6 +260,15 @@ jobs:
           while IFS= read -r f; do
             [ -n "$f" ] || continue
             case "$f" in
+              # Documentation the test suite READS, so changing it can fail the build just
+              # like a source file. testPublishedDocumentsMakeNoProhibitedAbsoluteClaim scans
+              # these for banned absolute privacy claims, and the privacy-declaration guard
+              # reads the checklist. Learned the hard way on 5 Nov 2026: a docs-only reword
+              # failed CI, and the first version of this gate would have skipped the run that
+              # caught it. testTheCIGateKnowsWhichDocumentsTheTestsRead keeps this list in
+              # step with the suite, so the two cannot drift apart unnoticed.
+              README.md|docs/PRIVACY-POLICY.md|docs/rahmah-privacy.html|docs/PRODUCTION-CHECKLIST.md)
+                BUILD_RELEVANT=1 ;;
               docs/*|*.md|.gitignore|LICENSE) ;;
               *) BUILD_RELEVANT=1 ;;
             esac
