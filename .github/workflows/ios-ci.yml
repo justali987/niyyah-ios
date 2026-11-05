@@ -21,7 +21,169 @@ on:
       - "LICENSE"
   workflow_dispatch:
 
+# Pilot branches share a single concurrency group so their runs serialize. The budget gate works by
+# counting runs that have already happened, and two gates executing at the same moment would both
+# read the same count and both decide to proceed — three runs against a budget of two. Serializing
+# closes most of that window; see docs/AGENT-COORDINATION.md §5a for the part it cannot close.
+#
+# Everything else gets a group unique to its own run, which is the same as no grouping at all, so
+# ordinary branches behave exactly as they did before.
+concurrency:
+  group: ${{ startsWith(github.head_ref || github.ref_name, 'agent/pilot/') && 'agent-pilot-ci' || format('ungrouped-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
+  budget-gate:
+    # A cheap ubuntu guard (1x minutes) standing in front of the 10x macOS job.
+    #
+    # It exists only for the autonomous-agent pilot (docs/AGENT-COORDINATION.md): branches under
+    # `agent/pilot/` are capped at PILOT_BUDGET macOS runs per rolling seven days. Every other
+    # branch — including ordinary feature work — is waved straight through and behaves exactly as
+    # it did before this job existed.
+    #
+    # When the cap is reached, `build-and-test` is SKIPPED rather than failed. The distinction
+    # matters: a failed check is something the agent cycle would try to fix, and it would push a
+    # commit to do so, spending the very minutes the cap exists to protect. A skipped check leaves
+    # the pull request in a state the protocol assigns to nobody, which is the intended stall.
+    #
+    # This is a soft guard. It cannot stop spending that has already happened, and it is not a
+    # billing control — the only hard stop against a paid overage is the account's spending limit
+    # in GitHub's billing settings.
+    runs-on: ubuntu-latest
+    # Pilot runs share one concurrency group, so a gate that hung would hold the whole group behind
+    # it for the six-hour default. Two API calls do not need five minutes; anything longer is a
+    # fault, and a timed-out gate fails closed exactly like any other error.
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      proceed: ${{ steps.gate.outputs.proceed }}
+      reason: ${{ steps.gate.outputs.reason }}
+    steps:
+      - name: Check the pilot budget
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PILOT_BUDGET: "2"
+          REPO: ${{ github.repository }}
+          THIS_RUN: ${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          # Deliberately NOT `set -e`. An aborting step would fail the job, and a failed check is
+          # something the agent cycle treats as a defect to fix — it would push a commit and spend
+          # the very minutes this gate protects. Every error path below instead ends in
+          # `fail_closed`, which exits 0 with proceed=false, so the macOS job is SKIPPED and the
+          # pull request stalls into a state the protocol assigns to nobody.
+          set -uo pipefail
+
+          fail_closed() {
+            echo "FAIL CLOSED: $1"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "reason=fail-closed - $1" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          is_number() { case "${1:-}" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac; }
+
+          # A human starting a run by hand is never budgeted.
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "reason=manual run - not budgeted" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Defence in depth: the reason string is consumed downstream, so no raw branch name goes
+          # into it. Anything outside a conservative charset becomes '?'.
+          SAFE_BRANCH=$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._/-' '?')
+
+          case "$BRANCH" in
+            agent/pilot/*) ;;
+            *)
+              echo "proceed=true" >> "$GITHUB_OUTPUT"
+              echo "reason=$SAFE_BRANCH is not a pilot branch - not budgeted" >> "$GITHUB_OUTPUT"
+              exit 0 ;;
+          esac
+
+          is_number "$PILOT_BUDGET" || fail_closed "PILOT_BUDGET is not a number"
+          is_number "$THIS_RUN"     || fail_closed "run id is not a number"
+
+          SINCE=$(date -u -d '7 days ago' +%Y-%m-%d) \
+            || fail_closed "could not compute the start of the budget window"
+
+          # `created>=` keeps total_count scoped to the window, so it can be used to detect a
+          # result set too large to read in one page.
+          if ! gh api "repos/$REPO/actions/workflows/ios-ci.yml/runs?per_page=100&created=%3E%3D$SINCE" \
+                 > runs.json 2> gh.err; then
+            fail_closed "could not list workflow runs - $(head -c 200 gh.err | tr '\n' ' ')"
+          fi
+
+          jq -e 'has("workflow_runs") and (.workflow_runs | type == "array")' runs.json > /dev/null 2>&1 \
+            || fail_closed "unexpected response shape when listing runs"
+
+          TOTAL=$(jq -r '.total_count // empty' runs.json)
+          is_number "$TOTAL" || fail_closed "total_count missing or not a number"
+          [ "$TOTAL" -le 100 ] \
+            || fail_closed "$TOTAL runs since $SINCE exceeds one page - cannot count reliably"
+
+          IDS=$(jq -r --argjson this "$THIS_RUN" \
+                '[.workflow_runs[]
+                  | select(.head_branch | startswith("agent/pilot/"))
+                  | select(.id != $this)
+                  | .id] | .[]' runs.json) \
+            || fail_closed "could not extract run ids"
+
+          # Only runs that actually reached the macOS job count. A run whose build-and-test was
+          # itself skipped by this gate spent no macOS minutes and must not consume budget.
+          USED=0
+          for id in $IDS; do
+            is_number "$id" || fail_closed "run id '$id' is not a number"
+            if ! gh api "repos/$REPO/actions/runs/$id/jobs" > jobs.json 2> gh.err; then
+              fail_closed "could not read jobs for run $id - $(head -c 200 gh.err | tr '\n' ' ')"
+            fi
+            jq -e 'has("jobs") and (.jobs | type == "array")' jobs.json > /dev/null 2>&1 \
+              || fail_closed "unexpected response shape for jobs of run $id"
+
+            # Every earlier run on a pilot branch counts, including runs from before this gate
+            # existed. The budget is a limit on macOS runs actually spent, not on runs this job
+            # happened to govern: leaving the older ones out would let a first pilot week spend
+            # more than the cap names while the documentation claimed otherwise. The consequence
+            # for the pilot schedule is handled in docs/AGENT-COORDINATION.md section 9, by
+            # waiting for the older runs to leave the window rather than by not counting them.
+            n=$(jq -r '[.jobs[]
+                        | select(.name == "build-and-test")
+                        | select(.conclusion != "skipped")] | length' jobs.json) \
+              || fail_closed "could not count jobs for run $id"
+            is_number "$n" || fail_closed "job count for run $id is not a number"
+            USED=$((USED + n))
+          done
+
+          echo "Pilot macOS runs since $SINCE: $USED (budget $PILOT_BUDGET)"
+          if [ "$USED" -ge "$PILOT_BUDGET" ]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "reason=pilot budget exhausted - $USED of $PILOT_BUDGET macOS runs used since $SINCE" >> "$GITHUB_OUTPUT"
+          else
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "reason=pilot run $((USED + 1)) of $PILOT_BUDGET this week" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Say what was decided
+        env:
+          # Never interpolate a ${{ }} expression directly into `run:`. GitHub substitutes it into
+          # the script *text* before any shell sees it, so a value containing a quote and a
+          # semicolon becomes runner commands. Branch names are attacker-controlled and `"`, `;`,
+          # `$` and backticks are all legal in a git ref — `git check-ref-format` accepts
+          # `refs/heads/zzz";id;#`. Passing the value through the environment means the shell only
+          # ever sees it as data.
+          #
+          # The gate step above was already written this way. This step was not, which is exactly
+          # the kind of inconsistency that survives review.
+          REASON: ${{ steps.gate.outputs.reason }}
+        run: |
+          printf '%s\n' "$REASON" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$REASON"
+
   # ---------------------------------------------------------------------------
   # Why this job exists
   #
@@ -128,9 +290,13 @@ jobs:
           fi
           printf '%s\n' "$REASON" >> "$GITHUB_STEP_SUMMARY"
 
+
   build-and-test:
-    needs: changed-files
-    if: needs.changed-files.outputs.proceed == 'true'
+    # Two independent gates, guarding different things: budget-gate caps macOS runs on pilot
+    # branches, changed-files skips the build when a push touched documentation only. Either
+    # one saying no is enough to skip, and neither duplicates the other.
+    needs: [budget-gate, changed-files]
+    if: needs.budget-gate.outputs.proceed == 'true' && needs.changed-files.outputs.proceed == 'true'
     # A macOS runner is the only requirement — everything targets the iOS Simulator, which never
     # needs code signing (see project.yml's CODE_SIGNING_ALLOWED=NO on the test target and the
     # CODE_SIGNING_ALLOWED=NO flag passed on the xcodebuild command line below). No Apple Developer
