@@ -11,7 +11,9 @@ struct HadithCard: View {
             Text(hadith.arabic)
                 .font(.system(size: 22, weight: .medium))
                 .foregroundStyle(NiyyahColor.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                // See DhikrCard: inside the right-to-left environment applied on the next line,
+                // `.trailing` is the left edge. `.leading` is what puts Arabic where Arabic starts.
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, .rightToLeft)
             Text(hadith.translation)
                 .font(NiyyahFont.callout)

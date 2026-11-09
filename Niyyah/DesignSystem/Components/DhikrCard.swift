@@ -23,7 +23,10 @@ struct DhikrCard: View {
             Text(dhikr.arabic)
                 .font(.system(size: 22, weight: .medium))
                 .foregroundStyle(NiyyahColor.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                // `.leading`, not `.trailing`: `.environment` below wraps the frame above it, so
+                // inside a right-to-left layout `.trailing` resolves to the LEFT edge and pushes the
+                // Arabic there. SurahReaderView's own comment warns about exactly this.
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .environment(\.layoutDirection, .rightToLeft)
                 .fixedSize(horizontal: false, vertical: true)
                 .lineSpacing(6)
