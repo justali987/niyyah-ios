@@ -57,10 +57,17 @@ workflows:
       #     git tag build-$(date +%Y%m%d-%H%M) && git push origin --tags
       #
       # This requires Codemagic's GitHub integration to actually be receiving events for the repo,
-      # and as of 5 Nov 2026 it is: GitHub's delivery log shows an active Codemagic webhook with
-      # `create` and `push` both delivered 202, and tag build-20261105-1906 produced TestFlight
-      # build #42 end to end without anyone touching the web UI. If a tag push ever stops starting
-      # a build, that integration is the first thing to check (Apps → Settings → Webhooks).
+      # and it does: tag build-20261105-1906 started a build with nobody touching the web UI, and
+      # GitHub's delivery log shows the webhook returning 202. If a tag push ever stops starting a
+      # build at all, that integration is the first thing to check (Apps → Settings → Webhooks).
+      #
+      # A different failure, worth knowing because it looks like a signing bug and is not one: on
+      # 5 Nov 2026 this build died at step 4 in 1m17s with App Store Connect returning 403 on
+      # every call — "PLA Update available — your team's Account Holder must agree to the latest
+      # Program License Agreement". Nothing in this file or in the project was wrong; Apple simply
+      # refuses the API until a human accepts the new agreement at developer.apple.com → Account
+      # → Agreements, and only the Account Holder can do it. Agreed 9 Nov 2026. If signing ever
+      # fails with a 403 rather than a certificate error, look there before touching the config.
       events:
         - tag
       tag_patterns:
