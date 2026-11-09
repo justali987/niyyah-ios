@@ -38,4 +38,17 @@ extension PrayerLiveActivityAttributes.ContentState {
             placeName: placeName
         )
     }
+
+    /// The span a countdown timer runs across: from the current period's start to the next prayer.
+    ///
+    /// Needed because the Dynamic Island's collapsed timer uses `Text(timerInterval:)` rather than
+    /// `Text(_, style: .timer)` — only the former can be told to omit hours, which is what keeps the
+    /// island readable at a glance and unclippable at any value.
+    ///
+    /// `min` guards the degenerate case. `ClosedRange` traps when its lower bound exceeds its upper,
+    /// so a timetable that somehow put `periodStart` past `targetTime` would crash the widget
+    /// extension outright instead of merely drawing something odd.
+    public var countdownRange: ClosedRange<Date> {
+        min(periodStart, targetTime)...targetTime
+    }
 }
