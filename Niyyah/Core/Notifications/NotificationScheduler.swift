@@ -96,7 +96,13 @@ final class NotificationScheduler {
     /// `athanEnabled` mirrors `SettingsStore.athanEnabled` (an app-level, non-shared preference, so it
     /// isn't part of `SharedPrayerContext`) — when off, at-time notifications fall back to the default
     /// system sound instead of the athan clip, matching the same switch that gates in-app playback.
-    func reschedule(context: SharedPrayerContext, athanEnabled: Bool = true, now: Date = Date(), days: Int = 7) async {
+    func reschedule(
+        context: SharedPrayerContext,
+        athanEnabled: Bool = true,
+        athanVoice: AthanVoice = .default,
+        now: Date = Date(),
+        days: Int = 7
+    ) async {
         center.removeAllPendingNotificationRequests()
         guard context.notifications.isEnabled else { return }
 
@@ -127,7 +133,7 @@ final class NotificationScheduler {
                 // only play in-app. This is a short (<30s, Apple's hard cap for custom notification
                 // sounds — anything longer silently falls back to the default chime) trimmed clip in a
                 // notification-compatible format (WAV; iOS doesn't accept mp3 here).
-                content.sound = (athanEnabled ? Self.athanNotificationSound(for: item.prayer) : nil) ?? .default
+                content.sound = (athanEnabled ? Self.athanNotificationSound(for: item.prayer, voice: athanVoice) : nil) ?? .default
             case .preReminder:
                 content.body = String(localized: "\(name) in \(item.minutesBefore) minutes — time to prepare.")
                 content.sound = .default
@@ -155,8 +161,10 @@ final class NotificationScheduler {
     /// Per prayer, because Fajr's adhan includes *aṣ-ṣalātu khayrun min an-nawm* and the other four
     /// do not. The notification is also the version most people actually hear at Fajr, since the app
     /// is rarely open at that hour.
-    private static func athanNotificationSound(for prayer: Prayer) -> UNNotificationSound? {
-        AthanAudio.notificationSoundFilename(for: prayer)
+    private static func athanNotificationSound(
+        for prayer: Prayer, voice: AthanVoice
+    ) -> UNNotificationSound? {
+        AthanAudio.notificationSoundFilename(for: prayer, voice: voice)
             .map { UNNotificationSound(named: UNNotificationSoundName($0)) }
     }
 }

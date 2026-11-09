@@ -14,6 +14,14 @@ struct MoreView: View {
     /// sentence that describes them cannot disagree about whether this build has an athan.
     private var athanAudioAvailable: Bool { AthanAudio.current.hasAny }
 
+    /// The reciter actually in force, which is not always the one stored: a build that shipped
+    /// without a given voice falls back rather than naming audio it cannot play
+    /// (`AthanAudio.resolvedVoice`). Empty when there is nothing to name, which only happens in a
+    /// build with no athan at all — where this row is not shown either.
+    private var chosenVoiceName: String {
+        AthanAudio.resolvedVoice(preferred: model.settings.athanVoice)?.reciterName ?? ""
+    }
+
     /// The athan sentence is dropped when no athan is bundled, because it would be describing
     /// behaviour this build does not have.
     private var todayFooter: LocalizedStringKey {
@@ -58,6 +66,15 @@ struct MoreView: View {
                             Label("Play the athan", systemImage: "speaker.wave.2")
                         }
                         if settings.athanEnabled {
+                            // Named, not anonymous. "Play the athan" credited nobody and said
+                            // nothing about whose voice it is — and the one thing that makes this
+                            // audio distributable at all is that it was commissioned from a named
+                            // reciter (docs/ATHAN-AUDIO-AUDIT.md). The row carries his name out of
+                            // Credits and puts it where it is actually heard.
+                            NavigationLink { AthanVoiceView() } label: {
+                                settingRow("waveform", "Adhan voice", value: chosenVoiceName)
+                            }
+                            .padding(.leading, Spacing.md)
                             Toggle(isOn: $settings.playAthanDuringFocus) {
                                 Label("Play during Prayer Focus", systemImage: "moon.circle")
                             }

@@ -399,3 +399,26 @@
 "eight" = "ثمانية";
 "nine" = "تسعة";
 "Delete" = "حذف";
+
+/* ---------------------------------------------------------------------------
+   Adhan voice picker (Features/More/AthanVoiceView.swift, MoreView.swift).
+
+   MACHINE-DRAFTED — still needs a native read, like the rest of this file.
+   Two deliberate choices worth checking rather than assuming:
+
+   - The reciter's name is never translated and so has no key here. A person's
+     name is not a string to localise, and transliterating it per locale would
+     make the credit harder to check against the signed release.
+   - "أذان" is used for the call itself. "الأذان" with the article reads more
+     naturally in the running sentences, and the bare form in the row label.
+   --------------------------------------------------------------------------- */
+"Adhan voice" = "صوت الأذان";
+"Reciter" = "المؤذّن";
+"Recorded in full, with mosque ambience" = "تسجيل كامل بأجواء المسجد";
+"Tap a name to hear it. The same recitation plays inside Rahmah and as the sound on your prayer reminders." = "اضغط على الاسم لسماعه. التسجيل نفسه يُشغَّل داخل رحمة وكصوت لتنبيهات الصلاة.";
+"Fajr has its own recording. The call at dawn includes a line the other four don't — *aṣ-ṣalātu khayrun min an-nawm*, \"prayer is better than sleep\" — so Rahmah plays the Fajr recitation at Fajr. The sample here is the ordinary one." = "للفجر تسجيل خاص به، فأذان الفجر يتضمّن \"الصلاة خير من النوم\" وهي ليست في الأذانات الأربعة الأخرى، لذلك تُشغّل رحمة تسجيل الفجر عند الفجر. والعيّنة هنا هي الأذان المعتاد.";
+"Rahmah ships one recitation, commissioned for it, with the reciter's rights assigned in writing. It isn't lifted from a broadcast or another app." = "تتضمّن رحمة تسجيلاً واحداً سُجِّل خصيصاً لها، مع تنازل خطّي عن حقوق المؤذّن. وهو ليس مأخوذاً من بثّ أو من تطبيق آخر.";
+"This build doesn't include a recorded adhan, so there's nothing to choose between. Your prayer reminders will still arrive with the default sound." = "لا يتضمّن هذا الإصدار تسجيلاً للأذان، فلا يوجد ما يُختار بينه. وستصلك تنبيهات الصلاة بالصوت الافتراضي.";
+"Selected" = "مُختار";
+"Not selected" = "غير مُختار";
+"Plays a sample and chooses this voice" = "يشغّل عيّنة ويختار هذا الصوت";

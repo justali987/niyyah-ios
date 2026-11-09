@@ -34,7 +34,13 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
 
     /// Call once a second (or so) while the app is foregrounded. Plays the adhan the first time `now`
     /// lands within `triggerWindow` of an unhandled salah time in `timetable`.
-    func checkAndPlay(enabled: Bool, timetable: PrayerTimetable, timeZone: TimeZone, now: Date) {
+    func checkAndPlay(
+        enabled: Bool,
+        voice: AthanVoice,
+        timetable: PrayerTimetable,
+        timeZone: TimeZone,
+        now: Date
+    ) {
         guard enabled, !isPlaying else { return }
         let dayKey = DayKey.string(for: timetable.day, timeZone: timeZone)
         for prayer in Prayer.salah {
@@ -44,14 +50,17 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
             guard delta >= 0 else { continue }
             handledKeys.insert(key)
             if delta <= triggerWindow {
-                play(for: prayer)
+                play(for: prayer, voice: voice)
                 return // one at a time; the dedup set keeps this from re-firing for the same prayer.
             }
         }
     }
 
-    private func play(for prayer: Prayer) {
-        guard let url = AthanAudio.playbackURL(for: prayer) else { return }
+    /// Returns whether audio actually started, which `preview` needs: a row should only show
+    /// itself as sounding if something is in fact sounding.
+    @discardableResult
+    private func play(for prayer: Prayer, voice: AthanVoice) -> Bool {
+        guard let url = AthanAudio.playbackURL(for: prayer, voice: voice) else { return false }
         do {
             // `.playback` (rather than `.ambient`) so the adhan is heard even if the silent switch is
             // on — the same choice virtually every other adhan app makes, since a missed call to
@@ -63,8 +72,34 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
             player = newPlayer
             newPlayer.play()
             isPlaying = true
+            return true
         } catch {
             isPlaying = false
+            return false
+        }
+    }
+
+    /// The voice being auditioned from the picker, or `nil`.
+    ///
+    /// Tracked separately from `isPlaying` for two reasons. The picker needs to know *which* row is
+    /// sounding, not merely that something is. And a preview must never touch `handledKeys` —
+    /// auditioning a recitation at noon must not mark today's Dhuhr as already played, which is
+    /// exactly what reusing `checkAndPlay` would have done.
+    private(set) var previewingVoice: AthanVoice?
+
+    /// Plays a voice on demand, so choosing a reciter is a decision made by ear rather than by
+    /// reading a name off a list.
+    ///
+    /// Uses the ordinary recitation rather than the Fajr one: it is what a listener hears four times
+    /// a day, and the Fajr take differs only by *aṣ-ṣalātu khayrun min an-nawm*, a line that says
+    /// nothing about the voice. Tapping the row already sounding stops it — the same meaning a
+    /// second tap carries on the Quran reader's ayah rows.
+    func preview(_ voice: AthanVoice) {
+        let wasPreviewing = previewingVoice
+        stop()
+        guard wasPreviewing != voice else { return }
+        if play(for: .dhuhr, voice: voice) {
+            previewingVoice = voice
         }
     }
 
@@ -73,12 +108,14 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
         player?.stop()
         player = nil
         isPlaying = false
+        previewingVoice = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in
             self.isPlaying = false
+            self.previewingVoice = nil
             self.player = nil
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
