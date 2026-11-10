@@ -225,3 +225,19 @@ So the reviewer does not re-derive it:
 
 **No engineering sign-off substitutes for this.** The release-blocker checklist treats an unsigned
 §10 as an open blocker.
+
+---
+
+### Waived, 10 November 2026
+
+The table above is **still blank, deliberately**. On 10 November 2026 the owner decided to proceed
+to release without this review, and `docs/RELEASE-BLOCKERS.md` records A3 as *waived* rather than
+closed.
+
+Nothing here has been read by a qualified person. This note is not a sign-off and must never be
+cited as one — it is the opposite, a record that the sign-off did not happen. The table is left
+empty rather than filled with an engineering name, because a waiver and a review are
+indistinguishable six months later unless the document says which one occurred.
+
+If a reviewer is found at any point, before or after release, the table above is still the thing to
+sign, and signing it would upgrade A3 from accepted to reviewed.
