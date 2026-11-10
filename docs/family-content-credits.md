@@ -1,5 +1,112 @@
 # Family section — third-party content credits
 
+> This file is the project's asset-provenance register. Anything bundled that Rahmah did not author
+> is recorded here, with its source and its terms, so the question "may we ship this?" has one
+> answer in one place.
+
+## Adhan audio — commissioned, rights assigned
+
+**Status: cleared for commercial release.** This replaced two undocumented placeholder clips that
+had shipped since July 2026 with no recorded source (see `docs/ATHAN-AUDIO-AUDIT.md`).
+
+| | |
+|---|---|
+| Reciter | Sayed Walid Rahimi |
+| Commissioned via | Upwork, job #1027185225, "Professional Arabic Adhan (Azaan) Voice Recording" |
+| Agreement | Voice Recording Rights Assignment and Consent Agreement, signed by both parties 2 November 2026 |
+| Fee | One-time USD $50, paid. Rights assign on payment (clause 5.1) — confirmed paid |
+| Rights | All rights assigned: worldwide, exclusive, perpetual, irrevocable, royalty-free, transferable, sublicensable (clause 5) |
+| Mobile apps | Named explicitly as a permitted use (clause 6.1) |
+| Moral rights | Waived, including objection to edits — which is what permits the trimmed notification clips (clause 7) |
+| Warranties | Original, performed solely by the artist, no third-party audio, samples or music, no AI (clause 12), with indemnity (clause 13) |
+| Credit | Optional under clause 8.2. Rahmah credits him anyway, in the Credits screen |
+
+**The signed agreement is held by the owner and is deliberately not committed to this repository.**
+It carries the reciter's personal email address and signature, and this repository may not stay
+private.
+
+### What is bundled
+
+| File | Source | Treatment |
+|---|---|---|
+| `athan.mp3` | Regular adhan, processed (mosque ambience) | As delivered — MP3 320 kbps, 2m48s |
+| `athan_fajr.mp3` | Fajr adhan, processed (mosque ambience) | As delivered — MP3 320 kbps, 3m14s |
+| `athan_notification.wav` | Regular adhan, original clean | Trimmed to 25s with a 2s fade, converted to mono 44.1 kHz 16-bit linear PCM |
+| `athan_notification_fajr.wav` | Fajr adhan, original clean | Same treatment |
+
+The notification clips are cut from the **clean** versions rather than the processed ones: a
+25-second cut through a 2–3 second reverb tail sounds truncated, and a notification has to read
+clearly at low volume. They must stay under 30 seconds and in linear PCM — iOS does not error on a
+longer or wrongly-encoded sound, it silently substitutes the default chime.
+
+The masters (all eight delivered files, raw and processed) are **not** in this repository. They are
+roughly 230 MB and belong in the owner's own archive, not in git history.
+
+---
+
+## Photographs — nine bundled, one removed
+
+**Status: recorded, with a caveat worth reading.** An earlier audit in this project stated the
+photographs had no recorded provenance at all. That was **wrong**, and the correction matters: two
+code comments do name a licence.
+
+> `Niyyah/Resources/SampleContent.swift` and `Niyyah/DesignSystem/Components/PhotoBackedCard.swift`
+> both recorded the images as **Unsplash License** — free for commercial use, no attribution
+> required — one describing them as "sourced and verified by hand".
+
+### The caveat
+
+**That is a claim, not a verified source list.** There are no photo IDs, no photographer names, no
+URLs and no download records. The Unsplash License does genuinely permit commercial use without
+attribution, so if the claim holds there is no infringement — but it cannot be substantiated from
+anything in this repository.
+
+The licence note also sits only on the Ramadan path. The five `hadith_*` images carry no licence
+comment anywhere; they are assumed to come from the same sourcing session, which is inference.
+
+When affirming content rights in App Store Connect, this is the evidence available. Nobody should
+later read this register as proof of a verified chain.
+
+### Bundled
+
+| File | Used by | Subject |
+|---|---|---|
+| `ramadan_softer_pace.jpg` | Ramadan card 0 | Desert dunes at dusk |
+| `ramadan_quiet_before_fajr.jpg` | Ramadan card 1 | Night sky over a lake |
+| `ramadan_breaking_fast.jpg` | Ramadan card 2 | White dunes at golden hour |
+| `ramadan_last_ten_nights.jpg` | Ramadan card 4 | Milky Way over a horizon |
+| `hadith_intention.jpg` | Hadith on intention | Misty forest avenue |
+| `hadith_hastening.jpg` | Hadith on hastening to prayer | Mosque interior |
+| `hadith_comfort.jpg` | Hadith on comfort in prayer | Sunlit tree tunnel |
+| `hadith_brother.jpg` | Hadith on loving for your brother | Forest path |
+| `hadith_speak.jpg` | Hadith on speaking good | Path at sunset |
+
+Every one is landscape or architecture. **No identifiable person appears in any bundled
+photograph**, which is what keeps the Unsplash License sufficient — it grants no rights over
+identifiable people, so an image containing one would need a model release this project does not
+have.
+
+### Removed
+
+`ramadan_small_acts.jpg` — two pairs of clasped human hands, behind the Ramadan "Small acts" card.
+
+Deleted on 4 November 2026. Hands alone are unlikely to identify anyone, so this is caution rather
+than a known problem: it was the single bundled image containing a person, and the recorded licence
+is precisely the one that does not cover that. Shipping it would have rested on an assumption nobody
+had checked.
+
+Its card still exists and still reads well. `RamadanCard.photoAssetName` became optional and
+`PhotoBackedCard` now draws a deliberate photoless treatment — a fixed navy-into-ink gradient, fixed
+rather than adaptive because the caller's text is hard-coded white. `NiyyahTests/BundledPhotoTests`
+pins that the file stays gone, that nothing references a missing asset, and that no bundled
+photograph is left unreferenced.
+
+**If photography is ever added again**, record the photographer, the source URL and the photo ID
+here at the time of adding. That is the gap this whole episode exposed.
+
+---
+
+
 All clips' words, structure and scene design are Niyyah's own. The animated illustrations inside
 some steps are free assets from LottieFiles, each published under the **Lottie Simple License
 (FL 9.13.21)** — free for commercial use, no attribution required. Credited here anyway, both as a

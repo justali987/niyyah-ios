@@ -20,13 +20,17 @@ enum SampleContent {
     ]
 
     /// Short daily cards for Ramadan mode. Themes of mercy, patience, gratitude, community.
-    /// `photoAssetName` — a curated photo behind the card text (Unsplash License: free for commercial
-    /// use, no attribution required — sourced and verified by hand, see `Resources/Photos/`).
+    ///
+    /// `photoAssetName` — an optional photo behind the card text. Recorded as Unsplash License in
+    /// `docs/family-content-credits.md`. It is `nil` for "Small acts": that card's photograph showed
+    /// two pairs of clasped human hands, and the Unsplash License does not grant rights to
+    /// identifiable people, so it was removed rather than shipped on an assumption. `PhotoBackedCard`
+    /// renders a deliberate photoless treatment for it.
     struct RamadanCard: Identifiable, Sendable {
         let id: Int
         let title: LocalizedStringResource
         let body: LocalizedStringResource
-        let photoAssetName: String
+        let photoAssetName: String?
     }
 
     static let ramadanCards: [RamadanCard] = [
@@ -41,7 +45,7 @@ enum SampleContent {
                     photoAssetName: "ramadan_breaking_fast"),
         RamadanCard(id: 3, title: "Small acts",
                     body: "A kind word, a shared meal, a little patience in traffic. The month is built from small, steady acts.",
-                    photoAssetName: "ramadan_small_acts"),
+                    photoAssetName: nil),
         RamadanCard(id: 4, title: "The last ten nights",
                     body: "As the month deepens, so can stillness. Even a few extra minutes of quiet is a gift you give yourself.",
                     photoAssetName: "ramadan_last_ten_nights")

@@ -184,9 +184,128 @@ jobs:
           printf '%s\n' "$REASON" >> "$GITHUB_STEP_SUMMARY"
           printf '%s\n' "$REASON"
 
+  # ---------------------------------------------------------------------------
+  # Why this job exists
+  #
+  # The `paths-ignore` block above does NOT protect pull requests. GitHub
+  # evaluates a pull_request event's path filters against the PR's whole diff,
+  # not against the commits a push adds — and this PR's diff contains twenty
+  # non-docs files, so every documentation-only commit still started a full
+  # macOS build. Measured on this repo for November 2026: 687 of 960 billable
+  # minutes went on commits that changed nothing but Markdown and HTML.
+  #
+  # Keep `paths-ignore` as well. It still works for pushes to main, and the two
+  # cover different events.
+  #
+  # IMPORTANT — which way this fails, and why it differs from the pilot's
+  # budget gate. This job fails OPEN: a missing SHA, a force-push, a git error
+  # or a path it cannot classify all produce proceed=true and a full build. A
+  # budget gate fails closed because the harm is spending money. Here the harm
+  # runs the other way — wrongly skipping presents an unverified commit as
+  # green, while wrongly running costs a few minutes. Only the cheap mistake is
+  # acceptable, so every unknown runs the build.
+  changed-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      proceed: ${{ steps.classify.outputs.proceed }}
+      reason: ${{ steps.classify.outputs.reason }}
+    steps:
+      - name: Check out with full history
+        uses: actions/checkout@v4
+        with:
+          # The gate diffs two commits, so a shallow clone is not enough.
+          fetch-depth: 0
+
+      - name: Classify the change set
+        id: classify
+        # Interpolated through `env`, never into the script text. A ref or SHA
+        # substituted directly into `run:` is a shell injection, and this repo
+        # has already shipped that bug once.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -uo pipefail
+
+          run_build() {
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "reason=$1" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          # Anything that is not an incremental PR push gets a full build.
+          [ "$EVENT_NAME" = "pull_request" ] || run_build "event is '$EVENT_NAME', not a PR push"
+          [ "$ACTION" = "synchronize" ] || run_build "PR action is '$ACTION', not a push onto an open PR"
+
+          case "$BEFORE" in
+            ""|0000000000000000000000000000000000000000)
+              run_build "no previous head recorded for this push" ;;
+          esac
+          [ -n "$AFTER" ] || run_build "no new head recorded for this push"
+
+          # A force-push can leave BEFORE unreachable.
+          [ "$(git cat-file -t "$BEFORE" 2>/dev/null)" = commit ] || run_build "previous head $BEFORE is unreachable (force-push?)"
+          [ "$(git cat-file -t "$AFTER" 2>/dev/null)" = commit ] || run_build "new head $AFTER is unreachable"
+
+          CHANGED=$(git diff --name-only "$BEFORE" "$AFTER") || run_build "git diff failed"
+          [ -n "$CHANGED" ] || run_build "no files reported as changed"
+
+          # Mirrors the paths-ignore list above. Keep the two in step.
+          BUILD_RELEVANT=0
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              # Documentation the test suite READS, so changing it can fail the build just
+              # like a source file. testPublishedDocumentsMakeNoProhibitedAbsoluteClaim scans
+              # these for banned absolute privacy claims, and the privacy-declaration guard
+              # reads the checklist. Learned the hard way on 5 Nov 2026: a docs-only reword
+              # failed CI, and the first version of this gate would have skipped the run that
+              # caught it. testTheCIGateKnowsWhichDocumentsTheTestsRead keeps this list in
+              # step with the suite, so the two cannot drift apart unnoticed.
+              README.md|docs/PRIVACY-POLICY.md|docs/rahmah-privacy.html|docs/PRODUCTION-CHECKLIST.md)
+                BUILD_RELEVANT=1 ;;
+              docs/*|*.md|.gitignore|LICENSE) ;;
+              *) BUILD_RELEVANT=1 ;;
+            esac
+          done <<< "$CHANGED"
+
+          COUNT=$(printf '%s\n' "$CHANGED" | grep -c . || true)
+
+          if [ "$BUILD_RELEVANT" -eq 0 ]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "reason=$COUNT file(s) changed, all documentation. Code tree is identical to $BEFORE, whose run is the build evidence for this head." >> "$GITHUB_OUTPUT"
+          else
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            echo "reason=$COUNT file(s) changed, at least one affects the build." >> "$GITHUB_OUTPUT"
+          fi
+
+          printf 'changed files:\n%s\n' "$CHANGED"
+
+      - name: Explain the decision
+        # `reason` reaches the shell through env, not through the script text.
+        env:
+          PROCEED: ${{ steps.classify.outputs.proceed }}
+          REASON: ${{ steps.classify.outputs.reason }}
+        run: |
+          if [ "$PROCEED" = "true" ]; then
+            printf 'Running the macOS build.\n\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Skipping the macOS build (saves ~90 billable minutes).\n\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          printf '%s\n' "$REASON" >> "$GITHUB_STEP_SUMMARY"
+
+
   build-and-test:
-    needs: budget-gate
-    if: needs.budget-gate.outputs.proceed == 'true'
+    # Two independent gates, guarding different things: budget-gate caps macOS runs on pilot
+    # branches, changed-files skips the build when a push touched documentation only. Either
+    # one saying no is enough to skip, and neither duplicates the other.
+    needs: [budget-gate, changed-files]
+    if: needs.budget-gate.outputs.proceed == 'true' && needs.changed-files.outputs.proceed == 'true'
     # A macOS runner is the only requirement — everything targets the iOS Simulator, which never
     # needs code signing (see project.yml's CODE_SIGNING_ALLOWED=NO on the test target and the
     # CODE_SIGNING_ALLOWED=NO flag passed on the xcodebuild command line below). No Apple Developer

@@ -29,6 +29,9 @@ final class SettingsStore {
     var liveActivityEnabled: Bool { didSet { commit() } }
     var onboardingCompleted: Bool { didSet { commit() } }
     var athanEnabled: Bool { didSet { commit() } }
+    /// Which reciter. Committing reschedules nothing on its own — `AppModel` reschedules the
+    /// notifications, because the chosen voice is also the sound attached to each one.
+    var athanVoice: AthanVoice { didSet { commit() } }
     var adhkarWidgetEnabled: Bool { didSet { commit() } }
     var hadithOfDayEnabled: Bool { didSet { commit() } }
     var playAthanDuringFocus: Bool { didSet { commit() } }
@@ -81,6 +84,7 @@ final class SettingsStore {
         liveActivityEnabled = loaded.liveActivityEnabled
         onboardingCompleted = loaded.onboardingCompleted
         athanEnabled = loaded.athanEnabled
+        athanVoice = loaded.athanVoice
         adhkarWidgetEnabled = loaded.adhkarWidgetEnabled
         hadithOfDayEnabled = loaded.hadithOfDayEnabled
         playAthanDuringFocus = loaded.playAthanDuringFocus
@@ -183,6 +187,7 @@ final class SettingsStore {
             liveActivityEnabled: liveActivityEnabled,
             onboardingCompleted: onboardingCompleted,
             athanEnabled: athanEnabled,
+            athanVoice: athanVoice,
             adhkarWidgetEnabled: adhkarWidgetEnabled,
             hadithOfDayEnabled: hadithOfDayEnabled,
             playAthanDuringFocus: playAthanDuringFocus,

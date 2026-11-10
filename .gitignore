@@ -32,3 +32,10 @@ Pods/
 
 ## Raw device screenshots staged for the App Store — not build inputs.
 screenshots/
+
+## Delivered adhan masters, if unzipped into the working tree. All eight files are ~230 MB of raw
+## and processed takes; they belong in the owner's own archive, not in git history, where they
+## would be permanent. Only the four bundled, trimmed assets under Niyyah/Resources/Audio ship.
+/Original Raw/
+/proccessed/
+/Azan Edited by Syed/

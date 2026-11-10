@@ -97,6 +97,12 @@ struct PersistedSettings: Codable, Equatable {
     /// Activity/notifications toggles) because it needs no system permission prompt to enable — it's
     /// just audio playback, gated entirely by the app being foregrounded at the right moment.
     var athanEnabled: Bool
+    /// Which commissioned recitation plays, in-app and as the notification sound. See `AthanVoice`.
+    ///
+    /// A stored value naming a voice this build cannot play is resolved away at the point of use
+    /// (`AthanAudio.resolvedVoice`) rather than corrected here, so a choice survives a build that
+    /// temporarily ships without that audio and applies again the moment it returns.
+    var athanVoice: AthanVoice
     /// Shows adhkar/hadith content on the Home Screen widget (contextually, in place of the plain
     /// countdown) instead of always just the next-prayer countdown. On by default.
     var adhkarWidgetEnabled: Bool
@@ -135,6 +141,7 @@ struct PersistedSettings: Codable, Equatable {
         liveActivityEnabled = try c.decode(Bool.self, forKey: .liveActivityEnabled)
         onboardingCompleted = try c.decode(Bool.self, forKey: .onboardingCompleted)
         athanEnabled = try c.decodeIfPresent(Bool.self, forKey: .athanEnabled) ?? true
+        athanVoice = try c.decodeIfPresent(AthanVoice.self, forKey: .athanVoice) ?? .default
         adhkarWidgetEnabled = try c.decodeIfPresent(Bool.self, forKey: .adhkarWidgetEnabled) ?? true
         hadithOfDayEnabled = try c.decodeIfPresent(Bool.self, forKey: .hadithOfDayEnabled) ?? true
         playAthanDuringFocus = try c.decodeIfPresent(Bool.self, forKey: .playAthanDuringFocus) ?? false
@@ -158,6 +165,7 @@ struct PersistedSettings: Codable, Equatable {
         liveActivityEnabled: Bool,
         onboardingCompleted: Bool,
         athanEnabled: Bool,
+        athanVoice: AthanVoice = .default,
         adhkarWidgetEnabled: Bool = true,
         hadithOfDayEnabled: Bool = true,
         playAthanDuringFocus: Bool = false,
@@ -177,6 +185,7 @@ struct PersistedSettings: Codable, Equatable {
         self.liveActivityEnabled = liveActivityEnabled
         self.onboardingCompleted = onboardingCompleted
         self.athanEnabled = athanEnabled
+        self.athanVoice = athanVoice
         self.adhkarWidgetEnabled = adhkarWidgetEnabled
         self.hadithOfDayEnabled = hadithOfDayEnabled
         self.playAthanDuringFocus = playAthanDuringFocus

@@ -42,9 +42,27 @@ struct PrayerLiveActivityWidget: Widget {
                     .foregroundStyle(WidgetPalette.accent)
             } compactTrailing: {
                 // Past the target there is nothing truthful to count, so it shows the time itself.
-                Text(context.state.targetTime, style: context.isStale ? .time : .timer)
+                if context.isStale {
+                    Text(context.state.targetTime, style: .time)
+                        .font(.caption.monospacedDigit())
+                        .frame(minWidth: 52)
+                } else {
+                    // Minutes and seconds only, never hours. Two reasons, one of which was a real
+                    // defect: `style: .timer` renders "1:06:43" once the next prayer is more than an
+                    // hour away, and the 44pt frame this used to carry clipped it to "1:06…" — so
+                    // for the first hour after every prayer the island looked broken, then silently
+                    // healed. The second reason is what the island is for. A glance should answer
+                    // "soon or not", and "66:43" answers it; a three-field stopwatch ticking in the
+                    // notch all day asks to be watched. The expanded presentation below still shows
+                    // the full countdown for anyone who taps.
+                    Text(
+                        timerInterval: context.state.countdownRange,
+                        countsDown: true,
+                        showsHours: false
+                    )
                     .font(.caption.monospacedDigit())
-                    .frame(width: 44)
+                    .frame(minWidth: 52)
+                }
             } minimal: {
                 Image(systemName: context.state.prayer.symbolName)
                     .foregroundStyle(WidgetPalette.accent)

@@ -20,7 +20,6 @@
 /* Hero & timeline */
 "Next prayer" = "الصلاة القادمة";
 "Now" = "الآن";
-"Today's prayers" = "صلوات اليوم";
 "On time" = "في وقتها";
 "Late" = "متأخرة";
 "Logged" = "مُسجّلة";
@@ -73,8 +72,6 @@
 
 /* Qibla */
 "Good accuracy" = "دقة جيدة";
-"Move away from metal or electronics" = "ابتعد عن المعادن والإلكترونيات";
-"Calibrate your compass" = "عايِر البوصلة";
 "From north" = "من الشمال";
 "To Makkah" = "إلى مكة";
 
@@ -144,7 +141,6 @@
 "The Five Pillars" = "أركان الإسلام";
 "The Six Articles of Faith" = "أركان الإيمان";
 "Quran" = "القرآن";
-"Read and listen, by surah" = "اقرأ واستمع، سورة سورة";
 "Nearby prayer spaces" = "أماكن الصلاة القريبة";
 "Mosques and musallas near you" = "المساجد والمصليات القريبة منك";
 "Musalla" = "مصلى";
@@ -169,3 +165,260 @@
 "Calibrate — move in a figure of eight" = "عايِر البوصلة — حرّك الهاتف على شكل رقم ٨";
 "Compass unavailable" = "البوصلة غير متاحة";
 "Lay the phone flat for a steadier reading." = "ضع الهاتف مستوياً لقراءة أثبت.";
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Added 5 November 2026, closing the gap an audit found: 179 of 260 UI
+   strings had no Arabic, leaving English mid-screen on an app that declares
+   Arabic support in CFBundleLocalizations.
+
+   MACHINE-DRAFTED. A native speaker must read these before release. They are
+   checked in rather than held back because a draft that can be corrected in
+   place is more useful than a list of untranslated strings.
+
+   Religious text is deliberately NOT here. The adhkar, hadith and Divine
+   Names are plain `String` in NiyyahKit/Content precisely so they can never
+   be routed through this catalogue and re-translated. An audit confirmed
+   none has leaked in. Keep it that way.
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* Prayer Intelligence — finding somewhere to pray */
+"Prayer Assistant" = "مساعد الصلاة";
+"Nearby places to pray" = "أماكن قريبة للصلاة";
+"Find places to pray nearby" = "ابحث عن أماكن للصلاة قريبة منك";
+"Find places nearby" = "ابحث عن أماكن قريبة";
+"See nearby places" = "عرض الأماكن القريبة";
+"Open Prayer Assistant" = "افتح مساعد الصلاة";
+"Somewhere to pray nearby?" = "مكان للصلاة قريب منك؟";
+"Directions" = "الاتجاهات";
+"Search again" = "ابحث مرة أخرى";
+"Looking around you…" = "نبحث حولك…";
+"Finding your location…" = "نحدد موقعك…";
+"Searching…" = "جارٍ البحث…";
+"Allow location" = "السماح بالموقع";
+"Open Settings" = "افتح الإعدادات";
+"Try again" = "حاول مرة أخرى";
+"Your earlier results are out of date." = "نتائجك السابقة لم تعد محدّثة.";
+"No mapped prayer spaces found nearby." = "لا توجد أماكن صلاة مسجَّلة على الخريطة قريبة منك.";
+"No mapped mosques or musallas within 3km." = "لا توجد مساجد أو مصلّيات مسجَّلة على الخريطة ضمن ٣ كيلومترات.";
+"There may still be places to pray nearby that aren't in our current map data." = "قد تكون هناك أماكن للصلاة قريبة منك لم تُسجَّل بعد في بيانات الخريطة لدينا.";
+"Couldn't load nearby prayer spaces. Check your connection and try again." = "تعذّر تحميل أماكن الصلاة القريبة. تحقّق من اتصالك وحاول مرة أخرى.";
+"Nearby search needs your current location. Turn location on for Rahmah in Settings." = "يحتاج البحث عن الأماكن القريبة إلى موقعك الحالي. فعّل الموقع لتطبيق رحمة من الإعدادات.";
+"Location is off. You can search for your city instead, or enable location in Settings." = "الموقع مغلق. يمكنك البحث عن مدينتك بدلًا من ذلك، أو تفعيل الموقع من الإعدادات.";
+"Rahmah can look for mosques and prayer rooms around you, and how long they take to walk to." = "يمكن لرحمة أن تبحث عن المساجد والمصلّيات حولك، وكم تستغرق مشيًا للوصول إليها.";
+"Shows a card on Today that can find mosques and prayer rooms around you, with how long they take to walk to. Nothing is searched until you ask." = "يعرض بطاقة في «اليوم» تبحث عن المساجد والمصلّيات حولك، مع زمن المشي إليها. لا يبدأ أي بحث حتى تطلبه أنت.";
+"This uses OpenStreetMap, a volunteer-mapped dataset — coverage depends on someone having mapped your area. If you know a nearby prayer space that's missing, you can add it yourself at openstreetmap.org." = "يعتمد هذا على OpenStreetMap، وهي خريطة يبنيها متطوّعون — فالتغطية تعتمد على أن يكون أحدهم قد رسم منطقتك. وإن كنت تعرف مكان صلاة قريبًا غير مُدرج، يمكنك إضافته بنفسك على openstreetmap.org.";
+"Prayer times come from Rahmah's own engine — the same ones shown on Today. Nearby places come from OpenStreetMap, so coverage varies. Walking times and route distances come from Apple Maps." = "مواقيت الصلاة تأتي من محرّك رحمة نفسه — وهي ذاتها المعروضة في «اليوم». أما الأماكن القريبة فمن OpenStreetMap، ولذلك تتفاوت التغطية. وأزمنة المشي ومسافات الطريق من خرائط Apple.";
+"Map data © OpenStreetMap contributors" = "بيانات الخريطة © مساهمو OpenStreetMap";
+
+/* Today */
+"Show the Prepare card" = "إظهار بطاقة الاستعداد";
+"Open to refresh" = "افتح للتحديث";
+"Open Rahmah to refresh" = "افتح رحمة للتحديث";
+"Open after today's prayer" = "افتح بعد صلاة اليوم";
+"Tomorrow" = "غدًا";
+"Next" = "التالية";
+"Not set" = "غير محدّد";
+"Stop" = "إيقاف";
+"Today's times here" = "مواقيت اليوم هنا";
+"Showing times for Dubai" = "تُعرض مواقيت دبي";
+"QIBLA" = "القبلة";
+"Tap for the live compass" = "اضغط لعرض البوصلة الحيّة";
+"Tap to recalibrate the compass" = "اضغط لإعادة معايرة البوصلة";
+
+/* Remembrance */
+"Morning remembrance" = "أذكار الصباح";
+"Evening remembrance" = "أذكار المساء";
+"Before sleep" = "قبل النوم";
+"99 Names" = "أسماء الله الحسنى";
+"Count a tasbih" = "عدّ التسبيح";
+"of 33" = "من ٣٣";
+"A gentle intention aid" = "عون لطيف على استحضار النية";
+"A calm daily reflection" = "تأمل يومي هادئ";
+"Every phrase shown carries its exact source reference." = "كل عبارة معروضة تحمل مرجعها الدقيق.";
+"Every dua above carries its own reference. Where scholars have graded the chain, the grading is quoted with it." = "كل دعاء أعلاه يحمل مرجعه. وحيث حكم العلماء على الإسناد، يُذكر حكمهم معه.";
+"Text from Ḥiṣn al-Muslim (Fortress of the Muslim) by Saʿīd ibn ʿAlī ibn Wahf al-Qaḥṭānī." = "النصوص من «حصن المسلم» لسعيد بن علي بن وهف القحطاني.";
+"That Allah has 99 names is authentic and agreed upon (Ṣaḥīḥ al-Bukhārī 2736, Ṣaḥīḥ Muslim 2677). This specific list comes from a separate narration (Jamiʿ at-Tirmidhī 3507) graded ḍaʿīf (weak) for the naming portion — though it's the list traditionally recited across the Muslim world." = "ثبوت أن لله تسعة وتسعين اسمًا متفق عليه (صحيح البخاري ٢٧٣٦، وصحيح مسلم ٢٦٧٧). أما سرد الأسماء بعينها فمن رواية أخرى (جامع الترمذي ٣٥٠٧) ضعّفها أهل العلم في موضع التسمية — وإن كانت هي القائمة المتداولة في العالم الإسلامي.";
+"The mainstream Sunni articulation, taught essentially identically across the overwhelming majority of the global Muslim community." = "الصياغة السنّية المتداولة، وتُدرَّس بالمعنى نفسه عند الغالبية العظمى من المسلمين.";
+"Subḥān Allāh, Alḥamdu lillāh, Allāhu akbar — in sets of thirty-three." = "سبحان الله، والحمد لله، والله أكبر — ثلاثًا وثلاثين لكلٍّ منها.";
+"Actions are but by intentions." = "إنما الأعمال بالنيات.";
+
+/* Settings — calculation */
+"Adjust method" = "تعديل طريقة الحساب";
+"Advanced calculation settings" = "إعدادات حساب متقدّمة";
+"Custom angles" = "زوايا مخصّصة";
+"Manual offsets" = "تعديلات يدوية";
+"Fine-tune times with offsets" = "اضبط المواقيت بدقّة عبر التعديلات";
+"Reset offsets & advanced settings" = "إعادة تعيين التعديلات والإعدادات المتقدّمة";
+"Reset" = "إعادة تعيين";
+"High latitudes" = "خطوط العرض العالية";
+"Which prayers" = "أي الصلوات";
+"Nudge any prayer by a few minutes to match a timetable you trust." = "حرّك أي صلاة بضع دقائق لتوافق جدولًا تثق به.";
+"Only affects Fajr and Isha at far-northern or far-southern latitudes in summer, where the sun doesn't dip far enough for the usual angles." = "يؤثر فقط في الفجر والعشاء عند خطوط العرض الشمالية أو الجنوبية البعيدة في الصيف، حيث لا تنخفض الشمس بما يكفي للزوايا المعتادة.";
+"Times are calculated on your device from the sun's position for your location. If they differ from your local mosque, adjust the method or add a small offset in Calculation settings." = "تُحسب المواقيت على جهازك من موضع الشمس بالنسبة لموقعك. فإن اختلفت عن مسجدك، فعدّل طريقة الحساب أو أضف تعديلًا بسيطًا من إعدادات الحساب.";
+"Notifications are turned off for Rahmah in iOS Settings." = "الإشعارات مغلقة لتطبيق رحمة في إعدادات iOS.";
+"Reminders are quiet by design — no streaks, no nagging." = "التذكيرات هادئة بطبيعتها — بلا سلاسل ولا إلحاح.";
+
+/* Settings — location & travel */
+"Home" = "الموطن";
+"Set your location for accurate times where you are." = "حدّد موقعك لتكون المواقيت دقيقة حيث أنت.";
+"Times, Qibla and widgets are using this location." = "المواقيت والقبلة والأدوات تستخدم هذا الموقع.";
+"Set a travel location" = "حدّد موقع السفر";
+"Start travel" = "ابدأ السفر";
+"You're travelling" = "أنت مسافر";
+"No matching places. Try a nearby larger city." = "لا توجد أماكن مطابقة. جرّب مدينة أكبر قريبة.";
+
+/* Settings — privacy & data */
+"Your data" = "بياناتك";
+"How Rahmah handles your data" = "كيف تتعامل رحمة مع بياناتك";
+"Prayer logging & patterns" = "تسجيل الصلوات والأنماط";
+"Delete history" = "حذف السجل";
+"Delete prayer history" = "حذف سجل الصلوات";
+"Delete all prayer logs?" = "حذف جميع سجلات الصلاة؟";
+"This permanently removes your logged prayers from this device. Your reflections are kept." = "يزيل هذا صلواتك المسجَّلة من هذا الجهاز نهائيًا. أما تأملاتك فتبقى.";
+"Only you can see this. It never leaves your device." = "أنت وحدك ترى هذا. ولا يغادر جهازك أبدًا.";
+"Prayer logging is off. You're seeing times and reminders only." = "تسجيل الصلوات مغلق. أنت ترى المواقيت والتذكيرات فقط.";
+"Pattern insights are off" = "تحليل الأنماط مغلق";
+"Needs prayer logging, which is switched off under More › Privacy." = "يحتاج إلى تسجيل الصلوات، وهو مغلق من «المزيد ← الخصوصية».";
+"You've turned off prayer logging, so there's nothing to analyse — and that's completely fine. Your reflections still work. You can turn logging back on in Settings." = "لقد أغلقت تسجيل الصلوات، فلا شيء يُحلَّل — ولا بأس بذلك أبدًا. وتأملاتك ما زالت تعمل. ويمكنك إعادة تشغيل التسجيل من الإعدادات.";
+
+/* Settings — about */
+"About Rahmah" = "عن رحمة";
+"Credits" = "المصادر والشكر";
+"A calm, private daily prayer companion." = "رفيق يومي للصلاة، هادئ وخاص.";
+"Try Rahmah — a calm, private prayer companion. No ads, no account, nothing tracked." = "جرّب رحمة — رفيق صلاة هادئ وخاص. بلا إعلانات، وبلا حساب، وبلا تتبّع.";
+
+/* Credits screen */
+"The call to prayer" = "الأذان";
+"Remembrance and hadith" = "الأذكار والحديث";
+"Maps and places" = "الخرائط والأماكن";
+"Software and artwork" = "البرمجيات والأعمال الفنية";
+"If you believe something here is credited wrongly, or should not be here at all, please write to us and we will put it right." = "إن رأيت أن شيئًا هنا نُسب خطأً، أو أنه لا ينبغي أن يكون هنا أصلًا، فاكتب إلينا ونصحّحه.";
+"The Quran section is the one part of Rahmah that needs the internet. Nothing about you is sent with the request — only the surah number." = "قسم القرآن هو الجزء الوحيد من رحمة الذي يحتاج إلى الإنترنت. ولا يُرسل معه شيء عنك — رقم السورة فقط.";
+
+/* Quran */
+"Reading options" = "خيارات القراءة";
+"Text size" = "حجم النص";
+"Script" = "الرسم";
+"Sample" = "نموذج";
+"Turn this off to read the Arabic alone." = "أغلق هذا لقراءة العربية وحدها.";
+"Back to the shelf" = "العودة إلى الرفّ";
+"Couldn't load the surah list. Check your connection and try again." = "تعذّر تحميل قائمة السور. تحقّق من اتصالك وحاول مرة أخرى.";
+"Couldn't load this surah. Check your connection and try again." = "تعذّر تحميل هذه السورة. تحقّق من اتصالك وحاول مرة أخرى.";
+"Showing the Uthmani script — the IndoPak text couldn't be loaded. Pull to refresh, or check your connection." = "يُعرض الرسم العثماني — إذ تعذّر تحميل النص الهندي. اسحب للتحديث، أو تحقّق من اتصالك.";
+
+/* Family */
+"Family" = "العائلة";
+"Family section" = "قسم العائلة";
+"Family settings" = "إعدادات العائلة";
+"Clips" = "المقاطع";
+"Foundations" = "الأساسيات";
+"For a grown-up" = "لشخص بالغ";
+"Daily limit" = "الحد اليومي";
+"No limit" = "بلا حد";
+"Screen time" = "وقت الشاشة";
+"Shown ages" = "الأعمار المعروضة";
+"Give more time today" = "امنح وقتًا إضافيًا اليوم";
+"Read captions aloud" = "اقرأ التعليقات بصوت مسموع";
+"Card content" = "محتوى البطاقة";
+"Narrated clips for children. Behind a grown-up question, with a daily limit you set." = "مقاطع مروية للأطفال. خلف سؤال للكبار، مع حدّ يومي تحدّده أنت.";
+"No ads, no autoplay, nothing tracked. Clips play from the app itself, so they work with no signal." = "بلا إعلانات، وبلا تشغيل تلقائي، وبلا تتبّع. تُشغَّل المقاطع من التطبيق نفسه، فتعمل بلا اتصال.";
+"Narration uses the device's own voice and stays on the device. Arabic phrases are shown on screen but never read by the synthetic voice." = "تستخدم الرواية صوت الجهاز نفسه وتبقى عليه. وتُعرض العبارات العربية على الشاشة ولا يقرؤها الصوت الاصطناعي أبدًا.";
+"The limit counts only what is actually watched, resets at midnight, and stops a clip mid-way when it runs out. \"Give more time today\" clears today's count once, without changing the limit." = "يحتسب الحدّ ما شوهد فعلًا فقط، ويُصفَّر عند منتصف الليل، ويوقف المقطع في أثنائه عند انتهائه. و«امنح وقتًا إضافيًا اليوم» يمسح عدّ اليوم مرة واحدة دون تغيير الحدّ.";
+"Turning this off hides the Family card and shelf entirely. Nothing is deleted — turning it back on restores everything as it was." = "إغلاق هذا يخفي بطاقة العائلة والرفّ تمامًا. ولا يُحذف شيء — وإعادته تستعيد كل شيء كما كان.";
+"When on, the shelf stays closed until at least one of today's prayers has been logged." = "عند التفعيل، يبقى الرفّ مغلقًا حتى تُسجَّل صلاة واحدة على الأقل من صلوات اليوم.";
+
+/* Journey & Ramadan */
+"How present did you feel this week? No scores, just words." = "إلى أي مدى شعرت بالحضور هذا الأسبوع؟ لا درجات، كلمات فقط.";
+"How present did you feel? (optional)" = "إلى أي مدى شعرت بالحضور؟ (اختياري)";
+"Tap to edit" = "اضغط للتعديل";
+"Ramadan isn't here yet" = "لم يحن رمضان بعد";
+"When Ramadan begins, this becomes your fasting home" = "عندما يبدأ رمضان، يصير هذا موطن صيامك";
+"Suhoor and Iftar times" = "مواقيت السحور والإفطار";
+"A softer pace" = "إيقاع أرفق";
+"Fasting slows the day." = "الصيام يُبطئ اليوم.";
+"Set aside time to pray, free of distraction." = "خصّص وقتًا للصلاة، بعيدًا عن المشتّتات.";
+
+/* Zakat */
+"Nisab" = "النصاب";
+"Meets nisab?" = "هل بلغ النصاب؟";
+"What you own" = "ما تملك";
+"Subtracted" = "المخصوم";
+"Result" = "النتيجة";
+"Zakat is only due once your zakatable wealth reaches the nisab — traditionally the value of 87.48g of gold or 612.36g of silver. Prices change daily, so enter today's value yourself from your local zakat authority or a current gold/silver price source; Rahmah doesn't fetch live market data." = "لا تجب الزكاة إلا إذا بلغ مالك الزكوي النصاب — وهو تقليديًا قيمة ٨٧٫٤٨ غرامًا من الذهب أو ٦١٢٫٣٦ غرامًا من الفضة. والأسعار تتغير يوميًا، فأدخل قيمة اليوم بنفسك من هيئة الزكاة لديك أو من مصدر سعري حديث للذهب والفضة؛ فرحمة لا تجلب بيانات السوق مباشرة.";
+
+/* ── Interpolated strings ──────────────────────────────────────────────────
+   SwiftUI and Foundation build these keys by substituting format specifiers
+   for the interpolations, so the key is "%lld min walk" and NOT the source
+   text. A wrong specifier binds to nothing and fails silently, the same way a
+   wrong character does — so these were derived from the declared Swift types
+   (Int -> %lld, String -> %@), and the separator was read from the source
+   rather than assumed: it is U+00B7 MIDDLE DOT, not an em dash.
+
+   VERIFY ON DEVICE. Nothing here can be proven correct without a build.
+
+   Only strings with no plural agreement are in this file. Anything counting
+   a noun lives in Localizable.stringsdict, because Arabic needs six plural
+   forms and a .strings file can only express one — "٥ دقيقة" would be wrong
+   where "٥ دقائق" is right.
+   ────────────────────────────────────────────────────────────────────────── */
+
+"Rahmah %@ · Made with care" = "رحمة %@ · صُنع بعناية";
+"Read all %lld" = "اقرأها كاملة (%lld)";
+"%lld° from north" = "%lld° من الشمال";
+"Day %lld" = "اليوم %lld";
+"Imsak is Fajr minus %lld minutes, a common precaution. Follow your local mosque if it differs." = "الإمساك هو الفجر ناقص %lld دقائق، وهو احتياط شائع. واتبع مسجدك إن خالف ذلك.";
+
+/* ── Parent gate ───────────────────────────────────────────────────────
+   Added 6 Nov 2026. Without these the gate rendered an Arabic heading above an
+   English question, and a parent who does not read English could not pass it —
+   which locked them out of the only screen where the daily limit is set or the
+   Family section is switched off.
+
+   The mechanism survives translation intact: the gate works because a
+   pre-reader can recognise a numeral but cannot read a word, and سبعة is no
+   more readable to a five-year-old than "seven". The numerals on the keypad
+   are Western digits in both languages, which is what the UAE uses day to day.
+
+   The numbers are the ordinary citation forms used for arithmetic. Two
+   phrasings were available for the question and the other is
+   "كم يساوي %@ في %@؟"; حاصل ضرب was chosen as the more standard
+   mathematical wording. Worth a second opinion during the A8 read.
+
+   VERIFY ON DEVICE, like everything else in this file.
+   ──────────────────────────────────────────────────────────── */
+
+"What is %@ times %@?" = "كم حاصل ضرب %@ في %@؟";
+"zero" = "صفر";
+"one" = "واحد";
+"two" = "اثنان";
+"three" = "ثلاثة";
+"four" = "أربعة";
+"five" = "خمسة";
+"six" = "ستة";
+"seven" = "سبعة";
+"eight" = "ثمانية";
+"nine" = "تسعة";
+"Delete" = "حذف";
+
+/* ---------------------------------------------------------------------------
+   Adhan voice picker (Features/More/AthanVoiceView.swift, MoreView.swift).
+
+   MACHINE-DRAFTED — still needs a native read, like the rest of this file.
+   Two deliberate choices worth checking rather than assuming:
+
+   - The reciter's name is never translated and so has no key here. A person's
+     name is not a string to localise, and transliterating it per locale would
+     make the credit harder to check against the signed release.
+   - "أذان" is used for the call itself. "الأذان" with the article reads more
+     naturally in the running sentences, and the bare form in the row label.
+   --------------------------------------------------------------------------- */
+"Adhan voice" = "صوت الأذان";
+"Reciter" = "المؤذّن";
+"Recorded in full, with mosque ambience" = "تسجيل كامل بأجواء المسجد";
+"Tap a name to hear it. The same recitation plays inside Rahmah and as the sound on your prayer reminders." = "اضغط على الاسم لسماعه. التسجيل نفسه يُشغَّل داخل رحمة وكصوت لتنبيهات الصلاة.";
+"Fajr has its own recording. The call at dawn includes a line the other four don't — *aṣ-ṣalātu khayrun min an-nawm*, \"prayer is better than sleep\" — so Rahmah plays the Fajr recitation at Fajr. The sample here is the ordinary one." = "للفجر تسجيل خاص به، فأذان الفجر يتضمّن \"الصلاة خير من النوم\" وهي ليست في الأذانات الأربعة الأخرى، لذلك تُشغّل رحمة تسجيل الفجر عند الفجر. والعيّنة هنا هي الأذان المعتاد.";
+"Rahmah ships one recitation, commissioned for it, with the reciter's rights assigned in writing. It isn't lifted from a broadcast or another app." = "تتضمّن رحمة تسجيلاً واحداً سُجِّل خصيصاً لها، مع تنازل خطّي عن حقوق المؤذّن. وهو ليس مأخوذاً من بثّ أو من تطبيق آخر.";
+"This build doesn't include a recorded adhan, so there's nothing to choose between. Your prayer reminders will still arrive with the default sound." = "لا يتضمّن هذا الإصدار تسجيلاً للأذان، فلا يوجد ما يُختار بينه. وستصلك تنبيهات الصلاة بالصوت الافتراضي.";
+"Selected" = "مُختار";
+"Not selected" = "غير مُختار";
+"Plays a sample and chooses this voice" = "يشغّل عيّنة ويختار هذا الصوت";

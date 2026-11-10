@@ -48,8 +48,8 @@ Legend: ✅ ready · 🟡 needs completion/wiring · 🔴 needs external validat
   - `fetch-signing-files` only accepts one bundle id per call, not both at once (`codemagic.yaml`).
   - App Store Connect rejected the upload with error 90474 ("must support all orientations for iPad multitasking") even though Niyyah is iPhone-only — caused by the widget extension being iPad-Home-Screen-eligible regardless of `TARGETED_DEVICE_FAMILY`. Fixed with an iPad-only `UISupportedInterfaceOrientations~ipad` key (all 4 orientations) that doesn't touch the iPhone runtime's portrait lock.
   - **First signed build uploaded to TestFlight successfully.** This is the first time Niyyah has run as a real compiled app anywhere, on any hardware.
-- 🟡 Add a **Privacy Manifest** (`PrivacyInfo.xcprivacy`) — Niyyah has no server and receives no data itself, but coordinates do go to third-party services for geocoding, nearby search and walking routes, and how those flows are declared is an open release blocker (§10b). The manifest and any "required reason" API declarations (e.g. `UserDefaults`) should be present for App Review.
-- 🟡 App Store metadata: screenshots (light/dark, en/ar), description, keywords, privacy "nutrition label" (**do not answer "No Data Collected" until the privacy determination in §10b is made**), age rating.
+- ✅ **Privacy Manifest** (`PrivacyInfo.xcprivacy`) — present, with the `UserDefaults` "required reason" declarations (1C8F.1, CA92.1). As of 5 November 2026 it also declares **Precise Location**, not linked to identity and never used for tracking, purpose App Functionality (§10b). The widget's own manifest declares nothing, correctly: everything it renders is computed on-device from the shared App Group context, so it has no lookups of its own to declare.
+- 🟡 App Store metadata: screenshots (light/dark, en/ar), description, keywords, age rating. The privacy "nutrition label" must now be answered to **match the manifest** — Precise Location, App Functionality, not linked, not used for tracking (§10b). Answering "No Data Collected" would contradict the shipped manifest.
 
 ## 6. Notifications — 🟡
 
@@ -118,19 +118,30 @@ There is no iCloud entitlement, no CloudKit container, no production seed and no
 dependency. Activating it is a post-launch project requiring Apple-portal setup and current Foursquare
 dataset access, both of which are outside this release.
 
-**RELEASE BLOCKER — privacy determination for coordinates sent to Overpass, Apple Maps (MapKit) and Apple's geocoder.**
+**DECIDED 5 November 2026 — Precise Location is declared.** (Was a release blocker.)
 
 Nearby search sends the phone's coordinates to the OpenStreetMap Overpass service and, for walking
 routes, to Apple Maps; showing a city name sends coordinates (or a typed city name) to Apple's
-geocoder. The in-app and published privacy text now says so, and no longer claims that nothing is
-collected or processed. Whether this counts as "data collection" for the App Store privacy label and
-`PrivacyInfo.xcprivacy` has **not** been decided. It needs a human privacy/legal determination, and
-nobody (agent or otherwise) should fill in either answer before then. Until it is made, the
-manifest's collected-data list is left as it was and is marked pending in its own comment, and the
-"No Data Collected" label in §5 must not be submitted. When the determination is made, the App Store
-answers, both manifests (`Niyyah/PrivacyInfo.xcprivacy`, `NiyyahWidgets/PrivacyInfo.xcprivacy` if
-affected), `docs/PRIVACY-POLICY.md`, `docs/rahmah-privacy.html`, the in-app Privacy screen and this
-checklist must all be made to agree with it.
+geocoder. The in-app and published privacy text says so.
+
+Apple defines "collect" as transmitting data off the device where it stays accessible longer than is
+needed to service the request in real time. Two of those three endpoints are Apple's own; the third,
+Overpass, is volunteer-run infrastructure whose log retention is not a term Rahmah agreed and cannot
+observe — so whether that flow is collection turns on a fact about someone else's server that
+nobody here can establish.
+
+**Declaring is correct under either answer, which is why it was chosen.** Over-declaring is not a
+violation; an inaccurate label is grounds for rejection and, after release, removal. The declaration
+still says the part users read: not linked to identity, never used for tracking, App Functionality
+only. Full reasoning in `docs/PRIVACY-LABEL-DECISION.md`.
+
+`Niyyah/PrivacyInfo.xcprivacy` now carries that declaration. `NiyyahWidgets/PrivacyInfo.xcprivacy`
+is unchanged and still declares nothing, correctly — the extension makes no network requests.
+`testTheAppStorePrivacyDeclarationAndTheDocumentsAgree` parses both manifests and fails if the
+declaration is emptied, widened to linked or tracking, or left disagreeing with this checklist.
+
+**Still to do:** the App Store Connect privacy answers must be set to match, and
+`docs/rahmah-privacy.html` redeployed (blocker A4) — the live copy is two versions stale.
 
 Separately, and independent of Prayer Intelligence: once location is authorised for prayer times,
 every launch and foreground takes a fix and adopts it as Home, which replaces a manually chosen city
@@ -152,8 +163,8 @@ is unchanged and needs a product decision about whether a chosen city should sur
 **Ship-ready as an engineering foundation:** architecture, design system, Today/Qibla/Journey/More,
 onboarding, widgets, intents, tests, CI, plus a companion layer (Quran reader, Zakat calculator, Tasbih
 counter, 99 Names/foundations primer, nearby mosque/musalla finder) and a sourced hadith/adhkar library.
-**Blocking for public release:** the privacy determination for coordinates sent to Overpass, Apple Maps
-and Apple's geocoder (§10b) — App Store privacy answers, manifests and published/in-app policy must match
-it —, independent verification of prayer-time accuracy (§1), a qualified
+**Blocking for public release:** the App Store privacy answers and the published policy must be
+brought into line with the manifest's Precise Location declaration (§10b, decided 5 November 2026),
+independent verification of prayer-time accuracy (§1), a qualified
 Islamic-content review (§2) — now covering the expanded content too — proper licensing for the bundled
 athan audio clips (still using unlicensed test clips), and signing/store setup (§5).

@@ -10,6 +10,26 @@ struct MoreView: View {
     @State private var showMethodSheet = false
     @State private var showFamilyGate = false
 
+    /// Read through one property rather than inline at each use, so the controls and the footer
+    /// sentence that describes them cannot disagree about whether this build has an athan.
+    private var athanAudioAvailable: Bool { AthanAudio.current.hasAny }
+
+    /// The reciter actually in force, which is not always the one stored: a build that shipped
+    /// without a given voice falls back rather than naming audio it cannot play
+    /// (`AthanAudio.resolvedVoice`). Empty when there is nothing to name, which only happens in a
+    /// build with no athan at all — where this row is not shown either.
+    private var chosenVoiceName: String {
+        AthanAudio.resolvedVoice(preferred: model.settings.athanVoice)?.reciterName ?? ""
+    }
+
+    /// The athan sentence is dropped when no athan is bundled, because it would be describing
+    /// behaviour this build does not have.
+    private var todayFooter: LocalizedStringKey {
+        athanAudioAvailable
+            ? "Live Activity only refreshes when you open Rahmah. The full athan plays while the app is open; otherwise you'll hear a short one through the notification."
+            : "Live Activity only refreshes when you open Rahmah."
+    }
+
     var body: some View {
         @Bindable var settings = model.settings
 
@@ -35,14 +55,31 @@ struct MoreView: View {
                     Toggle(isOn: $settings.liveActivityEnabled) {
                         Label("Live Activity", systemImage: "clock.badge")
                     }
-                    Toggle(isOn: $settings.athanEnabled) {
-                        Label("Play the athan", systemImage: "speaker.wave.2")
-                    }
-                    if settings.athanEnabled {
-                        Toggle(isOn: $settings.playAthanDuringFocus) {
-                            Label("Play during Prayer Focus", systemImage: "moon.circle")
+                    // Gated on an athan asset actually being bundled. With neither file present the
+                    // toggle governs nothing — `AthanPlayer.checkAndPlay` returns early and the
+                    // at-time notification falls back to the default sound — so it would read as a
+                    // broken feature rather than a disabled one. The stored preference is left
+                    // untouched on purpose, so it survives a build shipped without audio and applies
+                    // again the moment a licensed recording lands.
+                    if athanAudioAvailable {
+                        Toggle(isOn: $settings.athanEnabled) {
+                            Label("Play the athan", systemImage: "speaker.wave.2")
                         }
-                        .padding(.leading, Spacing.md)
+                        if settings.athanEnabled {
+                            // Named, not anonymous. "Play the athan" credited nobody and said
+                            // nothing about whose voice it is — and the one thing that makes this
+                            // audio distributable at all is that it was commissioned from a named
+                            // reciter (docs/ATHAN-AUDIO-AUDIT.md). The row carries his name out of
+                            // Credits and puts it where it is actually heard.
+                            NavigationLink { AthanVoiceView() } label: {
+                                settingRow("waveform", "Adhan voice", value: chosenVoiceName)
+                            }
+                            .padding(.leading, Spacing.md)
+                            Toggle(isOn: $settings.playAthanDuringFocus) {
+                                Label("Play during Prayer Focus", systemImage: "moon.circle")
+                            }
+                            .padding(.leading, Spacing.md)
+                        }
                     }
                     // Was its own section seven rows further down, which made the one always-available
                     // way to start a Focus session hard to find — the Prepare card's button only
@@ -60,7 +97,7 @@ struct MoreView: View {
                     // the Live Activity's staleness and the athan's foreground-only full playback —
                     // because they're things a user would otherwise experience as bugs. The rest was
                     // implementation detail (no push server) that doesn't change what to expect.
-                    Text("Live Activity only refreshes when you open Rahmah. The full athan plays while the app is open; otherwise you'll hear a short one through the notification.")
+                    Text(todayFooter)
                 }
 
                 Section {

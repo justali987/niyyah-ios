@@ -62,6 +62,7 @@ private struct AthanTicker: View {
                     let duringFocusOK = !model.shouldStartFocus || model.settings.playAthanDuringFocus
                     model.athan.checkAndPlay(
                         enabled: model.settings.athanEnabled && duringFocusOK,
+                        voice: model.settings.athanVoice,
                         timetable: model.prayerTimes.todayTimetable,
                         timeZone: model.settings.effectiveLocation.timeZone,
                         now: now

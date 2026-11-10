@@ -1,5 +1,6 @@
 import XCTest
 import CoreLocation
+import Foundation
 @testable import Niyyah
 
 // MARK: - Location isolation
@@ -981,9 +982,15 @@ final class NearbyPrivacyDisclosureTests: XCTestCase {
         XCTAssertTrue(PrivacyCopy.storedData.contains("send your location"))
     }
 
+    /// Repository files scanned for prohibited absolute claims. Hoisted out of the test below
+    /// because the CI gate needs the same list: these are documents a *test* reads, so editing
+    /// one can fail the build, and the gate must not treat them as inert documentation.
+    static let scannedDocuments = ["README.md", "docs/PRIVACY-POLICY.md",
+                                   "docs/rahmah-privacy.html", "docs/PRODUCTION-CHECKLIST.md",
+                                   "project.yml"]
+
     func testPublishedDocumentsMakeNoProhibitedAbsoluteClaim() throws {
-        let files = ["README.md", "docs/PRIVACY-POLICY.md", "docs/rahmah-privacy.html",
-                     "docs/PRODUCTION-CHECKLIST.md", "project.yml"]
+        let files = Self.scannedDocuments
 
         var scanned = 0
         for file in files {
@@ -1008,20 +1015,86 @@ final class NearbyPrivacyDisclosureTests: XCTestCase {
         }
     }
 
-    func testWhileTheAppStoreDeclarationIsUndecidedEveryArtefactSaysSo() throws {
+    func testTheAppStorePrivacyDeclarationAndTheDocumentsAgree() throws {
         let manifest = try Self.repositoryFile("Niyyah/PrivacyInfo.xcprivacy")
         let emptyCollectedList = manifest.range(
             of: "<key>NSPrivacyCollectedDataTypes</key>\\s*<array/>", options: .regularExpression
         ) != nil
 
-        // An empty collected-data list may only ship alongside a recorded human determination. Until
-        // there is one, the manifest, the checklist and its release summary must all say it is open.
-        guard emptyCollectedList else { return }
-        let checklist = Self.normalised(try Self.repositoryFile("docs/PRODUCTION-CHECKLIST.md"))
-        XCTAssertTrue(manifest.contains("PENDING HUMAN DETERMINATION"))
-        XCTAssertTrue(checklist.contains("release blocker — privacy determination for coordinates"))
-        XCTAssertTrue(checklist.contains("blocking for public release: the privacy determination"))
-        XCTAssertTrue(checklist.contains("do not answer \"no data collected\" until"))
+        // Both states are checked, because what matters is that the manifest and the documents
+        // never disagree — not that the answer is any particular one. Before 5 November 2026 the
+        // question was open and this test guarded the pending wording; it now guards the decision,
+        // so emptying the array again without restoring that wording fails here rather than ships.
+        if emptyCollectedList {
+            let checklist = Self.normalised(try Self.repositoryFile("docs/PRODUCTION-CHECKLIST.md"))
+            XCTAssertTrue(manifest.contains("PENDING HUMAN DETERMINATION"))
+            XCTAssertTrue(checklist.contains("release blocker — privacy determination for coordinates"))
+            XCTAssertTrue(checklist.contains("blocking for public release: the privacy determination"))
+            XCTAssertTrue(checklist.contains("do not answer \"no data collected\" until"))
+            return
+        }
+
+        // Declared (A5, 5 November 2026): Precise Location, App Functionality, not linked to
+        // identity and never used for tracking. Parsed rather than string-matched, so a malformed
+        // manifest fails here instead of at App Review.
+        XCTAssertFalse(
+            manifest.contains("PENDING HUMAN DETERMINATION"),
+            "the manifest declares a data type but still carries the pending wording"
+        )
+
+        let parsed = try PropertyListSerialization.propertyList(
+            from: Data(manifest.utf8), options: [], format: nil
+        ) as? [String: Any]
+        let collected = try XCTUnwrap(parsed?["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
+        XCTAssertEqual(collected.count, 1, "exactly one declared type was expected")
+
+        let entry = try XCTUnwrap(collected.first)
+        XCTAssertEqual(
+            entry["NSPrivacyCollectedDataType"] as? String,
+            "NSPrivacyCollectedDataTypePreciseLocation"
+        )
+        XCTAssertEqual(
+            entry["NSPrivacyCollectedDataTypePurposes"] as? [String],
+            ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+        )
+        // These two are the substance of what the label tells a user, so widening either should
+        // take a failing test and a deliberate decision rather than a quiet edit.
+        XCTAssertEqual(entry["NSPrivacyCollectedDataTypeLinked"] as? Bool, false)
+        XCTAssertEqual(entry["NSPrivacyCollectedDataTypeTracking"] as? Bool, false)
+        XCTAssertEqual(parsed?["NSPrivacyTracking"] as? Bool, false)
+
+        // The widget extension makes no network requests at all, so it must keep declaring nothing.
+        let widget = try Self.repositoryFile("NiyyahWidgets/PrivacyInfo.xcprivacy")
+        let widgetParsed = try PropertyListSerialization.propertyList(
+            from: Data(widget.utf8), options: [], format: nil
+        ) as? [String: Any]
+        XCTAssertEqual(
+            (widgetParsed?["NSPrivacyCollectedDataTypes"] as? [[String: Any]])?.isEmpty, true,
+            "the widget makes no network requests and must declare no collection"
+        )
+    }
+
+    /// The CI gate skips the macOS build when a push touched documentation only. That is safe
+    /// only while no test reads the documentation in question — and several do. If a document
+    /// joins `scannedDocuments` without joining the gate's exception list, a change to it would
+    /// skip the very build that would have caught the problem. This test is what stops the two
+    /// lists drifting apart in silence.
+    func testTheCIGateKnowsWhichDocumentsTheTestsRead() throws {
+        let workflow = try Self.repositoryFile(".github/workflows/ios-ci.yml")
+
+        // Only the documentation entries matter here. project.yml is neither under docs/ nor a
+        // .md file, so the gate already counts it as build-relevant.
+        let documents = Self.scannedDocuments.filter { $0.hasSuffix(".md") || $0.hasSuffix(".html") }
+        XCTAssertFalse(documents.isEmpty, "the scanned list should contain documents")
+
+        for document in documents {
+            XCTAssertTrue(
+                workflow.contains(document),
+                "\(document) is read by the test suite but is not named in the CI gate's "
+                    + "exception list in .github/workflows/ios-ci.yml, so a change to it would "
+                    + "skip the macOS build that validates it. Add it to the gate's case arm."
+            )
+        }
     }
 
     func testOpenStreetMapAttributionLinksToTheCopyrightPage() {

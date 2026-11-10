@@ -84,7 +84,50 @@ private struct SurahPage: View {
     /// connection looks like a toggle that did nothing — the old text simply stays on screen.
     @State private var isReloading = false
 
+    /// The size under the user's fingers mid-pinch, and the stored size the pinch started from.
+    /// Both `nil` when nobody is pinching, which is also what makes `scale` fall back to the
+    /// committed preference.
+    @State private var livePinchScale: Double?
+    @State private var pinchAnchor: Double?
+
     private var prefs: QuranPreferences { model.settings.quranPreferences }
+
+    /// What the page renders at: the live pinch if there is one, otherwise what was saved.
+    private var scale: Double { livePinchScale ?? prefs.fontScale }
+
+    /// Pinch the mushaf to resize it, committing once the fingers lift.
+    ///
+    /// `simultaneousGesture`, never `gesture`. This reader is a vertically scrolling `List` living
+    /// inside a horizontally paging `TabView`, and an exclusive gesture attached here would claim
+    /// the touch sequence and break both — scrolling down the surah and swiping to the next one.
+    /// A pinch is two-fingered, so in practice it never has to compete with either.
+    ///
+    /// The scale is held in `@State` during the drag and written to `SettingsStore` only on
+    /// release, for the reason the options sheet's slider already records: every write re-encodes
+    /// the settings JSON and reloads every widget timeline. Acceptable once; absurd sixty times a
+    /// second. `QuranPreferences`' static size helpers exist precisely so a scale that is not yet
+    /// the stored one can still be rendered.
+    ///
+    /// Clamped to the same range as the slider, so the two controls cannot disagree about how large
+    /// the text is allowed to get.
+    private var zoom: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                let base = pinchAnchor ?? prefs.fontScale
+                pinchAnchor = base
+                livePinchScale = min(
+                    QuranPreferences.maximumFontScale,
+                    max(QuranPreferences.minimumFontScale, base * value.magnification)
+                )
+            }
+            .onEnded { _ in
+                if let committed = livePinchScale {
+                    model.settings.quranPreferences.fontScale = committed
+                }
+                pinchAnchor = nil
+                livePinchScale = nil
+            }
+    }
 
     var body: some View {
         Group {
@@ -128,7 +171,7 @@ private struct SurahPage: View {
             Section {
                 VStack(spacing: 4) {
                     Text(detail.arabicName)
-                        .font(.system(size: prefs.surahTitleSize, weight: .medium))
+                        .font(.system(size: QuranPreferences.surahTitleSize(for: scale), weight: .medium))
                         .foregroundStyle(NiyyahColor.textPrimary)
                         .environment(\.layoutDirection, .rightToLeft)
                     Text(detail.englishNameTranslation)
@@ -175,8 +218,8 @@ private struct SurahPage: View {
                         // `.leading`, not `.trailing`: inside a right-to-left layout leading *is*
                         // the right edge, and writing `.trailing` here would push the Arabic left.
                         Text(ayah.arabic)
-                            .font(.system(size: prefs.arabicSize, weight: .medium))
-                            .lineSpacing(prefs.arabicLineSpacing)
+                            .font(.system(size: QuranPreferences.arabicSize(for: scale), weight: .medium))
+                            .lineSpacing(QuranPreferences.arabicLineSpacing(for: scale))
                             .foregroundStyle(NiyyahColor.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -186,7 +229,7 @@ private struct SurahPage: View {
                         // from the wrong edge.
                         if prefs.showTranslation {
                             Text(ayah.translation)
-                                .font(.system(size: prefs.translationSize))
+                                .font(.system(size: QuranPreferences.translationSize(for: scale)))
                                 .foregroundStyle(NiyyahColor.textSecondary)
                                 .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -216,6 +259,9 @@ private struct SurahPage: View {
         // Makes the fallback notice above actionable: a failed IndoPak fetch isn't cached, so a
         // refresh genuinely retries it rather than re-serving the same degraded result.
         .refreshable { await load() }
+        // The size control people reach for first. The slider in the options sheet stays, as the
+        // precise way to land on a size and the only one available to anyone who cannot pinch.
+        .simultaneousGesture(zoom)
     }
 
     private func retryState(_ message: String) -> some View {
@@ -292,7 +338,10 @@ private struct QuranDisplayOptionsSheet: View {
                         .font(.system(size: QuranPreferences.arabicSize(for: draftScale), weight: .medium))
                         .lineSpacing(QuranPreferences.arabicLineSpacing(for: draftScale))
                         .foregroundStyle(NiyyahColor.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        // `.leading` inside the right-to-left environment below — the same rule
+                        // the reader's ayah rows follow. This sheet previews the reader, so it was
+                        // the one place the mismatch was visible side by side.
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .environment(\.layoutDirection, .rightToLeft)
                         .fixedSize(horizontal: false, vertical: true)
                 }

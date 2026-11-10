@@ -69,8 +69,8 @@
   own way. Rahmah computes times on your device and lets you match whatever your mosque publishes:</p>
   <ul>
     <li>Open <strong>More → Calculation</strong> and pick the method your area uses.</li>
-    <li>If a prayer is still a minute or two out, use the per-prayer <strong>offsets</strong> on the
-    same screen to nudge it.</li>
+    <li>If a prayer is still a minute or two out, scroll down the same screen to
+    <strong>Manual offsets</strong> and nudge that prayer by up to 30 minutes either way.</li>
   </ul>
   <p>For religiously significant timing, follow your local authority rather than any app.</p>
 
@@ -81,57 +81,170 @@
   <h2>The athan and reminders</h2>
 
   <h3>I didn't hear the athan</h3>
-  <ul>
-    <li>Check <strong>More → Play the athan</strong> is on.</li>
-    <li>Notification sounds must be under 30 seconds, so the notification plays a short athan. The
-    <strong>full</strong> athan plays when Rahmah is open at prayer time.</li>
-    <li>If your phone is in a Focus mode, allow Rahmah through it, or turn on
-    <strong>Play during Prayer Focus</strong>.</li>
-    <li>Make sure notifications are allowed in iOS Settings → Rahmah → Notifications.</li>
-  </ul>
+  <p>The athan is the <em>sound on a prayer-time reminder</em>, so it depends on that reminder being
+  scheduled at all. Check these in order — the first three explain it more often than the athan
+  setting itself does:</p>
+  <ol>
+    <li><strong>More → Reminders → Enable reminders</strong> must be on. With it off nothing is
+    scheduled, and the athan setting governs nothing.</li>
+    <li>Under <strong>Which prayers</strong>, the prayer you were expecting must be switched on.</li>
+    <li><strong>At prayer time</strong> must be on. An early reminder on its own does not carry the
+    athan — see below.</li>
+    <li><strong>More → Play the athan</strong> must be on.</li>
+    <li>Notifications must be allowed in <strong>iOS Settings → Rahmah → Notifications</strong>.
+    Rahmah also warns you on the Reminders screen when they are switched off there.</li>
+    <li>If your phone is in an iOS Focus mode it may be holding the notification back. Allow Rahmah
+    through it in <strong>iOS Settings → Focus</strong>.</li>
+  </ol>
+  <p>Notification sounds must be under 30 seconds, so the reminder plays a shortened athan. The
+  <strong>full</strong> recitation plays when Rahmah is open at prayer time.</p>
+
+  <h3>My early reminder chimed instead of playing the athan</h3>
+  <p>That is deliberate. A pre-reminder uses the standard notification sound; only the reminder at the
+  prayer time itself carries the athan. A chime fifteen minutes early is the pre-reminder working, not
+  the athan failing.</p>
+
+  <h3>Fajr sounds different from the others</h3>
+  <p>It should. The Fajr adhan includes <em>aṣ-ṣalātu khayrun min an-nawm</em> — "prayer is better
+  than sleep" — which the other four prayers do not, so Rahmah plays a separate recitation for it.</p>
+
+  <h3>Who is reciting the athan?</h3>
+  <p>Sayed Walid Rahimi, who recorded the adhan for Rahmah. He is credited in
+  <strong>More → Credits</strong>, under About.</p>
+
+  <h3>Can I hear the athan during Prayer Focus?</h3>
+  <p><strong>Prayer Focus</strong> is Rahmah's own quiet session while you pray — it is not an iOS
+  Focus mode, and the two settings do different things. The athan stays silent during Prayer Focus
+  unless you turn on <strong>More → Play during Prayer Focus</strong>.</p>
 
   <h3>I want reminders for only some prayers</h3>
   <p><strong>More → Reminders</strong> lets you switch each prayer on or off separately, and set a
   pre-reminder if you want warning before the time itself.</p>
 
+  <h2>Finding somewhere to pray</h2>
+
+  <h3>The nearest result is still far away</h3>
+  <p>Rahmah searches OpenStreetMap, which volunteers build. Mosques are mapped well in most cities;
+  the small prayer rooms inside malls and offices very often are not — in Dubai only a handful are
+  recorded at all. If nothing close is listed, it usually means nobody has added it to the map yet,
+  not that there is nothing there.</p>
+
+  <h3>A place is called "Mosque on [street name]"</h3>
+  <p>That is what the map actually says. Most mapped places of worship carry no name at all, so
+  Rahmah describes them by their street instead — <em>Mosque on…</em> for a mosque,
+  <em>Musalla on…</em> for a prayer room. It will never invent a name for somewhere; if a real one
+  is recorded, that is what you see.</p>
+
+  <h3>Why walking time instead of distance?</h3>
+  <p>A mosque 300 metres away across a motorway can take longer to reach than one 600 metres down
+  your own street. Rahmah asks Apple Maps for real walking routes to the nearest five results and
+  orders them by how long they actually take.</p>
+
+  <h3>Why does it ask for my location every time?</h3>
+  <p>Rahmah does not keep your position between searches, and it refuses any fix more than thirty
+  seconds old. People often look for somewhere to pray from a moving car, and an old position returns
+  places near where you were rather than where you are.</p>
+
+  <h3>It says there isn't enough time</h3>
+  <p>Rahmah compares the walking time against how much of the current prayer's window is left, and
+  allows about ten minutes to arrive and settle. It is a practical estimate to help you decide, not a
+  ruling — and the times it uses are calculated prayer times, not any mosque's jama'ah time.</p>
+
+  <h3>The search didn't work</h3>
+  <p>The message distinguishes what went wrong: whether Rahmah lacks permission to use your location,
+  could not get a usable position, or the map service itself did not answer. They are worth reading
+  rather than retrying blindly, because the fix differs.</p>
+  <p><strong>"No mapped prayer spaces found nearby"</strong> is not a failure. It means the search
+  worked and the map genuinely has nothing recorded within about 3 km of you. Rahmah says so plainly
+  rather than padding the list out with places that are not prayer spaces.</p>
+
+  <h3>I don't want this on my home screen</h3>
+  <p>Turn <strong>More → Nearby prayer spaces</strong> off and the card disappears from Today and the
+  screen becomes unreachable. Nothing is ever searched until you ask it to search.</p>
+
   <h2>Qibla</h2>
 
   <h3>It says "Approximate — magnetic north"</h3>
   <p>The Qibla direction is measured from <em>true</em> north, and iOS can only work out true north
-  while location is available. Allow location for Rahmah and the reading becomes exact. Without it the
-  compass falls back to magnetic north, which is off by a few degrees — small in the Gulf, larger in
-  North America and New Zealand.</p>
+  while a location session is live. Allow location for Rahmah and the reading becomes exact. Until
+  then — whether location is denied, or simply has no fix yet — the compass falls back to magnetic
+  north, which is off by the local declination: a few degrees in the Gulf, considerably more in parts
+  of North America and New Zealand. If you have just allowed location, give it a moment and the badge
+  should settle on <em>Good accuracy</em>.</p>
 
-  <h3>The needle is unsteady or says "Calibrate"</h3>
+  <h3>The needle is unsteady, or the badge says "Calibrate"</h3>
+  <p>The badge above the compass reports the reading's quality: <em>Good accuracy</em>,
+  <em>Move away from metal</em>, <em>Calibrate — move in a figure of eight</em>, or
+  <em>Compass unavailable</em>. <strong>Tap the badge</strong> to rebuild the compass session — that
+  alone settles most unsteady readings, and nothing about the badge makes it look tappable.</p>
   <ul>
-    <li>Lay the phone flat.</li>
+    <li>Lay the phone flat — Rahmah suggests this on screen too.</li>
     <li>Move the phone in a figure of eight to recalibrate the compass.</li>
     <li>Step away from metal desks, laptops, speakers and car dashboards — magnets confuse any
     compass, not just this one.</li>
   </ul>
+  <p><em>Compass unavailable</em> means the device has no usable magnetometer, which no setting can
+  work around. The <strong>From north</strong> figure underneath stays correct either way — it is
+  calculated from your coordinates rather than sensed — so you can set that bearing on any other
+  compass.</p>
 
   <h2>Quran</h2>
 
   <h3>The text is too small</h3>
-  <p>Open any surah and tap <strong>Aa</strong> in the top right. You can set the text size well past
-  the largest iOS size, hide the translation to read the Arabic alone, and switch between the
-  <strong>Uthmani</strong> and <strong>IndoPak</strong> scripts.</p>
+  <p>Open any surah and tap the text-size button in the top right to open
+  <strong>Reading options</strong>. You can set the text size well past the largest iOS size, hide the
+  translation to read the Arabic alone, and switch between the <strong>Uthmani</strong> and
+  <strong>IndoPak</strong> scripts.</p>
+  <p>That size is deliberately separate from the iOS text size and stays where you leave it, so you
+  can read scripture large without enlarging the rest of the app.</p>
 
   <h3>A surah won't load</h3>
-  <p>The Quran section is the one part of Rahmah that needs the internet — the text, translation and
-  recitation are fetched rather than bundled, which keeps the app small. Pull down to refresh.</p>
+  <p>The Quran text, translation and recitation are fetched rather than bundled, which keeps the app
+  small — so this section needs a connection. Pull down to refresh.</p>
+  <p>If you chose the IndoPak script and only that source is unreachable, Rahmah shows the complete
+  Uthmani surah instead and says so on screen, rather than leaving gaps in the text.</p>
+
+  <h3>Which parts of Rahmah need a connection?</h3>
+  <p>Prayer times, the Qibla, adhkar, the hadith card and the Family clips are all calculated or
+  bundled on your device and work with no signal at all. Three things do need the internet:</p>
+  <ul>
+    <li>The <strong>Quran</strong> section — text, translation and recitation.</li>
+    <li><strong>Nearby prayer spaces</strong> — the map search and the walking routes.</li>
+    <li>Turning a location into a <strong>place name</strong>, and searching for a city by name.</li>
+  </ul>
+
+  <h3>Who is reciting the Quran?</h3>
+  <p>Mishary Rashid Alafasy, and the English translation is Saheeh International — both via
+  alquran.cloud, and both named in <strong>More → Credits</strong>. The adhan is a separate recording
+  by a different reciter.</p>
 
   <h2>Family section</h2>
-  <p>It's off until a parent turns it on, in <strong>More → Family</strong>. From there you can set a
-  daily time limit, and optionally keep the shelf closed until one of the day's prayers is logged.
-  There is no advertising, no autoplay into recommended videos, and nothing is collected about your
-  child.</p>
+  <p>It's off until a parent turns it on, in <strong>More → Family</strong>, behind a question a young
+  child won't answer. From there you can:</p>
+  <ul>
+    <li>Set a <strong>daily limit</strong> — 10, 15, 20, 30 or 45 minutes, or no limit. It starts at
+    15 minutes rather than unlimited.</li>
+    <li>Optionally keep the shelf closed until <strong>one of the day's prayers is logged</strong>.
+    That is off unless you choose it.</li>
+    <li>Turn <strong>narration</strong> off. Captions are read aloud by default; the Arabic line is
+    never spoken by the synthesiser.</li>
+    <li>Filter clips by <strong>age</strong>.</li>
+  </ul>
+  <p>There is no advertising, no queue, no recommendations and no autoplay into another video — a
+  child picks each clip. The clips are bundled in the app, so they play with no signal. Nothing is
+  collected about your child.</p>
 
   <h2>Your data</h2>
   <p>Rahmah has no account and no server. Prayer logs and reflections stay on your iPhone and are
-  deleted with the app. To clear your history sooner, use <strong>More → Privacy → Delete prayer
-  history</strong>; you can also switch prayer logging off entirely and keep using times, Qibla and
-  reminders.</p>
+  deleted with the app.</p>
+  <p><strong>More → Privacy → Delete prayer history</strong> clears your <em>prayer logs</em> — which
+  prayers you marked, and when. To be exact about what it does not touch: the weekly reflections you
+  write in the Journey tab are stored separately and are not removed by it. You can overwrite a week's
+  reflection by editing it, and everything goes when the app is deleted. If you need your written
+  reflections gone sooner than that, email us — it is a real limitation of this version and we would
+  rather say so here than have you assume otherwise.</p>
+  <p>You can also switch prayer logging off entirely, in <strong>More → Privacy → Prayer logging
+  &amp; patterns</strong>, and keep using times, Qibla and reminders.</p>
   <p>Full detail is in the <a href="rahmah-privacy.html">privacy policy</a>.</p>
 
   <div class="contact">
