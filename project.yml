@@ -89,6 +89,11 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.app.niyyah.shared
+        # Lets the at-time prayer notification be Time Sensitive, so it can reach someone who has
+        # Focus on. Free and self-granted — unlike Critical Alerts, which needs Apple's permission
+        # and is meant for health and safety. Only the at-time notification uses it; the "in 20
+        # minutes" reminder deliberately stays an ordinary alert (NotificationScheduler).
+        com.apple.developer.usernotifications.time-sensitive: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.niyyah.Niyyah

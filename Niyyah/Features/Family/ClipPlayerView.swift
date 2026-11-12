@@ -67,13 +67,22 @@ struct ClipPlayerView: View {
                         title: "The end",
                         message: "Nicely done."
                     )
+                } else if model.athan.isSoundingAthan {
+                    // Read live rather than latched into @State: the card appears and goes away with
+                    // the call itself, and there is no flag left over to go stale if the athan is
+                    // stopped from the Today banner instead of finishing.
+                    endCard(
+                        symbol: "speaker.wave.2",
+                        title: "It’s athan time",
+                        message: "The call to prayer is sounding. The clip will be here when it finishes."
+                    )
                 } else {
                     stage
                 }
 
                 Spacer(minLength: 0)
 
-                if !isFinished && !limitReached {
+                if !isFinished && !limitReached && !model.athan.isSoundingAthan {
                     controls
                 }
             }
@@ -100,6 +109,13 @@ struct ClipPlayerView: View {
     }
 
     private func advance(to now: Date) {
+        // The athan outranks a cartoon. Pausing rather than ending keeps the child’s place in the
+        // clip, and leaving it paused after the call has finished is this player’s own rule rather
+        // than an oversight: nothing in here starts by itself.
+        if model.athan.isSoundingAthan, !isPaused, !isFinished, !limitReached {
+            setPaused(true)
+        }
+
         defer { lastTick = now }
         guard let lastTick, !isPaused, !isFinished, !limitReached else { return }
 

@@ -138,6 +138,7 @@ final class NotificationScheduler {
                 content.body = String(localized: "\(name) in \(item.minutesBefore) minutes — time to prepare.")
                 content.sound = .default
             }
+            content.interruptionLevel = Self.interruptionLevel(for: item.kind)
 
             var components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: item.fireDate)
             components.timeZone = context.location.timeZone
@@ -161,6 +162,33 @@ final class NotificationScheduler {
     /// Per prayer, because Fajr's adhan includes *aṣ-ṣalātu khayrun min an-nawm* and the other four
     /// do not. The notification is also the version most people actually hear at Fajr, since the app
     /// is rarely open at that hour.
+    /// How insistent a notification of this kind is allowed to be.
+    ///
+    /// A prayer time is the textbook case for Time Sensitive: it means something at one moment and
+    /// nothing twenty minutes later, so it may break through Focus and Do Not Disturb if the person
+    /// allows it. The entitlement is free and self-granted, unlike Critical Alerts, which needs
+    /// Apple's permission, exists for health and safety, and would be wrong to ask for here.
+    ///
+    /// The "in 20 minutes, time to prepare" nudge deliberately stays ordinary. It is a convenience,
+    /// not a moment, and a reminder that overrides Focus is how an app's notifications get switched
+    /// off altogether.
+    ///
+    /// Worth being clear about what this does *not* do: it is not a fix for the athan being cut
+    /// short. iOS stops a notification sound when its banner retracts, so on an unlocked phone a
+    /// 25-second clip is heard for about five; locked, it plays in full. Nothing in the app controls
+    /// that, and the complete recitation still only plays while Rahmah is open.
+    ///
+    /// A mapping rather than a line inside the scheduling loop, so the choice can be asserted
+    /// without standing up a notification centre. `nonisolated` because a `static` on a `@MainActor`
+    /// class is main-actor-isolated by default, which would make the tests hop to the main actor to
+    /// read what is only a constant.
+    nonisolated static func interruptionLevel(for kind: NotificationKind) -> UNNotificationInterruptionLevel {
+        switch kind {
+        case .atTime: .timeSensitive
+        case .preReminder: .active
+        }
+    }
+
     private static func athanNotificationSound(
         for prayer: Prayer, voice: AthanVoice
     ) -> UNNotificationSound? {

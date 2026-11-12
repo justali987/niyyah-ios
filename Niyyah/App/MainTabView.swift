@@ -60,7 +60,7 @@ private struct AthanTicker: View {
                     // user explicitly opted in (`playAthanDuringFocus`, off by default — see its doc
                     // comment in AppPreferences.swift).
                     let duringFocusOK = !model.shouldStartFocus || model.settings.playAthanDuringFocus
-                    model.athan.checkAndPlay(
+                    model.athan.syncPlayback(
                         enabled: model.settings.athanEnabled && duringFocusOK,
                         voice: model.settings.athanVoice,
                         timetable: model.prayerTimes.todayTimetable,

@@ -422,3 +422,10 @@
 "Selected" = "مُختار";
 "Not selected" = "غير مُختار";
 "Plays a sample and chooses this voice" = "يشغّل عيّنة ويختار هذا الصوت";
+
+/* Quran reader: tapping an ayah’s play button while the athan is sounding. */
+"It’s athan time" = "حان وقت الأذان";
+"The call to prayer is sounding. The recitation will be here when it finishes." = "الأذان يُرفع الآن، والتلاوة بانتظارك بعد انتهائه.";
+
+/* Family shelf and clip player: the athan arriving, or a clip tapped while it sounds. */
+"The call to prayer is sounding. The clip will be here when it finishes." = "الأذان يُرفع الآن، والمقطع بانتظارك بعد انتهائه.";

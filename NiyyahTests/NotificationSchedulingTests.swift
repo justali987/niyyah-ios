@@ -1,4 +1,5 @@
 import XCTest
+import UserNotifications
 @testable import Niyyah
 
 /// Tests for `NotificationPlanner.plan` — the pure decision of *what* to schedule. No system calls.
@@ -94,5 +95,21 @@ final class NotificationSchedulingTests: XCTestCase {
 
         let planAgain = NotificationPlanner.plan(timetables: tt, preferences: prefs, timeZone: tz, now: now, limit: 4)
         XCTAssertEqual(plan.map(\.id), planAgain.map(\.id))
+    }
+
+    // MARK: - How insistent each kind is allowed to be
+
+    func testThePrayerTimeItselfIsTimeSensitive() {
+        // A prayer time means something at one moment and nothing twenty minutes later, which is
+        // what Time Sensitive is for: it may reach someone who has Focus on. Pinned because the
+        // entitlement in project.yml and this line only mean anything together — drop either and
+        // the notification quietly goes back to being suppressible, with nothing failing.
+        XCTAssertEqual(NotificationScheduler.interruptionLevel(for: .atTime), .timeSensitive)
+    }
+
+    func testThePrepareReminderStaysAnOrdinaryAlert() {
+        // Deliberate restraint. A "in 20 minutes" nudge is a convenience, not a moment, and an app
+        // whose every reminder overrides Focus is an app whose notifications get switched off.
+        XCTAssertEqual(NotificationScheduler.interruptionLevel(for: .preReminder), .active)
     }
 }

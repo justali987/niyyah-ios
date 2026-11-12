@@ -16,6 +16,10 @@ struct FamilyShelfView: View {
     @State private var playingClip: FamilyClip?
     @State private var showParentGate = false
 
+    /// Set when a clip is tapped while the call to prayer is sounding. Shown rather than silently
+    /// ignored: a tile that does nothing when pressed is indistinguishable from a broken one.
+    @State private var athanIsCalling = false
+
     private var settings: SettingsStore { model.settings }
     private var preferences: FamilyPreferences { settings.familyPreferences }
     private var timeZone: TimeZone { settings.effectiveLocation.timeZone }
@@ -60,6 +64,11 @@ struct FamilyShelfView: View {
             }
             .sheet(isPresented: $showParentGate) {
                 ParentGateView { FamilySettingsView() }
+            }
+            .alert("It’s athan time", isPresented: $athanIsCalling) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("The call to prayer is sounding. The clip will be here when it finishes.")
             }
         }
     }
@@ -133,6 +142,13 @@ struct FamilyShelfView: View {
     private func tile(_ clip: FamilyClip) -> some View {
         Button {
             Haptics.light()
+            // A clip must not start over the athan. Checked here as well as inside the player,
+            // because these are two different moments: starting one during the call, and the call
+            // arriving during one.
+            guard !model.athan.isSoundingAthan else {
+                athanIsCalling = true
+                return
+            }
             playingClip = clip
         } label: {
             VStack(alignment: .leading, spacing: Spacing.xs) {
