@@ -31,13 +31,23 @@ private.
 |---|---|---|
 | `athan.mp3` | Regular adhan, processed (mosque ambience) | As delivered — MP3 320 kbps, 2m48s |
 | `athan_fajr.mp3` | Fajr adhan, processed (mosque ambience) | As delivered — MP3 320 kbps, 3m14s |
-| `athan_notification.wav` | Regular adhan, original clean | Trimmed to 25s with a 2s fade, converted to mono 44.1 kHz 16-bit linear PCM |
+| `athan_notification.wav` | Regular adhan, original clean | Trimmed to 18.2s — the clip's own second natural pause — with a 0.3s fade across the silence after it; mono 44.1 kHz 16-bit linear PCM |
 | `athan_notification_fajr.wav` | Fajr adhan, original clean | Same treatment |
 
-The notification clips are cut from the **clean** versions rather than the processed ones: a
-25-second cut through a 2–3 second reverb tail sounds truncated, and a notification has to read
-clearly at low volume. They must stay under 30 seconds and in linear PCM — iOS does not error on a
-longer or wrongly-encoded sound, it silently substitutes the default chime.
+The notification clips are cut from the **clean** versions rather than the processed ones: a cut
+through a 2–3 second reverb tail sounds truncated, and a notification has to read clearly at low
+volume. They must stay under 30 seconds and in linear PCM — iOS does not error on a longer or
+wrongly-encoded sound, it silently substitutes the default chime.
+
+The cut point is a phrase boundary, not a duration. An earlier 25-second version ended mid-decay
+at about −25 dB, still clearly audible, which is the truncation this paragraph warns about; the
+present 18.2-second cut lands in the recitation's own second pause and decays to −60 dB.
+
+**The two files are not currently different recordings.** Subtracting one from the other leaves
+silence to within a single bit. `athan_notification_fajr.wav` is a second copy of the regular
+adhan, so the notification at Fajr does *not* contain *aṣ-ṣalātu khayrun min an-nawm*. The
+in-app `athan_fajr.mp3` is a genuinely different recitation; only the notification clip is a
+duplicate. A real Fajr notification cut is still needed.
 
 The masters (all eight delivered files, raw and processed) are **not** in this repository. They are
 roughly 230 MB and belong in the owner's own archive, not in git history.

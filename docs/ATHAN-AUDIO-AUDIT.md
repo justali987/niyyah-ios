@@ -173,7 +173,7 @@ graceful-degradation path verified yet.
 
 ---
 
-## 8. The full-athan question, and why v1 ships a 25-second clip
+## 8. The full-athan question, and why v1 ships a short clip
 
 Raised on 4 November 2026: other athan apps play the full adhan without the app being open. If they
 can, why can't Rahmah?
@@ -207,7 +207,15 @@ considered.
 
 ### The decision, and why
 
-**v1 ships the 25-second clip. AlarmKit is a v1.1 feature.**
+**v1 ships the short notification clip. AlarmKit is a v1.1 feature.**
+
+Updated 13 November 2026: the clip was 25 seconds and is now 18.2, cut at the recitation's own
+second pause. The length was never the real constraint. Tested on a device, iOS retracts the
+notification banner after about seven seconds on an *unlocked* phone and stops the sound with
+it, wherever it has got to — the 25-second version was cut 1.6 seconds into a 12-second phrase,
+mid-word, which reads as broken rather than as brief. No app controls banner duration. The cut
+point therefore has to be a phrase boundary, so that what is heard is whole whenever it stops.
+A locked phone still hears the clip through to its end.
 
 Background audio is rejected outright, on two grounds. It drains battery around the clock, which is
 incompatible with an app whose whole proposition is being calm and light. And App Store guideline

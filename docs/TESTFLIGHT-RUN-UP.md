@@ -72,9 +72,9 @@ Most of this release is covered by 388 automated tests. Three things are not, be
 | **Fajr notification sound** | Set a reminder to fire at a time you can wait for, or temporarily shift the device clock | **iOS substitutes the default chime silently** if the clip is too long or wrongly encoded. A default chime where you expected an adhan is the failure — there is no error |
 | **Fajr in-app athan** | Have the app open at Fajr | Should be the longer recitation containing *aṣ-ṣalātu khayrun min an-nawm* |
 | **The other four** | Open at any other prayer | Should be the ordinary adhan, **not** the Fajr one |
-| **Both notification clips** | Listen to the end | 25 seconds with a 2-second fade. An abrupt cut means the fade did not survive encoding |
+| **Both notification clips** | Listen to the end on a **locked** phone | 18.2 seconds, ending on a phrase and fading to silence. An abrupt cut means the fade did not survive encoding. Unlocked, iOS retracts the banner after a few seconds and cuts the sound — that is iOS, not a defect |
 
-The first row is the one to care about. The clips were verified as 25.0 s, 16-bit mono linear PCM —
+The first row is the one to care about. The clips were verified as 18.2 s, 16-bit mono linear PCM —
 inside every documented constraint — but Apple's fallback is silent by design, and a `caf`/`wav`
 quirk on a real device would look identical to everything working until you notice it is the wrong
 sound.

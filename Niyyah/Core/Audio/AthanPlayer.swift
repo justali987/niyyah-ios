@@ -30,7 +30,7 @@ enum AthanPlayback: Equatable, Sendable {
 /// `AVAudioPlayer` while Rahmah is actually open. The app deliberately does not declare the `audio`
 /// background mode, so leaving the app stops the sound; what it does instead is resume at the right
 /// *place* on return (see `AthanPlayback`). The at-time notification (`NotificationScheduler`) still
-/// fires with its own 25-second clip regardless.
+/// fires with its own 18-second clip regardless.
 ///
 /// Asks `AthanAudio` for the bundled recitation; if none is present, `hasBundledAudio` is `false` and
 /// `syncPlayback` is a no-op — the scheduling machinery works standalone, so a licensed file can be
@@ -65,7 +65,7 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
 
     /// How long the recitation takes to come up to full volume.
     ///
-    /// Short, but not zero. Two things arrive at once at prayer time — the notification's 25-second
+    /// Short, but not zero. Two things arrive at once at prayer time — the notification's 18-second
     /// clip on the ringer channel and this recording on the media channel — and media is usually the
     /// louder of the two. Fading in over the handover means the athan swells rather than jumping,
     /// which is what someone opening the app mid-call actually hears as a fault.

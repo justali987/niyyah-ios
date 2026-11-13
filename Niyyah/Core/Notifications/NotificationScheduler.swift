@@ -154,14 +154,6 @@ final class NotificationScheduler {
         center.removeAllPendingNotificationRequests()
     }
 
-    /// A short (<30s) athan clip bundled specifically as a notification sound — a *different* file
-    /// from `AthanPlayer`'s: iOS local notifications only accept Linear PCM in WAV/AIFF/CAF (not mp3),
-    /// and silently fall back to the default chime for anything 30 seconds or longer, so this has to
-    /// be its own pre-trimmed, pre-converted asset rather than reusing the in-app playback file.
-    ///
-    /// Per prayer, because Fajr's adhan includes *aṣ-ṣalātu khayrun min an-nawm* and the other four
-    /// do not. The notification is also the version most people actually hear at Fajr, since the app
-    /// is rarely open at that hour.
     /// How insistent a notification of this kind is allowed to be.
     ///
     /// A prayer time is the textbook case for Time Sensitive: it means something at one moment and
@@ -175,7 +167,7 @@ final class NotificationScheduler {
     ///
     /// Worth being clear about what this does *not* do: it is not a fix for the athan being cut
     /// short. iOS stops a notification sound when its banner retracts, so on an unlocked phone a
-    /// 25-second clip is heard for about five; locked, it plays in full. Nothing in the app controls
+    /// 18-second clip is heard for about seven; locked, it plays to its end. Nothing in the app controls
     /// that, and the complete recitation still only plays while Rahmah is open.
     ///
     /// A mapping rather than a line inside the scheduling loop, so the choice can be asserted
@@ -189,6 +181,24 @@ final class NotificationScheduler {
         }
     }
 
+    /// A short athan clip bundled specifically as a notification sound — a *different* file from
+    /// `AthanPlayer`'s: iOS local notifications only accept Linear PCM in WAV/AIFF/CAF (not mp3), and
+    /// silently fall back to the default chime for anything 30 seconds or longer, so this has to be
+    /// its own pre-trimmed, pre-converted asset rather than reusing the in-app playback file.
+    ///
+    /// Trimmed to 18.2 seconds, which is not an arbitrary number: it is the clip's own second natural
+    /// pause, with the reverb faded out across the silence after it. The length was chosen to end on
+    /// a phrase rather than to fit a limit. On a locked phone the recitation is heard to that point
+    /// and stops cleanly; on an unlocked one iOS retracts the banner after a few seconds and cuts the
+    /// sound wherever it happens to be, which no app can prevent — see `interruptionLevel`.
+    ///
+    /// The per-prayer lookup exists because Fajr's adhan includes *aṣ-ṣalātu khayrun min an-nawm*
+    /// and the other four do not, and the notification is the version most people actually hear at
+    /// Fajr, since the app is rarely open at that hour. **The two bundled files do not currently
+    /// differ**: subtracting one from the other leaves silence to within a single bit, so the Fajr
+    /// entry is at present a second copy of the same recitation. The mapping is kept because it is
+    /// where a genuine Fajr recording belongs once one is licensed; until then this comment should
+    /// not be read as a claim about what Fajr sounds like.
     private static func athanNotificationSound(
         for prayer: Prayer, voice: AthanVoice
     ) -> UNNotificationSound? {
