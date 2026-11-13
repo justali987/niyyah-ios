@@ -79,6 +79,15 @@ final class PrayerLiveActivityController {
 ///
 /// A separate namespace rather than statics on the controller, which is `@MainActor`: this is pure
 /// arithmetic the tests should be able to call without touching ActivityKit or the main actor.
+///
+/// **Sunrise counts as a marker here, deliberately, and this is the one place in the app where it
+/// does.** `AthanPlayer` and `NotificationPlanner` both iterate `Prayer.salah`, which excludes it,
+/// and both have tests saying so: an athan at sunrise would be a call to a prayer that does not
+/// exist. A countdown is the opposite case. Sunrise is when the Fajr window closes, which is the
+/// most time-critical fact of that hour, and the island reads "NEXT · Sunrise" rather than
+/// anything suggesting a prayer to attend. So the asymmetry is the point rather than an oversight,
+/// and it is pinned by a test so the next reader tidying up towards `Prayer.salah` has to argue
+/// with it first.
 enum LiveActivityWindow {
     /// How long before a marker the Activity may appear.
     static let lead: TimeInterval = 30 * 60

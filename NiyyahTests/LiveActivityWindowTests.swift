@@ -99,6 +99,48 @@ final class LiveActivityWindowTests: XCTestCase {
         }
     }
 
+    // MARK: - Sunrise, which is the one marker that behaves differently here
+
+    func testSunriseOpensTheWindowEvenThoughNoAthanSoundsForIt() {
+        // The asymmetry worth pinning. `AthanPlayer` and `NotificationPlanner` iterate `Prayer.salah`
+        // and exclude sunrise, each with its own test, because an athan at sunrise would be a call to
+        // a prayer that does not exist. The island is the opposite case: sunrise is when the Fajr
+        // window closes, which is the most time-critical fact of that hour.
+        //
+        // Without this test, someone making the app consistent would delete that behaviour as an
+        // oversight and nothing would fail.
+        let sunrise = maghrib
+        let fajr = PrayerMoment(prayer: .fajr, time: sunrise.addingTimeInterval(-77 * 60), dayOffset: 0)
+        let now = sunrise.addingTimeInterval(-10 * 60)
+        let snap = TimelineSnapshot(
+            now: now,
+            current: fajr,
+            next: PrayerMoment(prayer: .sunrise, time: sunrise, dayOffset: 0),
+            currentStart: fajr.time,
+            progress: 0.87
+        )
+        XCTAssertTrue(
+            LiveActivityWindow.contains(snapshot: snap, now: now),
+            "ten minutes before sunrise, with Fajr still unprayed, is exactly when the countdown earns the island"
+        )
+    }
+
+    func testSunriseIsStillSubjectToTheSameWindowAsEverythingElse() {
+        // Deliberately included is not the same as privileged: an hour out it stays off the island
+        // like any other marker.
+        let sunrise = maghrib
+        let fajr = PrayerMoment(prayer: .fajr, time: sunrise.addingTimeInterval(-77 * 60), dayOffset: 0)
+        let now = sunrise.addingTimeInterval(-60 * 60)
+        let snap = TimelineSnapshot(
+            now: now,
+            current: fajr,
+            next: PrayerMoment(prayer: .sunrise, time: sunrise, dayOffset: 0),
+            currentStart: fajr.time,
+            progress: 0.2
+        )
+        XCTAssertFalse(LiveActivityWindow.contains(snapshot: snap, now: now))
+    }
+
     func testTheWindowsAreTheDocumentedLengths() {
         // Pinned because these two numbers are the whole user-visible behaviour of this file, and a
         // silent change to either is the sort of thing that gets noticed on a device rather than here.
