@@ -89,9 +89,6 @@ private struct SurahPage: View {
     /// connection looks like a toggle that did nothing — the old text simply stays on screen.
     @State private var isReloading = false
 
-    /// The size under the user's fingers mid-pinch, and the stored size the pinch started from.
-    /// Both `nil` when nobody is pinching, which is also what makes `scale` fall back to the
-    /// committed preference.
     /// The pinch in flight, if any. See `QuranZoom` for why nothing reflows while it is set.
     @State private var livePinch: QuranZoom.Pinch?
     /// Every ayah row's frame, so a pinch can tell which ayah the fingers are on.
