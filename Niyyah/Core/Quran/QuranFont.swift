@@ -53,8 +53,9 @@ extension QuranScript {
     var fontName: String {
         switch self {
         case .uthmani:
-            // Amiri Quran: the Quranic cut of Amiri, drawn for exactly this text.
-            "Amiri Quran"
+            // Amiri Quran: the Quranic cut of Amiri, drawn for exactly this text. Named in
+            // NiyyahKit because the widget renders the same vocalised Arabic from its own binary.
+            ArabicFonts.uthmani
         case .indopak:
             // Scheherazade New, SIL's wide-coverage Naskh. Chosen for its rights and its mark
             // positioning rather than for authenticity: it is not a South Asian mushaf face, and
@@ -63,8 +64,8 @@ extension QuranScript {
             // improvement and not the finish. A true IndoPak face needs licence clearance first.
             //
             // Note also that this script's waqf marks are still dropped upstream, in
-            // `QuranService.strippingPrivateUseMarks`, for reasons given there.
-            "Scheherazade New"
+            // `QuranService.cleaned`, for reasons given there.
+            ArabicFonts.indopak
         }
     }
 }

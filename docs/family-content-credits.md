@@ -191,7 +191,7 @@ Both fonts were verified before being committed: `GPOS`, `GSUB` and `GDEF` table
 what carries mark positioning — without it none of this is fixed) and all 18 Quranic marks in the
 cmap. The Scheherazade archive was checked against SIL's published SHA512. Both are OFL 1.1, so they
 redistribute inside a commercial app without permission, and the licences ship beside them in
-`Niyyah/Resources/Fonts/`. Neither font is modified or renamed, which is what OFL's Reserved Font
+`NiyyahKit/Resources/Fonts/`, which compiles into both the app and the widget. Neither font is modified or renamed, which is what OFL's Reserved Font
 Name clause requires.
 
 Two things this does not settle. **Scheherazade New is not a South Asian mushaf face** — it is a
@@ -199,6 +199,16 @@ correct rendering of the IndoPak text in the wrong hand, which is an improvement
 rendering but not the finish; a true IndoPak face needs licence clearance first. And the IndoPak
 waqf marks are still dropped upstream, for the reasons given in `QuranService.cleaned`.
 
-**Still outstanding:** the same defect affects Arabic outside the reader. `AdhkarLibrary` carries 316
-`shadda`+vowel pairs across 8,100 Arabic characters and includes actual Quran — Ayat al-Kursi,
-Al-Ikhlas, Al-Falaq, An-Nas — rendered by `DhikrCard` and `NextPrayerWidget` in the system font.
+The fix reaches past the reader, because the defect did. `AdhkarLibrary` carries 316 `shadda`+vowel
+pairs across 8,100 Arabic characters and includes Quran outright — Ayat al-Kursi, Al-Ikhlas,
+Al-Falaq, An-Nas — and it is rendered by `DhikrCard` on the Today screen and by `NextPrayerWidget`.
+Both now use Amiri Quran. The widget is a separate binary and registers fonts through its own
+Info.plist, so a font registered by the host app does not reach it; without its own entry the widget
+would have kept drawing a kasra where a fatha belongs, on the one surface a person sees without
+opening anything.
+
+**Still outstanding.** Arabic elsewhere in the app is still set in the system font: the Divine Names
+and basics in `LearnView`, the tasbih phrases, the hadith cards and the family clip captions. None of
+those texts contain a `shadda`+vowel pair, so none carries the meaning-changing risk that drove this
+change, and they were left alone rather than swept in — but they are inconsistent with the reader and
+the adhkar now, which is a typography question for the redesign rather than a correctness one.

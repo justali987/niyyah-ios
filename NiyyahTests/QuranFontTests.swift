@@ -55,6 +55,25 @@ final class QuranFontTests: XCTestCase {
         XCTAssertNotEqual(QuranScript.uthmani.fontName, QuranScript.indopak.fontName)
     }
 
+    // MARK: - The adhkar, which are the same problem in a different screen
+
+    func testTheAdhkarFontIsRegisteredAndIsNotTheSystemFont() {
+        // `AdhkarLibrary` carries 316 shadda+vowel pairs across 8,100 Arabic characters and includes
+        // Quran outright: Ayat al-Kursi, Al-Ikhlas, Al-Falaq, An-Nas. DhikrCard and the widget both
+        // render it, so the same misplacement applied to the same scripture outside the reader.
+        let font = UIFont(name: ArabicFonts.uthmani, size: 22)
+        XCTAssertNotNil(font, "\(ArabicFonts.uthmani) is not registered")
+        XCTAssertNotEqual(font?.familyName, UIFont.systemFont(ofSize: 22).familyName)
+    }
+
+    func testTheReaderAndTheAdhkarAgreeOnTheUthmaniFace() {
+        // Not tidiness. The app and the widget are separate binaries reading the same constant, and
+        // a name that drifts between them does not fail — it falls back to the system font in one of
+        // them, which is this defect reappearing in half the product.
+        XCTAssertEqual(QuranScript.uthmani.fontName, ArabicFonts.uthmani)
+        XCTAssertEqual(QuranScript.indopak.fontName, ArabicFonts.indopak)
+    }
+
     // MARK: - The marks the defect was about
 
     func testTheUthmaniFontCanDrawEveryMarkTheTextUses() {
