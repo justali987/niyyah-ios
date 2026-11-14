@@ -228,7 +228,12 @@ private struct SurahPage: View {
                         // `.leading`, not `.trailing`: inside a right-to-left layout leading *is*
                         // the right edge, and writing `.trailing` here would push the Arabic left.
                         Text(ayah.arabic)
-                            .font(.system(size: QuranPreferences.arabicSize(for: scale), weight: .medium))
+                            // `detail.scriptShown`, not `prefs.script`. When quran.com is
+                            // unavailable the IndoPak request falls back to Uthmani *text*
+                            // (QuranService.surahDetail), and Uthmani text set in an IndoPak face
+                            // misplaces marks exactly as the system font did. The font has to
+                            // follow the words that are actually on screen.
+                            .font(QuranFont.arabic(detail.scriptShown, size: QuranPreferences.arabicSize(for: scale)))
                             .lineSpacing(QuranPreferences.arabicLineSpacing(for: scale))
                             .foregroundStyle(NiyyahColor.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -354,7 +359,7 @@ private struct QuranDisplayOptionsSheet: View {
             List {
                 Section("Sample") {
                     Text(prefs.script.sampleLine)
-                        .font(.system(size: QuranPreferences.arabicSize(for: draftScale), weight: .medium))
+                        .font(QuranFont.arabic(prefs.script, size: QuranPreferences.arabicSize(for: draftScale)))
                         .lineSpacing(QuranPreferences.arabicLineSpacing(for: draftScale))
                         .foregroundStyle(NiyyahColor.textPrimary)
                         // `.leading` inside the right-to-left environment below — the same rule

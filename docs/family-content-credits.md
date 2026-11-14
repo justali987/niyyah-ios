@@ -166,3 +166,39 @@ Pixabay (Content License — free for commercial use, no attribution) is approve
 future decorative/static art and pre-vetted video; nothing from it is bundled yet. Any video
 considered for the app must be watched in full before it's added — stock video is not curated for
 children.
+
+## Quranic typefaces
+
+| File | Source | Licence | Used for |
+|---|---|---|---|
+| `AmiriQuran.ttf` | Amiri Project, release 1.003 (github.com/aliftype/amiri) | SIL Open Font License 1.1 (`OFL-AmiriQuran.txt`, bundled) | Uthmani script in the Quran reader |
+| `ScheherazadeNew-Regular.ttf` | SIL Global, release 4.500 (github.com/silnrsi/font-scheherazade) | SIL Open Font License 1.1 (`OFL-ScheherazadeNew.txt`, bundled) | IndoPak script in the Quran reader |
+
+Added 14 November 2026, and **not** a styling choice. The reader previously used `Font.system`, so
+Quranic text was set in SF Arabic, Apple's UI typeface. Reported from a device: *"instead of zair it
+has zabar in some places, that totally changes the meaning."*
+
+The text was never wrong. The API payload was checked codepoint by codepoint: every kasra is U+0650
+and every fatha U+064E, correctly placed. The fault was positional. Uthmani orthography stacks marks,
+and `SHADDA` followed by `KASRA` occurs 4 times in Al-Fatiha and 86 times in Al-Kahf; the kasra
+belongs below the letter while the shadda sits above it. A typeface with no positioning rule for that
+pair collapses the kasra into the default slot above the letter, where it reads as a fatha. Hence "in
+some places" — precisely the places a shadda appears. `SUPERSCRIPT ALEF` (U+0670), 168 times in
+Al-Kahf alone, fails the same way. In Arabic a vowel is the grammar, so this was a change of meaning
+in scripture rather than a cosmetic flaw.
+
+Both fonts were verified before being committed: `GPOS`, `GSUB` and `GDEF` tables present (GPOS is
+what carries mark positioning — without it none of this is fixed) and all 18 Quranic marks in the
+cmap. The Scheherazade archive was checked against SIL's published SHA512. Both are OFL 1.1, so they
+redistribute inside a commercial app without permission, and the licences ship beside them in
+`Niyyah/Resources/Fonts/`. Neither font is modified or renamed, which is what OFL's Reserved Font
+Name clause requires.
+
+Two things this does not settle. **Scheherazade New is not a South Asian mushaf face** — it is a
+correct rendering of the IndoPak text in the wrong hand, which is an improvement on an incorrect
+rendering but not the finish; a true IndoPak face needs licence clearance first. And the IndoPak
+waqf marks are still dropped upstream, for the reasons given in `QuranService.cleaned`.
+
+**Still outstanding:** the same defect affects Arabic outside the reader. `AdhkarLibrary` carries 316
+`shadda`+vowel pairs across 8,100 Arabic characters and includes actual Quran — Ayat al-Kursi,
+Al-Ikhlas, Al-Falaq, An-Nas — rendered by `DhikrCard` and `NextPrayerWidget` in the system font.

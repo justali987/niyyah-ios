@@ -84,6 +84,15 @@ targets:
         # off by default). Without this key, Activity.request throws even with the toggle on.
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
+        # Quranic typefaces. Without these registered, `Font.custom` falls back to the system font
+        # *silently* — which is the defect they exist to fix (see Core/Quran/QuranFont.swift: SF
+        # Arabic has no positioning rule for shadda+kasra and renders a zair as a zabar, changing
+        # the meaning). Nothing errors or logs when the registration is missing, so
+        # NiyyahTests/QuranFontTests loads each family out of the real bundle.
+        # Both are SIL OFL 1.1; the licences ship beside them in Resources/Fonts.
+        UIAppFonts:
+          - AmiriQuran.ttf
+          - ScheherazadeNew-Regular.ttf
     entitlements:
       path: Generated/Niyyah.entitlements
       properties:
