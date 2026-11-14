@@ -92,13 +92,24 @@ private struct SurahPage: View {
     /// The size under the user's fingers mid-pinch, and the stored size the pinch started from.
     /// Both `nil` when nobody is pinching, which is also what makes `scale` fall back to the
     /// committed preference.
-    @State private var livePinchScale: Double?
-    @State private var pinchAnchor: Double?
+    /// The pinch in flight, if any. See `QuranZoom` for why nothing reflows while it is set.
+    @State private var livePinch: QuranZoom.Pinch?
+    /// Every ayah row's frame, so a pinch can tell which ayah the fingers are on.
+    @State private var ayahFrames: [Int: CGRect] = [:]
+    /// Where to scroll once a committed font size has reflowed the page.
+    @State private var reanchor: QuranZoom.Reanchor?
+
+    /// Names the reader's coordinate space, so the row frames and the gesture's start location are
+    /// measured from the same origin. Numbers from two different spaces would pick an ayah a
+    /// screen away from the fingers.
+    private static let readerSpace = "quranReader"
 
     private var prefs: QuranPreferences { model.settings.quranPreferences }
 
-    /// What the page renders at: the live pinch if there is one, otherwise what was saved.
-    private var scale: Double { livePinchScale ?? prefs.fontScale }
+    /// What the page is *typeset* at. Deliberately unaffected by a pinch in progress: during the
+    /// gesture the page is transformed rather than re-typeset, which is what makes it smooth and
+    /// what stops it sliding out from under the fingers. See `QuranZoom`.
+    private var scale: Double { prefs.fontScale }
 
     /// Pinch the mushaf to resize it, committing once the fingers lift.
     ///
@@ -107,30 +118,48 @@ private struct SurahPage: View {
     /// the touch sequence and break both — scrolling down the surah and swiping to the next one.
     /// A pinch is two-fingered, so in practice it never has to compete with either.
     ///
-    /// The scale is held in `@State` during the drag and written to `SettingsStore` only on
-    /// release, for the reason the options sheet's slider already records: every write re-encodes
-    /// the settings JSON and reloads every widget timeline. Acceptable once; absurd sixty times a
-    /// second. `QuranPreferences`' static size helpers exist precisely so a scale that is not yet
-    /// the stored one can still be rendered.
+    /// The new size is written to `SettingsStore` only on release, for the reason the options
+    /// sheet's slider already records: every write re-encodes the settings JSON and reloads every
+    /// widget timeline. Acceptable once; absurd sixty times a second.
     ///
-    /// Clamped to the same range as the slider, so the two controls cannot disagree about how large
-    /// the text is allowed to get.
+    /// During the gesture only `magnification` changes, driving a `scaleEffect` that reflows
+    /// nothing. On release the font size commits and the page scrolls back to the ayah the fingers
+    /// were on — `scaleEffect` leaves the scroll offset untouched, so the reflow would otherwise
+    /// land the reader further up the surah than where it was pinched. Clamped to the slider's
+    /// range, so the two controls cannot disagree about how large the text may get.
     private var zoom: some Gesture {
         MagnifyGesture()
             .onChanged { value in
-                let base = pinchAnchor ?? prefs.fontScale
-                pinchAnchor = base
-                livePinchScale = min(
-                    QuranPreferences.maximumFontScale,
-                    max(QuranPreferences.minimumFontScale, base * value.magnification)
+                if livePinch == nil {
+                    // Captured once, on the first frame. `startAnchor` is the midpoint between the
+                    // fingers, already expressed as a unit point in this view, which is precisely
+                    // what `scaleEffect` takes — so the page grows about the pinch rather than
+                    // about its own centre.
+                    livePinch = QuranZoom.Pinch(
+                        magnification: 1,
+                        anchor: value.startAnchor,
+                        ayah: QuranZoom.ayah(at: value.startLocation.y, in: ayahFrames)
+                    )
+                }
+                livePinch?.magnification = QuranZoom.magnification(
+                    base: prefs.fontScale,
+                    raw: value.magnification
                 )
             }
-            .onEnded { _ in
-                if let committed = livePinchScale {
-                    model.settings.quranPreferences.fontScale = committed
+            .onEnded { value in
+                let pinched = livePinch
+                let committed = QuranZoom.committedScale(
+                    base: prefs.fontScale,
+                    raw: value.magnification
+                )
+                // Cleared before the commit so the page is never briefly both re-typeset and
+                // still transformed, which would read as a jump at the end of every pinch.
+                livePinch = nil
+                model.settings.quranPreferences.fontScale = committed
+
+                if let pinched, let ayah = pinched.ayah {
+                    reanchor = QuranZoom.Reanchor(ayah: ayah, unitY: pinched.anchor.y)
                 }
-                pinchAnchor = nil
-                livePinchScale = nil
             }
     }
 
@@ -177,106 +206,141 @@ private struct SurahPage: View {
     }
 
     private func reader(_ detail: SurahDetail) -> some View {
-        List {
-            Section {
-                VStack(spacing: 4) {
-                    Text(detail.arabicName)
-                        .font(.system(size: QuranPreferences.surahTitleSize(for: scale), weight: .medium))
-                        .foregroundStyle(NiyyahColor.textPrimary)
-                        .environment(\.layoutDirection, .rightToLeft)
-                    Text(detail.englishNameTranslation)
-                        .font(NiyyahFont.callout)
-                        .foregroundStyle(NiyyahColor.textSecondary)
-                }
-                .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
-            }
-
-            // The IndoPak source can be unreachable, in which case a complete Uthmani surah is
-            // shown instead. Saying so matters: silently rendering a different script than the one
-            // selected is indistinguishable from a toggle that does nothing.
-            if detail.scriptShown != prefs.script {
-                HStack(alignment: .top, spacing: Spacing.xs) {
-                    Image(systemName: "exclamationmark.triangle")
-                        .font(.system(size: 13))
-                        .foregroundStyle(NiyyahColor.warning)
-                    Text("Showing the Uthmani script — the IndoPak text couldn't be loaded. Pull to refresh, or check your connection.")
-                        .font(NiyyahFont.caption)
-                        .foregroundStyle(NiyyahColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                // English prose, so it keeps its own direction inside the mirrored list.
-                .environment(\.layoutDirection, .leftToRight)
-                .listRowBackground(Color.clear)
-            }
-
-            ForEach(detail.ayahs) { ayah in
-                Button {
-                    toggle(ayah)
-                } label: {
-                    // The whole row runs right-to-left, like the mushaf: the play control sits on
-                    // the right where the reading starts, the ayah number on the left.
-                    VStack(alignment: .leading, spacing: Spacing.xs) {
-                        HStack(alignment: .top) {
-                            Image(systemName: playingAyahID == ayah.id ? "pause.circle.fill" : "play.circle")
-                                .foregroundStyle(NiyyahColor.accent)
-                            Spacer(minLength: Spacing.xs)
-                            Text("\(ayah.id)")
-                                .font(NiyyahFont.caption)
-                                .foregroundStyle(NiyyahColor.textTertiary)
-                        }
-                        // `.leading`, not `.trailing`: inside a right-to-left layout leading *is*
-                        // the right edge, and writing `.trailing` here would push the Arabic left.
-                        Text(ayah.arabic)
-                            // `detail.scriptShown`, not `prefs.script`. When quran.com is
-                            // unavailable the IndoPak request falls back to Uthmani *text*
-                            // (QuranService.surahDetail), and Uthmani text set in an IndoPak face
-                            // misplaces marks exactly as the system font did. The font has to
-                            // follow the words that are actually on screen.
-                            .font(QuranFont.arabic(detail.scriptShown, size: QuranPreferences.arabicSize(for: scale)))
-                            .lineSpacing(QuranPreferences.arabicLineSpacing(for: scale))
+        // `ScrollViewReader` exists solely to put the pinched ayah back where it was. See the
+        // `.onChange(of: reanchor)` at the foot of this chain.
+        ScrollViewReader { proxy in
+            List {
+                Section {
+                    VStack(spacing: 4) {
+                        Text(detail.arabicName)
+                            .font(.system(size: QuranPreferences.surahTitleSize(for: scale), weight: .medium))
                             .foregroundStyle(NiyyahColor.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .environment(\.layoutDirection, .rightToLeft)
+                        Text(detail.englishNameTranslation)
+                            .font(NiyyahFont.callout)
+                            .foregroundStyle(NiyyahColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                }
 
-                        // The English translation is forced back to left-to-right. Mirroring the
-                        // layout should move the furniture around the text, not set English ragged
-                        // from the wrong edge.
-                        if prefs.showTranslation {
-                            Text(ayah.translation)
-                                .font(.system(size: QuranPreferences.translationSize(for: scale)))
-                                .foregroundStyle(NiyyahColor.textSecondary)
-                                .multilineTextAlignment(.leading)
+                // The IndoPak source can be unreachable, in which case a complete Uthmani surah is
+                // shown instead. Saying so matters: silently rendering a different script than the one
+                // selected is indistinguishable from a toggle that does nothing.
+                if detail.scriptShown != prefs.script {
+                    HStack(alignment: .top, spacing: Spacing.xs) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.system(size: 13))
+                            .foregroundStyle(NiyyahColor.warning)
+                        Text("Showing the Uthmani script — the IndoPak text couldn't be loaded. Pull to refresh, or check your connection.")
+                            .font(NiyyahFont.caption)
+                            .foregroundStyle(NiyyahColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    // English prose, so it keeps its own direction inside the mirrored list.
+                    .environment(\.layoutDirection, .leftToRight)
+                    .listRowBackground(Color.clear)
+                }
+
+                ForEach(detail.ayahs) { ayah in
+                    Button {
+                        toggle(ayah)
+                    } label: {
+                        // The whole row runs right-to-left, like the mushaf: the play control sits on
+                        // the right where the reading starts, the ayah number on the left.
+                        VStack(alignment: .leading, spacing: Spacing.xs) {
+                            HStack(alignment: .top) {
+                                Image(systemName: playingAyahID == ayah.id ? "pause.circle.fill" : "play.circle")
+                                    .foregroundStyle(NiyyahColor.accent)
+                                Spacer(minLength: Spacing.xs)
+                                Text("\(ayah.id)")
+                                    .font(NiyyahFont.caption)
+                                    .foregroundStyle(NiyyahColor.textTertiary)
+                            }
+                            // `.leading`, not `.trailing`: inside a right-to-left layout leading *is*
+                            // the right edge, and writing `.trailing` here would push the Arabic left.
+                            Text(ayah.arabic)
+                                // `detail.scriptShown`, not `prefs.script`. When quran.com is
+                                // unavailable the IndoPak request falls back to Uthmani *text*
+                                // (QuranService.surahDetail), and Uthmani text set in an IndoPak face
+                                // misplaces marks exactly as the system font did. The font has to
+                                // follow the words that are actually on screen.
+                                .font(QuranFont.arabic(detail.scriptShown, size: QuranPreferences.arabicSize(for: scale)))
+                                .lineSpacing(QuranPreferences.arabicLineSpacing(for: scale))
+                                .foregroundStyle(NiyyahColor.textPrimary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .environment(\.layoutDirection, .leftToRight)
                                 .fixedSize(horizontal: false, vertical: true)
+
+                            // The English translation is forced back to left-to-right. Mirroring the
+                            // layout should move the furniture around the text, not set English ragged
+                            // from the wrong edge.
+                            if prefs.showTranslation {
+                                Text(ayah.translation)
+                                    .font(.system(size: QuranPreferences.translationSize(for: scale)))
+                                    .foregroundStyle(NiyyahColor.textSecondary)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .environment(\.layoutDirection, .leftToRight)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                     }
+                    .buttonStyle(.plain)
+                    .listRowBackground(NiyyahColor.surface)
+                    .reportingAyahFrame(ayah.id, in: Self.readerSpace)
                 }
-                .buttonStyle(.plain)
-                .listRowBackground(NiyyahColor.surface)
-            }
 
-            // Attribution at the point of use, not only on the Credits screen. alquran.cloud's terms
-            // ask that a republished translation name its translator, and a reader comparing a
-            // rendering against a printed copy needs to know which rendering this is.
-            Section {
-                Text(sourceLine)
-                    .font(NiyyahFont.caption)
-                    .foregroundStyle(NiyyahColor.textTertiary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .listRowBackground(Color.clear)
+                // Attribution at the point of use, not only on the Credits screen. alquran.cloud's terms
+                // ask that a republished translation name its translator, and a reader comparing a
+                // rendering against a printed copy needs to know which rendering this is.
+                Section {
+                    Text(sourceLine)
+                        .font(NiyyahFont.caption)
+                        .foregroundStyle(NiyyahColor.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .listRowBackground(Color.clear)
+                }
+            }
+            .coordinateSpace(.named(Self.readerSpace))
+            // The binding is captured explicitly rather than letting the closure capture `self`.
+            // `onPreferenceChange` takes a `@Sendable` closure on current SDKs, and `self` is a view
+            // holding a `@MainActor` `AppModel`, so capturing it is a Swift 6 concurrency error. A
+            // `Binding` of a `Sendable` value is itself `Sendable`.
+            .onPreferenceChange(AyahFramePreference.self) { [frames = $ayahFrames] value in
+                frames.wrappedValue = value
+            }
+            // The whole page is transformed, not re-typeset, for the duration of the pinch. This is the
+            // line that makes it smooth: a `scaleEffect` is a GPU transform, where setting the font size
+            // per frame re-shapes and re-wraps every visible ayah — far more work now that the Quran is
+            // set in Amiri Quran rather than SF Arabic.
+            //
+            // Anchoring to the pinch's own start point is what keeps the text under the fingers. The
+            // glyphs are drawn at the committed size and then scaled, so they go slightly soft during
+            // the gesture and snap sharp on release.
+            .scaleEffect(livePinch?.magnification ?? 1, anchor: livePinch?.anchor ?? .center)
+            .environment(\.layoutDirection, .rightToLeft)
+            .scrollContentBackground(.hidden)
+            // Makes the fallback notice above actionable: a failed IndoPak fetch isn't cached, so a
+            // refresh genuinely retries it rather than re-serving the same degraded result.
+            .refreshable { await load() }
+            // The size control people reach for first. The slider in the options sheet stays, as the
+            // precise way to land on a size and the only one available to anyone who cannot pinch.
+            .simultaneousGesture(zoom)
+            // The other half of the fix, and the half that is easy to leave out because the gesture
+            // already looks right without it. `scaleEffect` never moves the scroll offset, so the
+            // moment the committed font size reflows the page the reader is sitting at the offset it
+            // had *before* the pinch — showing text from further up the surah than the ayah that was
+            // just pinched. This puts that ayah back.
+            //
+            // Unanimated on purpose: this is a correction of something that should never have moved,
+            // and animating it would draw the eye to a jump instead of hiding one.
+            .onChange(of: reanchor) { _, target in
+                guard let target else { return }
+                proxy.scrollTo(target.ayah, anchor: UnitPoint(x: 0.5, y: target.unitY))
+                reanchor = nil
             }
         }
-        .environment(\.layoutDirection, .rightToLeft)
-        .scrollContentBackground(.hidden)
-        // Makes the fallback notice above actionable: a failed IndoPak fetch isn't cached, so a
-        // refresh genuinely retries it rather than re-serving the same degraded result.
-        .refreshable { await load() }
-        // The size control people reach for first. The slider in the options sheet stays, as the
-        // precise way to land on a size and the only one available to anyone who cannot pinch.
-        .simultaneousGesture(zoom)
     }
 
     private func retryState(_ message: String) -> some View {
