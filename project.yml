@@ -84,11 +84,26 @@ targets:
         # off by default). Without this key, Activity.request throws even with the toggle on.
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
+        # Quranic typefaces. Without these registered, `Font.custom` falls back to the system font
+        # *silently* — which is the defect they exist to fix (see Core/Quran/QuranFont.swift: SF
+        # Arabic has no positioning rule for shadda+kasra and renders a zair as a zabar, changing
+        # the meaning). Nothing errors or logs when the registration is missing, so
+        # NiyyahTests/QuranFontTests loads each family out of the real bundle.
+        # Both are SIL OFL 1.1; the licences ship beside them in NiyyahKit/Resources/Fonts,
+        # which is compiled into both the app and the widget so neither can drift from the other.
+        UIAppFonts:
+          - AmiriQuran.ttf
+          - ScheherazadeNew-Regular.ttf
     entitlements:
       path: Generated/Niyyah.entitlements
       properties:
         com.apple.security.application-groups:
           - group.app.niyyah.shared
+        # Lets the at-time prayer notification be Time Sensitive, so it can reach someone who has
+        # Focus on. Free and self-granted — unlike Critical Alerts, which needs Apple's permission
+        # and is meant for health and safety. Only the at-time notification uses it; the "in 20
+        # minutes" reminder deliberately stays an ordinary alert (NotificationScheduler).
+        com.apple.developer.usernotifications.time-sensitive: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.niyyah.Niyyah
@@ -107,12 +122,29 @@ targets:
     sources:
       - path: NiyyahWidgets
       - path: NiyyahKit
+        # The reader's IndoPak face is excluded rather than merely left unregistered. Everything
+        # under a source path is copied into the bundle whether it is registered or not, and the
+        # widget never shows the Quran reader, so this would be 323 KB of dead weight in an
+        # extension with a tight memory budget. Its licence goes with it; the app bundle, which
+        # embeds this extension, still carries both fonts and both licences.
+        excludes:
+          - "Resources/Fonts/ScheherazadeNew-Regular.ttf"
+          - "Resources/Fonts/OFL-ScheherazadeNew.txt"
     info:
       path: Generated/NiyyahWidgets-Info.plist
       properties:
         CFBundleDisplayName: Rahmah
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        # The widget is its own binary and registers fonts separately from the app — a font
+        # registered by the host app is not available here. The dhikr widget renders the same
+        # vocalised Arabic as DhikrCard, including Ayat al-Kursi and the Mu'awwidhat, so without
+        # this entry it falls back to the system font and draws a kasra where a fatha belongs,
+        # in the one surface a person sees without opening anything.
+        #
+        # Only the Uthmani face; the IndoPak one is excluded from this target's sources above.
+        UIAppFonts:
+          - AmiriQuran.ttf
     entitlements:
       path: Generated/NiyyahWidgets.entitlements
       properties:

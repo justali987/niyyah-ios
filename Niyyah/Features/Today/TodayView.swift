@@ -247,7 +247,7 @@ struct TodayView: View {
                 Image(systemName: "speaker.wave.2.fill").foregroundStyle(NiyyahColor.accent)
                 Text("Playing the athan").font(NiyyahFont.callout).foregroundStyle(NiyyahColor.textPrimary)
                 Spacer()
-                Button("Stop") { model.athan.stop() }
+                Button("Stop") { model.athan.silence() }
                     .buttonStyle(SecondaryButtonStyle())
                     .fixedSize()
             }

@@ -4,8 +4,19 @@ import SwiftUI
 /// a better Muslim" framing (see the competitor teardown that flagged this pattern). Just count, feel
 /// a gentle pulse every 33 (the traditional tasbih set size), and reset whenever you like.
 struct TasbihCounterView: View {
-    @State private var count = 0
-    @State private var phraseIndex = 0
+    /// Persisted, not view state. A tasbih is counted over minutes, and the count used to be a
+    /// plain `@State` on a screen inside a tab — so glancing at the prayer times, or taking a call,
+    /// destroyed the view and silently threw the count away. Only Reset clears it now, and changing
+    /// the phrase, which has always meant starting a new set.
+    ///
+    /// `@AppStorage` rather than `SettingsStore`: every write to that store bumps a revision that
+    /// reschedules notifications and reloads every widget timeline. Reasonable once for a setting;
+    /// absurd on the thirty-third tap of a dhikr.
+    @AppStorage("tasbih.count") private var count = 0
+
+    /// Stored alongside the count, because the two only mean anything together — reopening to 57
+    /// under the wrong phrase would be a worse bug than losing the count was.
+    @AppStorage("tasbih.phraseIndex") private var phraseIndex = 0
 
     private let phrases: [(arabic: String, transliteration: String, translation: LocalizedStringResource)] = [
         ("سُبْحَانَ اللَّهِ", "Subḥān Allāh", "Glory be to Allah"),

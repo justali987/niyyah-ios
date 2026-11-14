@@ -32,6 +32,16 @@ struct CreditsView: View {
                     detail: "quran.com.",
                     terms: "Used for the IndoPak reading option only."
                 )
+                credit(
+                    "Amiri Quran",
+                    detail: "The Quranic typeface, by the Amiri Project. Used for the Uthmani script.",
+                    terms: "SIL Open Font License 1.1."
+                )
+                credit(
+                    "Scheherazade New",
+                    detail: "By SIL Global. Used for the IndoPak script.",
+                    terms: "SIL Open Font License 1.1."
+                )
             } header: {
                 Text("Quran")
             } footer: {

@@ -10,7 +10,7 @@ import Foundation
 ///
 /// Before this type existed each lookup lived privately beside its own consumer, and nothing asked
 /// the combined question — so More showed "Play the athan" unconditionally. With neither asset
-/// bundled that toggle governs nothing: `AthanPlayer.checkAndPlay` returns early and the
+/// bundled that toggle governs nothing: `AthanPlayer.syncPlayback` returns early and the
 /// notification falls back to the default sound.
 ///
 /// Resource names now come from `AthanVoice` rather than being spelled out here, so a second

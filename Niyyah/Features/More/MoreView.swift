@@ -56,7 +56,7 @@ struct MoreView: View {
                         Label("Live Activity", systemImage: "clock.badge")
                     }
                     // Gated on an athan asset actually being bundled. With neither file present the
-                    // toggle governs nothing — `AthanPlayer.checkAndPlay` returns early and the
+                    // toggle governs nothing — `AthanPlayer.syncPlayback` returns early and the
                     // at-time notification falls back to the default sound — so it would read as a
                     // broken feature rather than a disabled one. The stored preference is left
                     // untouched on purpose, so it survives a build shipped without audio and applies

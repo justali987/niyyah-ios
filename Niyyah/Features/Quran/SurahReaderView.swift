@@ -80,6 +80,11 @@ private struct SurahPage: View {
     @State private var errorMessage: String?
     @State private var player: AVPlayer?
     @State private var playingAyahID: Int?
+    /// Set when someone taps play while the call to prayer is sounding. Not an error state, which
+    /// is why it does not go through `errorMessage`: nothing has gone wrong and there is nothing to
+    /// retry — the answer is simply "in a moment".
+    @State private var athanIsCalling = false
+
     /// True while a script change is refetching. Without a visible sign, switching script over a slow
     /// connection looks like a toggle that did nothing — the old text simply stays on screen.
     @State private var isReloading = false
@@ -153,6 +158,11 @@ private struct SurahPage: View {
         // different source per script.
         .task(id: reloadKey) { await load() }
         .onDisappear { stop() }
+        .alert("It’s athan time", isPresented: $athanIsCalling) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The call to prayer is sounding. The recitation will be here when it finishes.")
+        }
     }
 
     /// Changing either the surah or the script invalidates what's on screen.
@@ -218,7 +228,12 @@ private struct SurahPage: View {
                         // `.leading`, not `.trailing`: inside a right-to-left layout leading *is*
                         // the right edge, and writing `.trailing` here would push the Arabic left.
                         Text(ayah.arabic)
-                            .font(.system(size: QuranPreferences.arabicSize(for: scale), weight: .medium))
+                            // `detail.scriptShown`, not `prefs.script`. When quran.com is
+                            // unavailable the IndoPak request falls back to Uthmani *text*
+                            // (QuranService.surahDetail), and Uthmani text set in an IndoPak face
+                            // misplaces marks exactly as the system font did. The font has to
+                            // follow the words that are actually on screen.
+                            .font(QuranFont.arabic(detail.scriptShown, size: QuranPreferences.arabicSize(for: scale)))
                             .lineSpacing(QuranPreferences.arabicLineSpacing(for: scale))
                             .foregroundStyle(NiyyahColor.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -287,6 +302,15 @@ private struct SurahPage: View {
     }
 
     private func toggle(_ ayah: AyahDisplay) {
+        // The athan takes precedence over everything else this app can make a sound about, and two
+        // voices reciting over each other is worse than either alone. Checked on the way in rather
+        // than by hiding the button: a greyed-out play control explains nothing, and the reason is
+        // the one piece of information worth giving.
+        if model.athan.isSoundingAthan {
+            athanIsCalling = true
+            Haptics.light()
+            return
+        }
         if playingAyahID == ayah.id {
             stop()
             return
@@ -335,7 +359,7 @@ private struct QuranDisplayOptionsSheet: View {
             List {
                 Section("Sample") {
                     Text(prefs.script.sampleLine)
-                        .font(.system(size: QuranPreferences.arabicSize(for: draftScale), weight: .medium))
+                        .font(QuranFont.arabic(prefs.script, size: QuranPreferences.arabicSize(for: draftScale)))
                         .lineSpacing(QuranPreferences.arabicLineSpacing(for: draftScale))
                         .foregroundStyle(NiyyahColor.textPrimary)
                         // `.leading` inside the right-to-left environment below — the same rule

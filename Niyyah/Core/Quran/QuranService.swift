@@ -98,7 +98,7 @@ actor QuranService {
         let ayahs = (0..<arabic.ayahs.count).map { i -> AyahDisplay in
             AyahDisplay(
                 id: arabic.ayahs[i].numberInSurah,
-                arabic: arabic.ayahs[i].text,
+                arabic: Self.cleaned(arabic.ayahs[i].text),
                 translation: translation.ayahs[i].text,
                 audioURL: audio.ayahs[i].audio.flatMap(URL.init(string:))
             )
@@ -128,25 +128,42 @@ actor QuranService {
         let (data, _) = try await URLSession.shared.data(from: url)
         return try JSONDecoder().decode(QuranComVersesDTO.self, from: data)
             .verses
-            .map { Self.strippingPrivateUseMarks($0.textIndopak) }
+            .map { Self.cleaned($0.textIndopak) }
     }
 
-    /// Removes Unicode Private Use Area characters from Quranic text.
+    /// Strips characters that are not part of the revealed text.
     ///
-    /// quran.com's IndoPak edition encodes its waqf (pause) marks in the PUA — U+E01A through
-    /// U+E022 appear 35 times in Al-Kahf alone. Those codepoints have no standard meaning; they
-    /// render only in quran.com's own bundled font. On iOS the system falls back to whichever
-    /// installed font claims them, which is the emoji font — so the surah rendered with hearts,
-    /// cars, trams and boats scattered through the text of the Quran.
+    /// Two separate pieces of junk, one function, because the rule is the same: a codepoint that is
+    /// not Arabic script and not punctuation has no business inside an ayah.
     ///
-    /// They are dropped rather than translated to the standard Arabic waqf marks (U+06D6…U+06DC),
-    /// because the PUA-to-meaning mapping is quran.com's private convention and is not published.
-    /// A guessed mapping would put *wrong* pause marks into scripture, and a waqf mark in the wrong
-    /// place changes where a reciter stops, which can change the sense of the verse. An omitted
-    /// recitation aid is a small loss; an invented one is not a loss but an error.
-    private static func strippingPrivateUseMarks(_ text: String) -> String {
+    /// **The byte-order mark.** Al Quran Cloud serves a stray `U+FEFF` at the start of Al-Fatiha's
+    /// first ayah, left in its source data. It is invisible, but it is a formatting control sitting
+    /// in front of scripture and it is the first thing the bidirectional algorithm and the shaper
+    /// see. Removed by codepoint rather than by trimming the string, because only one surah was
+    /// sampled and the same junk could sit anywhere in any ayah.
+    ///
+    /// **The private-use marks.** quran.com's IndoPak edition encodes its waqf (pause) marks in the
+    /// Private Use Area — U+E01A through U+E022 appear 35 times in Al-Kahf alone. Those codepoints
+    /// have no standard meaning and render only in quran.com's own font. On iOS the system falls
+    /// back to whichever installed font claims them, which is the emoji font, so the surah rendered
+    /// with hearts, cars, trams and boats scattered through the text of the Quran.
+    ///
+    /// They are dropped rather than mapped onto the standard Arabic waqf marks (U+06D6…U+06DC),
+    /// because the private convention is quran.com's and is unpublished. A guessed mapping would put
+    /// *wrong* pause marks into scripture, and a waqf mark in the wrong place changes where a
+    /// reciter stops, which can change the sense of the verse. An omitted recitation aid is a small
+    /// loss; an invented one is not a loss but an error.
+    ///
+    /// **What it deliberately does not do.** No normalisation, no whitespace collapsing, no mark
+    /// reordering, and nothing removed from the Arabic block itself. Unicode normalisation is the
+    /// tempting one and the most dangerous: it reorders combining marks, and the order of marks on a
+    /// letter is part of how the word is read.
+    ///
+    /// `nonisolated` so it can be reasoned about and tested as the pure string function it is,
+    /// rather than through the actor.
+    nonisolated static func cleaned(_ text: String) -> String {
         var scalars = text.unicodeScalars
-        scalars.removeAll { (0xE000...0xF8FF).contains($0.value) }
+        scalars.removeAll { $0.value == 0xFEFF || (0xE000...0xF8FF).contains($0.value) }
         return String(scalars)
     }
 }

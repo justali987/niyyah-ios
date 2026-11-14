@@ -145,7 +145,10 @@ struct NextPrayerWidgetView: View {
                 .foregroundStyle(WidgetPalette.accent)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(arabic)
-                .font(.system(size: 16, weight: .medium))
+                // Same reason as DhikrCard: this is the adhkar text, vocalised and partly Quran.
+                // The widget is a separate binary, so the font has to be registered in its own
+                // Info.plist and the file copied into its own bundle -- both in project.yml.
+                .font(.custom(ArabicFonts.uthmani, fixedSize: 16))
                 .environment(\.layoutDirection, .rightToLeft)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .lineLimit(2)

@@ -31,13 +31,23 @@ private.
 |---|---|---|
 | `athan.mp3` | Regular adhan, processed (mosque ambience) | As delivered — MP3 320 kbps, 2m48s |
 | `athan_fajr.mp3` | Fajr adhan, processed (mosque ambience) | As delivered — MP3 320 kbps, 3m14s |
-| `athan_notification.wav` | Regular adhan, original clean | Trimmed to 25s with a 2s fade, converted to mono 44.1 kHz 16-bit linear PCM |
+| `athan_notification.wav` | Regular adhan, original clean | Trimmed to 18.2s — the clip's own second natural pause — with a 0.3s fade across the silence after it; mono 44.1 kHz 16-bit linear PCM |
 | `athan_notification_fajr.wav` | Fajr adhan, original clean | Same treatment |
 
-The notification clips are cut from the **clean** versions rather than the processed ones: a
-25-second cut through a 2–3 second reverb tail sounds truncated, and a notification has to read
-clearly at low volume. They must stay under 30 seconds and in linear PCM — iOS does not error on a
-longer or wrongly-encoded sound, it silently substitutes the default chime.
+The notification clips are cut from the **clean** versions rather than the processed ones: a cut
+through a 2–3 second reverb tail sounds truncated, and a notification has to read clearly at low
+volume. They must stay under 30 seconds and in linear PCM — iOS does not error on a longer or
+wrongly-encoded sound, it silently substitutes the default chime.
+
+The cut point is a phrase boundary, not a duration. An earlier 25-second version ended mid-decay
+at about −25 dB, still clearly audible, which is the truncation this paragraph warns about; the
+present 18.2-second cut lands in the recitation's own second pause and decays to −60 dB.
+
+**The two files are not currently different recordings.** Subtracting one from the other leaves
+silence to within a single bit. `athan_notification_fajr.wav` is a second copy of the regular
+adhan, so the notification at Fajr does *not* contain *aṣ-ṣalātu khayrun min an-nawm*. The
+in-app `athan_fajr.mp3` is a genuinely different recitation; only the notification clip is a
+duplicate. A real Fajr notification cut is still needed.
 
 The masters (all eight delivered files, raw and processed) are **not** in this repository. They are
 roughly 230 MB and belong in the owner's own archive, not in git history.
@@ -156,3 +166,49 @@ Pixabay (Content License — free for commercial use, no attribution) is approve
 future decorative/static art and pre-vetted video; nothing from it is bundled yet. Any video
 considered for the app must be watched in full before it's added — stock video is not curated for
 children.
+
+## Quranic typefaces
+
+| File | Source | Licence | Used for |
+|---|---|---|---|
+| `AmiriQuran.ttf` | Amiri Project, release 1.003 (github.com/aliftype/amiri) | SIL Open Font License 1.1 (`OFL-AmiriQuran.txt`, bundled) | Uthmani script in the Quran reader |
+| `ScheherazadeNew-Regular.ttf` | SIL Global, release 4.500 (github.com/silnrsi/font-scheherazade) | SIL Open Font License 1.1 (`OFL-ScheherazadeNew.txt`, bundled) | IndoPak script in the Quran reader |
+
+Added 14 November 2026, and **not** a styling choice. The reader previously used `Font.system`, so
+Quranic text was set in SF Arabic, Apple's UI typeface. Reported from a device: *"instead of zair it
+has zabar in some places, that totally changes the meaning."*
+
+The text was never wrong. The API payload was checked codepoint by codepoint: every kasra is U+0650
+and every fatha U+064E, correctly placed. The fault was positional. Uthmani orthography stacks marks,
+and `SHADDA` followed by `KASRA` occurs 4 times in Al-Fatiha and 86 times in Al-Kahf; the kasra
+belongs below the letter while the shadda sits above it. A typeface with no positioning rule for that
+pair collapses the kasra into the default slot above the letter, where it reads as a fatha. Hence "in
+some places" — precisely the places a shadda appears. `SUPERSCRIPT ALEF` (U+0670), 168 times in
+Al-Kahf alone, fails the same way. In Arabic a vowel is the grammar, so this was a change of meaning
+in scripture rather than a cosmetic flaw.
+
+Both fonts were verified before being committed: `GPOS`, `GSUB` and `GDEF` tables present (GPOS is
+what carries mark positioning — without it none of this is fixed) and all 18 Quranic marks in the
+cmap. The Scheherazade archive was checked against SIL's published SHA512. Both are OFL 1.1, so they
+redistribute inside a commercial app without permission, and the licences ship beside them in
+`NiyyahKit/Resources/Fonts/`, which compiles into both the app and the widget. Neither font is modified or renamed, which is what OFL's Reserved Font
+Name clause requires.
+
+Two things this does not settle. **Scheherazade New is not a South Asian mushaf face** — it is a
+correct rendering of the IndoPak text in the wrong hand, which is an improvement on an incorrect
+rendering but not the finish; a true IndoPak face needs licence clearance first. And the IndoPak
+waqf marks are still dropped upstream, for the reasons given in `QuranService.cleaned`.
+
+The fix reaches past the reader, because the defect did. `AdhkarLibrary` carries 316 `shadda`+vowel
+pairs across 8,100 Arabic characters and includes Quran outright — Ayat al-Kursi, Al-Ikhlas,
+Al-Falaq, An-Nas — and it is rendered by `DhikrCard` on the Today screen and by `NextPrayerWidget`.
+Both now use Amiri Quran. The widget is a separate binary and registers fonts through its own
+Info.plist, so a font registered by the host app does not reach it; without its own entry the widget
+would have kept drawing a kasra where a fatha belongs, on the one surface a person sees without
+opening anything.
+
+**Still outstanding.** Arabic elsewhere in the app is still set in the system font: the Divine Names
+and basics in `LearnView`, the tasbih phrases, the hadith cards and the family clip captions. None of
+those texts contain a `shadda`+vowel pair, so none carries the meaning-changing risk that drove this
+change, and they were left alone rather than swept in — but they are inconsistent with the reader and
+the adhkar now, which is a typography question for the redesign rather than a correctness one.

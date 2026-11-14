@@ -21,7 +21,14 @@ struct DhikrCard: View {
     var body: some View {
         NiyyahCard {
             Text(dhikr.arabic)
-                .font(.system(size: 22, weight: .medium))
+                // Not the system font. These texts are vocalised Uthmani Arabic and several are
+                // Quran outright -- Ayat al-Kursi, Al-Ikhlas, Al-Falaq, An-Nas -- with 316
+                // shadda+vowel pairs across the library. SF Arabic draws the kasra in those pairs
+                // above the letter, where it reads as a fatha. See NiyyahKit ArabicFonts.
+                //
+                // `fixedSize` to keep the previous `Font.system(size:)` semantics, so this change
+                // is the typeface and nothing else.
+                .font(.custom(ArabicFonts.uthmani, fixedSize: 22))
                 .foregroundStyle(NiyyahColor.textPrimary)
                 // `.leading`, not `.trailing`: `.environment` below wraps the frame above it, so
                 // inside a right-to-left layout `.trailing` resolves to the LEFT edge and pushes the
