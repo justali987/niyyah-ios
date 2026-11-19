@@ -6,13 +6,21 @@ enum ReportDestination {
 
     /// The inbox tester reports are addressed to.
     ///
-    /// `nil` until a dedicated address exists, and that is a working state rather than a stub: with
-    /// no address the report sheet offers only the share sheet, so the feature degrades to "the
-    /// tester picks a channel" instead of opening a draft addressed to nobody.
+    /// **Interim.** This is the contact address already published in `docs/PRIVACY-POLICY.md`, used
+    /// so the mail path works during internal testing rather than waiting on a dedicated inbox. Two
+    /// consequences, both accepted knowingly by the owner and recorded here so they are not
+    /// rediscovered later: tester reports land in a personal mailbox alongside everything else, and
+    /// this string ships inside the binary where anyone who unpacks the app can read it. The second
+    /// matters less than it would otherwise, because the same address is already published in the
+    /// privacy policy — this exposes nothing that is not public already.
     ///
-    /// Deliberately not the contact address in `docs/PRIVACY-POLICY.md`. That is a personal mailbox,
-    /// and this string ships inside the binary where anyone who unpacks the app can read it.
-    static let address: String? = nil
+    /// Replace it with a dedicated address before the app is public. At that point the mailbox stops
+    /// being a handful of known testers and becomes whoever downloads the app.
+    ///
+    /// `Optional` rather than a plain `String` because `nil` is a working state, not a stub: with no
+    /// address the report sheet offers only the share sheet, so the feature degrades to "the tester
+    /// picks a channel" instead of opening a draft addressed to nobody.
+    static let address: String? = "justali987@gmail.com"
 
     /// Identifies the app and the exact build, so a report can be matched to the commit it came
     /// from. `CFBundleVersion` is the one that matters — `MARKETING_VERSION` stays at 1.0 across

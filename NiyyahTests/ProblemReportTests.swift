@@ -203,6 +203,26 @@ final class ProblemReportTests: XCTestCase {
         XCTAssertTrue(decoded.contains("U+0651 U+0650"), "The codepoints are the payload")
     }
 
+    // MARK: - The configured destination
+
+    func testTheConfiguredAddressCanActuallyOpenADraft() throws {
+        // Guards the one-character mistake that would break the feature silently: a typo in the
+        // address still compiles, still opens a draft, and the report simply never arrives. If no
+        // address is configured the share sheet is the intended path, so nil is not a failure.
+        guard let address = ReportDestination.address else { return }
+
+        XCTAssertTrue(address.contains("@"), "Not an address: \(address)")
+        XCTAssertFalse(address.hasPrefix("mailto:"), "The scheme is added when the URL is built")
+        XCTAssertFalse(address.contains(" "), "A space would silently truncate the recipient")
+
+        // A real report body, Arabic and all, rather than a token string.
+        let body = ProblemReport.body(context(arabic: "\(lam)\(shadda)\(kasra)"))
+        let url = try XCTUnwrap(
+            ProblemReport.mailtoURL(address: address, subject: "s", body: body)
+        )
+        XCTAssertEqual(url.scheme, "mailto")
+    }
+
     // MARK: - Reasons
 
     func testEachAreaOffersOnlyReasonsThatCouldApplyToIt() {

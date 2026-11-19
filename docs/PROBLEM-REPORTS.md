@@ -107,13 +107,22 @@ report screen states what is included, next to the button, rather than relying o
 
 ## Where reports go
 
-`ReportDestination.address`. **Currently `nil`**, and that is a working state, not a stub: with no
-address the sheet offers only the share sheet, so the feature degrades to "the tester picks a
-channel". Set it to a dedicated inbox — deliberately *not* the contact address in
-`PRIVACY-POLICY.md`, because that is a personal mailbox and this string ships inside the binary
-where anyone who unpacks the app can read it.
+`ReportDestination.address`, currently the contact address already published in
+`PRIVACY-POLICY.md`. Reports arrive with `[RAHMAH-REPORT]` in the subject, which is what a mail
+filter keys on.
 
-Once set, reports arrive with `[RAHMAH-REPORT]` in the subject, which is what a mail filter keys on.
+**This is interim, and chosen knowingly.** Using the published contact address means the mail path
+works during internal testing without waiting on a dedicated inbox. The two costs: tester reports
+land in a personal mailbox alongside everything else, and the address ships inside the binary where
+anyone who unpacks the app can read it. The second is largely moot while the same address is public
+in the privacy policy.
+
+**Replace it with a dedicated address before the app goes public.** At that point the senders stop
+being a handful of known testers and become whoever downloads the app — which is also the point at
+which the tester allowlist below stops being a formality.
+
+The field is `Optional` because `nil` is a working state rather than a stub: with no address the
+sheet offers only the share sheet, so the feature degrades to "the tester picks a channel".
 
 ## Rules for an agent acting on a report
 
