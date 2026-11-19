@@ -1,8 +1,13 @@
 import SwiftUI
 
-/// The four-tab spine: Today, Qibla, Journey, More. Prayer Focus is a full-screen cover (not a tab)
-/// so it can be launched from a widget, an App Intent, or a button and always feels like a distinct,
-/// calm mode.
+/// The five-tab spine: Today, Qibla, Quran, Journey, More. Prayer Focus is a full-screen cover (not a
+/// tab) so it can be launched from a widget, an App Intent, or a button and always feels like a
+/// distinct, calm mode.
+///
+/// Each tab's label and glyph come from `AppTab` rather than being written here. Inline, Quran and
+/// Journey both ended up as `book.pages` and stayed that way through review and a shipped build,
+/// because a duplicated glyph is perfectly valid SwiftUI and nothing anywhere was comparing them.
+/// On the enum they sit in one list that `AppTabTests` checks for collisions.
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
 
@@ -11,11 +16,11 @@ struct MainTabView: View {
 
         TabView(selection: $model.selectedTab) {
             TodayView()
-                .tabItem { Label("Today", systemImage: "sun.horizon") }
+                .tabItem { Label(AppTab.today.title, systemImage: AppTab.today.systemImage) }
                 .tag(AppTab.today)
 
             QiblaView()
-                .tabItem { Label("Qibla", systemImage: "safari") }
+                .tabItem { Label(AppTab.qibla.title, systemImage: AppTab.qibla.systemImage) }
                 .tag(AppTab.qibla)
 
             // Its own tab rather than a row buried at the bottom of Journey: it's the largest feature
@@ -24,15 +29,15 @@ struct MainTabView: View {
             NavigationStack {
                 QuranView()
             }
-            .tabItem { Label("Quran", systemImage: "book.pages") }
+            .tabItem { Label(AppTab.quran.title, systemImage: AppTab.quran.systemImage) }
             .tag(AppTab.quran)
 
             JourneyView()
-                .tabItem { Label("Journey", systemImage: "book.pages") }
+                .tabItem { Label(AppTab.journey.title, systemImage: AppTab.journey.systemImage) }
                 .tag(AppTab.journey)
 
             MoreView()
-                .tabItem { Label("More", systemImage: "ellipsis.circle") }
+                .tabItem { Label(AppTab.more.title, systemImage: AppTab.more.systemImage) }
                 .tag(AppTab.more)
         }
         .fullScreenCover(isPresented: $model.shouldStartFocus) {

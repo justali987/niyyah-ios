@@ -2,8 +2,44 @@ import SwiftUI
 import SwiftData
 
 /// The four primary destinations.
-enum AppTab: String, Hashable {
+enum AppTab: String, Hashable, CaseIterable {
     case today, qibla, quran, journey, more
+
+    /// The label a tab carries in the tab bar.
+    ///
+    /// Here rather than inline in `MainTabView` for one reason: it shipped with Quran and Journey
+    /// both set to `book.pages`, two tabs a person could not tell apart. Nothing failed, because
+    /// nothing was looking — a duplicated glyph is valid SwiftUI. Declared on the enum, every tab's
+    /// icon sits in one list where a test can check them against each other, so the next duplicate
+    /// is caught before anyone has to notice it on a device.
+    var title: String {
+        switch self {
+        case .today: "Today"
+        case .qibla: "Qibla"
+        case .quran: "Quran"
+        case .journey: "Journey"
+        case .more: "More"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .today: "sun.horizon"
+        case .qibla: "safari"
+
+        // The mushaf. Journey deliberately does not share this.
+        case .quran: "book.pages"
+
+        // `calendar` rather than a chart: this tab is "This week", "Your rhythm" and "Seasons", and
+        // its own copy promises "gentle patterns, never a scoreboard" — an upward-trending line
+        // would contradict that in the first glyph a person sees. A moon was the other candidate
+        // and was rejected because `moon.circle` means Prayer Focus everywhere else, including the
+        // Shortcuts tile.
+        case .journey: "calendar"
+
+        case .more: "ellipsis.circle"
+        }
+    }
 }
 
 /// Composition root: owns the stores and services and wires them together. Injected into the SwiftUI

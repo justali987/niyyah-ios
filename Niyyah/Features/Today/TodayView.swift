@@ -245,7 +245,7 @@ struct TodayView: View {
         NiyyahCard {
             HStack(spacing: Spacing.sm) {
                 Image(systemName: "speaker.wave.2.fill").foregroundStyle(NiyyahColor.accent)
-                Text("Playing the athan").font(NiyyahFont.callout).foregroundStyle(NiyyahColor.textPrimary)
+                Text("Playing the adhan").font(NiyyahFont.callout).foregroundStyle(NiyyahColor.textPrimary)
                 Spacer()
                 Button("Stop") { model.athan.silence() }
                     .buttonStyle(SecondaryButtonStyle())

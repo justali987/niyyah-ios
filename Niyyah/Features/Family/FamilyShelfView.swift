@@ -65,7 +65,7 @@ struct FamilyShelfView: View {
             .sheet(isPresented: $showParentGate) {
                 ParentGateView { FamilySettingsView() }
             }
-            .alert("It’s athan time", isPresented: $athanIsCalling) {
+            .alert("It’s adhan time", isPresented: $athanIsCalling) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text("The call to prayer is sounding. The clip will be here when it finishes.")
