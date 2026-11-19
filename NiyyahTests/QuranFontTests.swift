@@ -1,4 +1,5 @@
 import CoreText
+import SwiftUI
 import UIKit
 import XCTest
 @testable import Niyyah
@@ -198,6 +199,50 @@ final class QuranFontTests: XCTestCase {
         XCTAssertFalse(
             names.contains(where: { $0.hasPrefix("glyph ") }),
             "an unnamed glyph means CoreText fell back to another typeface: \(names)"
+        )
+    }
+
+    // MARK: - What SwiftUI draws, which is not the same question
+
+    /// Renders the sample through SwiftUI and returns the pixels.
+    ///
+    /// The shaping tests above prove CoreText honours `cv62`. They cannot prove the app does,
+    /// because the app does not hand text to CoreText — it hands a `Font` to `Text` and SwiftUI
+    /// decides what to do with it. Everything in between is private. Pixels are the only output
+    /// both paths share, so pixels are what gets compared.
+    @MainActor
+    private func rendered(_ font: Font) -> Data? {
+        let view = Text(shaddaKasra)
+            .font(font)
+            .foregroundStyle(.black)
+            .frame(width: 160, height: 120)
+            .background(.white)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        return renderer.uiImage?.pngData()
+    }
+
+    @MainActor
+    func testTheFeatureSurvivesIntoWhatSwiftUIDraws() {
+        let name = QuranScript.indopak.fontName
+        let features = QuranScript.indopak.fontFeatures
+
+        let plain = rendered(.custom(name, fixedSize: 48))
+        let shipped = rendered(QuranFont.arabic(.indopak, size: 48))
+        let viaCTFont = rendered(Font(QuranFont.ctFont(named: name, size: 48, features: features)))
+
+        XCTAssertNotNil(plain, "nothing rendered at all")
+        XCTAssertNotNil(shipped, "nothing rendered at all")
+
+        // Both data points go in the message on purpose. If this fails, the second half says
+        // whether handing the CTFont straight to `Font` fares any better — which is the difference
+        // between "use the other initialiser" and "SwiftUI cannot carry this at all, so the reader
+        // needs a UIKit text view". One run, both answers, no device.
+        XCTAssertNotEqual(
+            shipped, plain,
+            "SwiftUI drew identical pixels with and without cv62, so the feature was dropped "
+            + "between the font and the glyphs. Font(CTFont) differed from plain: "
+            + "\(viaCTFont != plain)."
         )
     }
 

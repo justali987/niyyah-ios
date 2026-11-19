@@ -1,5 +1,6 @@
 import CoreText
 import SwiftUI
+import UIKit
 
 /// The bundled typefaces the Quran is rendered in, and the reason they are bundled at all.
 ///
@@ -34,10 +35,23 @@ enum QuranFont {
     /// multipliers on the same text would make the pinch gesture behave differently per device.
     /// `fixedSize` keeps the previous `Font.system(size:)` semantics so this change is the typeface
     /// and nothing else.
+    /// Built through `UIFont` rather than handing the `CTFont` straight to `Font`.
+    ///
+    /// The feature itself was proven to work: shaped through CoreText, `cv62` selects
+    /// `uni0650.lowered` exactly as intended, and a test asserts it. Yet the device still drew the
+    /// kasra above the letter. So the setting was being lost somewhere between the font and the
+    /// glyphs, and `Font(_: CTFont)` is the only step in between.
+    ///
+    /// `UIFont(descriptor:size:)` carries the descriptor's feature settings, and `Font(_: UIFont)`
+    /// wraps that font rather than re-resolving it by name. `QuranFontTests` renders the text both
+    /// ways and compares the pixels, because that is the only thing that can tell whether SwiftUI
+    /// kept the feature or quietly dropped it.
     static func arabic(_ script: QuranScript, size: CGFloat) -> Font {
         let features = script.fontFeatures
         guard !features.isEmpty else { return .custom(script.fontName, fixedSize: size) }
-        return Font(ctFont(named: script.fontName, size: size, features: features))
+        let tuned = ctFont(named: script.fontName, size: size, features: features)
+        let descriptor = CTFontCopyFontDescriptor(tuned) as UIFontDescriptor
+        return Font(UIFont(descriptor: descriptor, size: size))
     }
 
     /// One OpenType feature setting: a four-character tag and the value selecting one of its
