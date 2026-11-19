@@ -96,6 +96,10 @@ private struct SurahPage: View {
     /// Where to scroll once a committed font size has reflowed the page.
     @State private var reanchor: QuranZoom.Reanchor?
 
+    /// The ayah a tester chose to report, if any. Carries the ayah rather than a flag because the
+    /// report is *about* that ayah — its text is what makes the report worth sending.
+    @State private var reporting: AyahDisplay?
+
     /// Names the reader's coordinate space, so the row frames and the gesture's start location are
     /// measured from the same origin. Numbers from two different spaces would pick an ayah a
     /// screen away from the fingers.
@@ -107,6 +111,37 @@ private struct SurahPage: View {
     /// gesture the page is transformed rather than re-typeset, which is what makes it smooth and
     /// what stops it sliding out from under the fingers. See `QuranZoom`.
     private var scale: Double { prefs.fontScale }
+
+    /// Everything needed to diagnose a rendering defect in one ayah, gathered at the moment it is
+    /// reported.
+    ///
+    /// `detail.scriptShown`, not `prefs.script`, for the font and the script actually rendered — the
+    /// reader falls back to Uthmani *text* when the IndoPak source is unreachable, and a report
+    /// claiming a defect in IndoPak when Uthmani was on screen would send the diagnosis the wrong
+    /// way entirely. Both are carried, because the two differing is itself a finding.
+    ///
+    /// The resolved point size and line spacing go in as well as the scale, so a collision between
+    /// lines can be reproduced at the size it happened rather than at 1.0.
+    private func reportContext(for ayah: AyahDisplay, in detail: SurahDetail) -> ProblemReport.Context {
+        ProblemReport.Context(
+            area: .quranReader,
+            reason: .diacriticsWrong,
+            surah: detail.number,
+            ayah: ayah.id,
+            scriptRequested: prefs.script.rawValue,
+            scriptShown: detail.scriptShown.rawValue,
+            arabic: ayah.arabic,
+            fontName: detail.scriptShown.fontName,
+            fontSize: Double(QuranPreferences.arabicSize(for: scale)),
+            fontScale: scale,
+            lineSpacing: Double(QuranPreferences.arabicLineSpacing(for: scale)),
+            appVersion: ReportDestination.appVersion,
+            appBuild: ReportDestination.appBuild,
+            systemVersion: ReportDestination.systemVersion,
+            deviceModel: ReportDestination.deviceModel,
+            locale: ReportDestination.locale
+        )
+    }
 
     /// Pinch the mushaf to resize it, committing once the fingers lift.
     ///
@@ -285,6 +320,17 @@ private struct SurahPage: View {
                     .buttonStyle(.plain)
                     .listRowBackground(NiyyahColor.surface)
                     .reportingAyahFrame(ayah.id, in: Self.readerSpace)
+                    // Long-press the ayah that looks wrong. A context menu rather than a visible
+                    // button: a report control on every ayah would clutter the one screen in the app
+                    // that most needs to stay quiet, and this is reached from the place the defect
+                    // is, which is what lets the report carry the ayah's own codepoints.
+                    .contextMenu {
+                        Button {
+                            reporting = ayah
+                        } label: {
+                            Label("Report a problem with this ayah", systemImage: "exclamationmark.bubble")
+                        }
+                    }
                 }
 
                 // Attribution at the point of use, not only on the Credits screen. alquran.cloud's terms
@@ -336,6 +382,9 @@ private struct SurahPage: View {
                 guard let target else { return }
                 proxy.scrollTo(target.ayah, anchor: UnitPoint(x: 0.5, y: target.unitY))
                 reanchor = nil
+            }
+            .sheet(item: $reporting) { ayah in
+                ReportProblemSheet(context: reportContext(for: ayah, in: detail))
             }
         }
     }

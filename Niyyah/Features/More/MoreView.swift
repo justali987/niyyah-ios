@@ -9,6 +9,7 @@ struct MoreView: View {
     @State private var showDeleteConfirm = false
     @State private var showMethodSheet = false
     @State private var showFamilyGate = false
+    @State private var showReport = false
 
     /// Read through one property rather than inline at each use, so the controls and the footer
     /// sentence that describes them cannot disagree about whether this build has an athan.
@@ -195,6 +196,12 @@ struct MoreView: View {
                     ShareLink(item: shareMessage) {
                         Label("Share Rahmah", systemImage: "square.and.arrow.up")
                     }
+                    // Here rather than in its own section, and not buried below the version line,
+                    // because a tester handed the job of checking a build has to be able to find it
+                    // without being told where it is.
+                    Button { showReport = true } label: {
+                        Label("Report a problem", systemImage: "exclamationmark.bubble")
+                    }
                 }
 
                 Section {
@@ -222,6 +229,21 @@ struct MoreView: View {
             }
             .sheet(isPresented: $showFamilyGate) {
                 ParentGateView { FamilySettingsView() }
+            }
+            .sheet(isPresented: $showReport) {
+                // No surah, ayah or typesetting: an app-wide report carries only the build. The
+                // Quran reader's own report fills those in, because only it knows them.
+                ReportProblemSheet(
+                    context: ProblemReport.Context(
+                        area: .app,
+                        reason: .somethingElse,
+                        appVersion: ReportDestination.appVersion,
+                        appBuild: ReportDestination.appBuild,
+                        systemVersion: ReportDestination.systemVersion,
+                        deviceModel: ReportDestination.deviceModel,
+                        locale: ReportDestination.locale
+                    )
+                )
             }
         }
     }
