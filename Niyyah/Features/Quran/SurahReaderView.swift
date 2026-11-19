@@ -219,7 +219,7 @@ private struct SurahPage: View {
         // different source per script.
         .task(id: reloadKey) { await load() }
         .onDisappear { stop() }
-        .alert("It’s athan time", isPresented: $athanIsCalling) {
+        .alert("It’s adhan time", isPresented: $athanIsCalling) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("The call to prayer is sounding. The recitation will be here when it finishes.")

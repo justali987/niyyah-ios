@@ -27,7 +27,7 @@ struct MoreView: View {
     /// behaviour this build does not have.
     private var todayFooter: LocalizedStringKey {
         athanAudioAvailable
-            ? "Live Activity only refreshes when you open Rahmah. The full athan plays while the app is open; otherwise you'll hear a short one through the notification."
+            ? "Live Activity only refreshes when you open Rahmah. The full adhan plays while the app is open; otherwise you'll hear a short one through the notification."
             : "Live Activity only refreshes when you open Rahmah."
     }
 
@@ -64,7 +64,7 @@ struct MoreView: View {
                     // again the moment a licensed recording lands.
                     if athanAudioAvailable {
                         Toggle(isOn: $settings.athanEnabled) {
-                            Label("Play the athan", systemImage: "speaker.wave.2")
+                            Label("Play the adhan", systemImage: "speaker.wave.2")
                         }
                         if settings.athanEnabled {
                             // Named, not anonymous. "Play the athan" credited nobody and said

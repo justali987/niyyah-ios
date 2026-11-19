@@ -73,7 +73,7 @@ struct ClipPlayerView: View {
                     // stopped from the Today banner instead of finishing.
                     endCard(
                         symbol: "speaker.wave.2",
-                        title: "It’s athan time",
+                        title: "It’s adhan time",
                         message: "The call to prayer is sounding. The clip will be here when it finishes."
                     )
                 } else {
