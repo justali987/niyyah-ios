@@ -116,6 +116,91 @@ final class QuranFontTests: XCTestCase {
         }
     }
 
+    // MARK: - What CoreText actually draws
+
+    /// Shapes `text` the way `Text` would and returns the glyph names CoreText chose.
+    ///
+    /// This is the only honest way to test a font feature. Asking the font *whether it has* `cv62`
+    /// proves nothing, because the failure being guarded against is the feature being accepted and
+    /// then ignored — the descriptor is built, no error is raised, and the shaper quietly uses the
+    /// default glyph. Only the shaped output distinguishes "applied" from "accepted and dropped".
+    private func shapedGlyphNames(_ text: String, font: CTFont) -> [String] {
+        let attributed = NSAttributedString(string: text, attributes: [.font: font])
+        let line = CTLineCreateWithAttributedString(attributed)
+        guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return [] }
+
+        var names: [String] = []
+        for run in runs {
+            let count = CTRunGetGlyphCount(run)
+            guard count > 0 else { continue }
+            var glyphs = [CGGlyph](repeating: 0, count: count)
+            CTRunGetGlyphs(run, CFRange(location: 0, length: count), &glyphs)
+
+            // The run's own font, not the one passed in: if CoreText fell back to another typeface
+            // the names would otherwise be read out of the wrong font and mean nothing.
+            let attrs = CTRunGetAttributes(run) as NSDictionary
+            let runFont = (attrs[kCTFontAttributeName] as! CTFont)
+            for glyph in glyphs {
+                names.append((CTFontCopyNameForGlyph(runFont, glyph) as String?) ?? "glyph \(glyph)")
+            }
+        }
+        return names
+    }
+
+    /// `ل` + `shadda` + `kasra` — the exact sequence from the device report, where the kasra was
+    /// drawn above the letter and read as a zabar.
+    private let shaddaKasra = "\u{0644}\u{0651}\u{0650}"
+
+    func testTheIndoPakFontDrawsTheLoweredKasraUnderAShadda() {
+        // The one that matters. Scheherazade New names its glyphs, and `cv62`'s alternate set for
+        // `uni0650` is [`uni0650.lowered`, `uni0650`] — so value 1 selects the lowered form. If the
+        // feature reaches the shaper this run contains `uni0650.lowered`; if it is accepted and
+        // dropped, it contains plain `uni0650` and the device shows a zabar.
+        let script = QuranScript.indopak
+        let font = QuranFont.ctFont(named: script.fontName, size: 21, features: script.fontFeatures)
+        let names = shapedGlyphNames(shaddaKasra, font: font)
+
+        XCTAssertTrue(
+            names.contains(where: { $0.contains("lowered") }),
+            "cv62 did not reach the shaper — CoreText drew \(names). The kasra is above the letter, "
+            + "which an IndoPak reader reads as a zabar."
+        )
+    }
+
+    func testWithoutTheFeatureTheSameTextShapesDifferently() {
+        // The control. Without it the test above could pass for the wrong reason — if the font
+        // lowered the kasra by default, the assertion would succeed while proving nothing about
+        // whether the feature works. This pins down that the feature is what makes the difference.
+        let name = QuranScript.indopak.fontName
+        let plain = shapedGlyphNames(shaddaKasra, font: QuranFont.ctFont(named: name, size: 21, features: []))
+        let tuned = shapedGlyphNames(shaddaKasra, font: QuranFont.ctFont(named: name, size: 21, features: QuranScript.indopak.fontFeatures))
+
+        XCTAssertNotEqual(
+            plain, tuned,
+            "the feature changed nothing in the shaped output: both ran as \(plain)"
+        )
+        XCTAssertFalse(
+            plain.contains(where: { $0.contains("lowered") }),
+            "the font already lowers the kasra by default, so cv62 is not the right lever"
+        )
+    }
+
+    func testTheUthmaniFontIsAlreadyCorrectWithoutAnyFeature() {
+        // Confirmed on a device: Uthmani renders correctly. This records what "correct" shapes into,
+        // so that a future font update that changed it would fail here rather than on someone's
+        // phone. Amiri composes the pair rather than lowering a separate mark, so the assertion is
+        // only that it does *not* fall back to another typeface and does not lose a glyph.
+        let script = QuranScript.uthmani
+        let font = QuranFont.ctFont(named: script.fontName, size: 21, features: script.fontFeatures)
+        let names = shapedGlyphNames(shaddaKasra, font: font)
+
+        XCTAssertFalse(names.isEmpty, "nothing shaped at all")
+        XCTAssertFalse(
+            names.contains(where: { $0.hasPrefix("glyph ") }),
+            "an unnamed glyph means CoreText fell back to another typeface: \(names)"
+        )
+    }
+
     func testTheUthmaniFontCanDrawEveryMarkTheTextUses() {
         // Coverage is necessary but not sufficient — positioning lives in the font's GPOS table,
         // which no API here exposes. What this rules out is the cruder failure: a font that has no
