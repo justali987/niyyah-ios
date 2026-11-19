@@ -180,16 +180,41 @@ has zabar in some places, that totally changes the meaning."*
 
 The text was never wrong. The API payload was checked codepoint by codepoint: every kasra is U+0650
 and every fatha U+064E, correctly placed. The fault was positional. Uthmani orthography stacks marks,
-and `SHADDA` followed by `KASRA` occurs 4 times in Al-Fatiha and 86 times in Al-Kahf; the kasra
-belongs below the letter while the shadda sits above it. A typeface with no positioning rule for that
-pair collapses the kasra into the default slot above the letter, where it reads as a fatha. Hence "in
-some places" — precisely the places a shadda appears. `SUPERSCRIPT ALEF` (U+0670), 168 times in
-Al-Kahf alone, fails the same way. In Arabic a vowel is the grammar, so this was a change of meaning
-in scripture rather than a cosmetic flaw.
+and where `SHADDA` is followed by `KASRA` the kasra belongs *below* the letter while the shadda sits
+above it. A typeface with no positioning rule for that pair collapses the kasra into the default slot
+above the letter, where it reads as a fatha. Hence "in some places" — precisely the places a shadda
+appears. In Arabic a vowel is the grammar, so this was a change of meaning in scripture rather than a
+cosmetic flaw.
 
-Both fonts were verified before being committed: `GPOS`, `GSUB` and `GDEF` tables present (GPOS is
-what carries mark positioning — without it none of this is fixed) and all 18 Quranic marks in the
-cmap. The Scheherazade archive was checked against SIL's published SHA512. Both are OFL 1.1, so they
+**The scale, measured over all 6,236 ayahs.** An earlier draft of this note quoted counts from two
+sampled surahs, which understated the defect by two orders of magnitude and wrongly implied it was
+localised. The full Uthmani text contains **27 distinct combining marks** and **58 distinct mark
+sequences**, of which **37 are stacks of two or more marks** — 37,321 occurrences in total. Every one
+of those stacks depends on mark-to-mark positioning. The largest groups:
+
+| Stack | Occurrences |
+|---|---|
+| `SHADDA` + `FATHA` | 15,792 |
+| `FATHA` + `SUPERSCRIPT ALEF` | 6,283 |
+| `SHADDA` + `KASRA` — the reported defect | **4,196** |
+| `FATHATAN` + `SMALL LOW MEEM` | 2,614 |
+| `SHADDA` + `DAMMA` | 2,034 |
+| `KASRATAN` + `SMALL HIGH MEEM` | 1,863 |
+| `DAMMATAN` + `SMALL LOW MEEM` | 1,708 |
+| 30 further stacks | 2,831 |
+
+So this was never confined to one surah: it was every page of the mushaf.
+
+Both fonts were verified before being committed, by parsing the TTF tables directly. `GPOS`, `GSUB`
+and `GDEF` all present; the `arab` script registered; and critically both the `mark` (mark-to-base)
+and **`mkmk` (mark-to-mark)** features present, the latter being what positions a kasra beneath a
+shadda rather than on top of it. Amiri Quran carries 10 mark-to-base and 4 mark-to-mark lookups;
+Scheherazade New carries 2 and 2 alongside 109 single-adjustment lookups. Both cover **all 27** marks
+the Quran uses in their cmap, not merely the common ones.
+
+This establishes that the positioning machinery exists for every stack in the text. It does not
+establish that each resulting position is correct — no desktop check can, since the shaping that
+matters is CoreText's on the device. The Scheherazade archive was checked against SIL's published SHA512. Both are OFL 1.1, so they
 redistribute inside a commercial app without permission, and the licences ship beside them in
 `NiyyahKit/Resources/Fonts/`, which compiles into both the app and the widget. Neither font is modified or renamed, which is what OFL's Reserved Font
 Name clause requires.
