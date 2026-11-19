@@ -34,8 +34,10 @@ enum QuranFont {
     /// on top of whatever is passed, and the reader already has its own pinch-to-zoom scale. Two
     /// multipliers on the same text would make the pinch gesture behave differently per device.
     /// `fixedSize` keeps the previous `Font.system(size:)` semantics so this change is the typeface
-    /// and nothing else.
-    /// Built through `UIFont` rather than handing the `CTFont` straight to `Font`.
+    /// and nothing else. `UIFont(descriptor:size:)` on the tuned path is a fixed size too, so both
+    /// branches behave the same under Dynamic Type.
+    ///
+    /// **Built through `UIFont` rather than handing the `CTFont` straight to `Font`.**
     ///
     /// The feature itself was proven to work: shaped through CoreText, `cv62` selects
     /// `uni0650.lowered` exactly as intended, and a test asserts it. Yet the device still drew the
@@ -46,12 +48,31 @@ enum QuranFont {
     /// wraps that font rather than re-resolving it by name. `QuranFontTests` renders the text both
     /// ways and compares the pixels, because that is the only thing that can tell whether SwiftUI
     /// kept the feature or quietly dropped it.
+    ///
+    /// The descriptor is built from UIKit types rather than by bridging the `CTFontDescriptor`
+    /// across. `CTFontDescriptorRef` is declared bridged to `id`, not specifically to
+    /// `UIFontDescriptor`, so `as UIFontDescriptor` is a downcast the compiler may well reject —
+    /// and this change is going to a device build without a CI run in front of it. Two UIKit
+    /// constants and a dictionary cannot fail that way. `.featureSettings` is the same underlying
+    /// key as `kCTFontFeatureSettingsAttribute`, so the settings array is unchanged.
     static func arabic(_ script: QuranScript, size: CGFloat) -> Font {
         let features = script.fontFeatures
         guard !features.isEmpty else { return .custom(script.fontName, fixedSize: size) }
-        let tuned = ctFont(named: script.fontName, size: size, features: features)
-        let descriptor = CTFontCopyFontDescriptor(tuned) as UIFontDescriptor
+        let descriptor = UIFontDescriptor(fontAttributes: [
+            .name: script.fontName,
+            .featureSettings: featureSettings(features)
+        ])
         return Font(UIFont(descriptor: descriptor, size: size))
+    }
+
+    /// The feature settings array, in the shape both CoreText and UIKit read it in.
+    nonisolated static func featureSettings(_ features: [Feature]) -> [[String: Any]] {
+        features.map { feature in
+            [
+                kCTFontOpenTypeFeatureTag as String: feature.tag,
+                kCTFontOpenTypeFeatureValue as String: feature.value
+            ]
+        }
     }
 
     /// One OpenType feature setting: a four-character tag and the value selecting one of its
@@ -72,12 +93,7 @@ enum QuranFont {
     /// if a value is wrong the text renders exactly as it does today, rather than breaking.
     nonisolated static func ctFont(named name: String, size: CGFloat, features: [Feature]) -> CTFont {
         let base = CTFontCreateWithName(name as CFString, size, nil)
-        let settings: [[String: Any]] = features.map { feature in
-            [
-                kCTFontOpenTypeFeatureTag as String: feature.tag,
-                kCTFontOpenTypeFeatureValue as String: feature.value
-            ]
-        }
+        let settings = featureSettings(features)
         let descriptor = CTFontDescriptorCreateCopyWithAttributes(
             CTFontCopyFontDescriptor(base),
             [kCTFontFeatureSettingsAttribute as String: settings] as CFDictionary
