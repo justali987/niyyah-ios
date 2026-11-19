@@ -224,6 +224,42 @@ correct rendering of the IndoPak text in the wrong hand, which is an improvement
 rendering but not the finish; a true IndoPak face needs licence clearance first. And the IndoPak
 waqf marks are still dropped upstream, for the reasons given in `QuranService.cleaned`.
 
+### A second report, and which of two correct positions
+
+**19 November 2026, after the typefaces had shipped:** *"الدِّينِ this is still wrong — it should be
+zair not zabar."* Correct, and the first fix had answered a different question than the one asked.
+
+Bundling a Quranic face stopped the kasra being *lost*. It did not settle **which of two legitimate
+positions** the kasra is drawn in, and that is a convention rather than a rule, on which the two
+mushaf traditions disagree. The Madani convention tucks a kasra beneath the shadda, above the
+letter. The South Asian convention puts it below the letter, where a zair always goes. Both are
+correct typography. Only one is correct *for the reader* — a kasra drawn above the letter is read as
+a zabar by someone who learned from an IndoPak mushaf, which is the original complaint arriving a
+second time, unchanged.
+
+The screenshot was magnified eightfold to confirm it: the kasra on the shadda'd lām sat above the
+letter, while the plain kasra on the following nūn sat correctly below. Both faces' `GSUB` and `GPOS`
+feature tags were then dumped, and they default opposite ways:
+
+| Script | Typeface | Default kasra-under-shadda | Change |
+|---|---|---|---|
+| Uthmani | Amiri Quran | below the letter — already right | none |
+| IndoPak | Scheherazade New | tucked under the shadda — reads as a zabar | `cv62` |
+
+`cv62` is SIL's "Shadda+kasra placement" for U+064D and U+0650 combined with U+0651. Amiri is
+deliberately left on its defaults: its `ss05` does the *opposite* of what is wanted — it is the
+optional feature that moves the kasra under the shadda — so enabling it would introduce on the
+Uthmani side the very defect being fixed on the IndoPak side.
+
+`Font.custom` cannot carry an OpenType feature, so the font is built through CoreText
+(`kCTFontOpenTypeFeatureTag`) in `QuranFont.ctFont`. **Unverified on a device.** One published
+source numbers `cv62`'s settings differently, and a feature value a font does not recognise is
+ignored in silence — so being wrong here means the text renders exactly as it does today rather
+than breaking. If `الدِّينِ` still reads as a zabar on a build carrying this, the next value to try
+is `2`, not a rewrite. A test guards the one failure that would be worse than no change: a malformed
+descriptor resolving silently to Helvetica, which would look like a deliberate change of face.
+
+
 The fix reaches past the reader, because the defect did. `AdhkarLibrary` carries 316 `shadda`+vowel
 pairs across 8,100 Arabic characters and includes Quran outright — Ayat al-Kursi, Al-Ikhlas,
 Al-Falaq, An-Nas — and it is rendered by `DhikrCard` on the Today screen and by `NextPrayerWidget`.
