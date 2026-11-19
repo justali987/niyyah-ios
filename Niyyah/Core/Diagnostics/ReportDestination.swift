@@ -47,6 +47,10 @@ enum ReportDestination {
         }
     }
 
+    /// `@MainActor` because `UIDevice.current` is. Both call sites are SwiftUI views assembling a
+    /// `Context` on the main actor already, so this costs nothing and closes a warning that Swift 6
+    /// language mode turns into an error.
+    @MainActor
     static var systemVersion: String { UIDevice.current.systemVersion }
 
     /// Language and region, because a mirrored right-to-left layout and Arabic numerals are both

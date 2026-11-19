@@ -85,7 +85,13 @@ final class ProblemReportTests: XCTestCase {
         // The codepoints are what settle a diagnosis; the glyphs are what let a human confirm they
         // are looking at the same thing.
         XCTAssertTrue(line.contains("U+0644 U+0651 U+0650"), line)
-        XCTAssertTrue(line.contains(String(lam)), line)
+
+        // Scalars, not `contains(String(lam))`. A base letter and its marks are one grapheme
+        // cluster — lam+shadda+kasra is a single Character — and `String.contains` compares
+        // Characters, so it looks for a *bare* lam and finds none. The glyph is present; the
+        // assertion was asking at the wrong level. That is the very distinction `clusters(in:)` is
+        // built on, so a test that got it wrong was asserting the opposite of the design.
+        XCTAssertTrue(line.unicodeScalars.contains(lam), line)
     }
 
     func testTheStackListIsCapped() {
