@@ -76,6 +76,46 @@ final class QuranFontTests: XCTestCase {
 
     // MARK: - The marks the defect was about
 
+    // MARK: - Where the kasra sits under a shadda
+
+    func testTheUthmaniFaceIsLeftOnItsOwnDefaults() {
+        // Amiri Quran already draws a kasra under a shadda *below the letter*, which is what a
+        // reader expects. Its ss05 does the opposite — it is the optional feature that tucks the
+        // kasra under the shadda — so asking for any feature here would introduce on the Uthmani
+        // side exactly the defect being fixed on the IndoPak side.
+        XCTAssertTrue(QuranScript.uthmani.fontFeatures.isEmpty,
+                      "Uthmani must stay on Amiri's defaults")
+    }
+
+    func testTheIndoPakFaceIsAskedToLowerTheKasra() {
+        // Scheherazade New defaults to the kasra tucked under the shadda, above the letter, where
+        // a reader of an IndoPak mushaf reads it as a zabar. cv62 is SIL's "Shadda+kasra placement".
+        let features = QuranScript.indopak.fontFeatures
+        XCTAssertEqual(features, [QuranFont.Feature(tag: "cv62", value: 1)])
+    }
+
+    func testEveryRequestedFeatureTagIsWellFormed() {
+        // An OpenType tag is exactly four characters. A malformed one is ignored in silence, which
+        // would leave the defect in place with nothing to notice.
+        for script in QuranScript.allCases {
+            for feature in script.fontFeatures {
+                XCTAssertEqual(feature.tag.count, 4, "\(script.rawValue): bad tag \(feature.tag)")
+                XCTAssertTrue(feature.tag.allSatisfy(\.isASCII), "\(script.rawValue): non-ASCII tag")
+            }
+        }
+    }
+
+    func testAskingForAFeatureStillResolvesTheRightTypeface() {
+        // The failure this guards: a malformed descriptor silently resolves to Helvetica, which
+        // would reintroduce the original defect while looking like a deliberate change of face.
+        for script in QuranScript.allCases {
+            let font = QuranFont.ctFont(named: script.fontName, size: 21, features: script.fontFeatures)
+            let resolved = CTFontCopyFamilyName(font) as String
+            XCTAssertEqual(resolved, script.fontName,
+                           "\(script.rawValue) resolved to \(resolved)")
+        }
+    }
+
     func testTheUthmaniFontCanDrawEveryMarkTheTextUses() {
         // Coverage is necessary but not sufficient — positioning lives in the font's GPOS table,
         // which no API here exposes. What this rules out is the cruder failure: a font that has no

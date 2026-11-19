@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 
 /// The bundled typefaces the Quran is rendered in, and the reason they are bundled at all.
@@ -34,11 +35,80 @@ enum QuranFont {
     /// `fixedSize` keeps the previous `Font.system(size:)` semantics so this change is the typeface
     /// and nothing else.
     static func arabic(_ script: QuranScript, size: CGFloat) -> Font {
-        .custom(script.fontName, fixedSize: size)
+        let features = script.fontFeatures
+        guard !features.isEmpty else { return .custom(script.fontName, fixedSize: size) }
+        return Font(ctFont(named: script.fontName, size: size, features: features))
+    }
+
+    /// One OpenType feature setting: a four-character tag and the value selecting one of its
+    /// alternatives.
+    struct Feature: Equatable, Sendable {
+        let tag: String
+        let value: Int
+    }
+
+    /// The same font, asked to use a non-default alternative.
+    ///
+    /// Built through CoreText rather than `UIFontDescriptor`, whose feature-key names have been
+    /// renamed across SDK versions; `kCTFontOpenTypeFeatureTag` has not. Bridged through
+    /// `[String: Any]` rather than `[CFString: Any]` for the same reason — fewer ways to fail on a
+    /// machine this code cannot be compiled on.
+    ///
+    /// **A tag the font does not have is ignored in silence.** That is the desirable failure here:
+    /// if a value is wrong the text renders exactly as it does today, rather than breaking.
+    nonisolated static func ctFont(named name: String, size: CGFloat, features: [Feature]) -> CTFont {
+        let base = CTFontCreateWithName(name as CFString, size, nil)
+        let settings: [[String: Any]] = features.map { feature in
+            [
+                kCTFontOpenTypeFeatureTag as String: feature.tag,
+                kCTFontOpenTypeFeatureValue as String: feature.value
+            ]
+        }
+        let descriptor = CTFontDescriptorCreateCopyWithAttributes(
+            CTFontCopyFontDescriptor(base),
+            [kCTFontFeatureSettingsAttribute as String: settings] as CFDictionary
+        )
+        return CTFontCreateWithFontDescriptor(descriptor, size, nil)
     }
 }
 
 extension QuranScript {
+
+    /// OpenType features this script's typeface needs switched away from its default.
+    ///
+    /// **Reported from a device, 19 November 2026, after the typefaces had already shipped:**
+    /// *"الدِّينِ this is still wrong — it should be zair not zabar."* Correct, and the earlier fix
+    /// was only half of one. Bundling a Quranic typeface stopped the kasra being *lost*; it did not
+    /// settle *which of two legitimate positions* the kasra is drawn in.
+    ///
+    /// Where a kasra sits under a shadda is a convention, not a rule, and the two mushaf traditions
+    /// disagree. The Madani convention tucks the kasra beneath the shadda — above the letter. The
+    /// South Asian convention puts it below the letter, where a zair always goes. Both are correct
+    /// typography; only one is correct *for the reader*, and a kasra drawn above the letter is read
+    /// as a zabar by someone who learned from an IndoPak mushaf. Which is the original complaint,
+    /// unchanged, arriving a second time because the first fix answered a different question.
+    ///
+    /// The two fonts happen to default opposite ways:
+    ///
+    /// | Script | Typeface | Default kasra-under-shadda | Needs |
+    /// |---|---|---|---|
+    /// | Uthmani | Amiri Quran | below the letter — already right | nothing |
+    /// | IndoPak | Scheherazade New | tucked under the shadda — reads as a zabar | `cv62` |
+    ///
+    /// Amiri is deliberately left alone. Its `ss05` does the *opposite* of what is wanted here —
+    /// it is the optional feature that moves the kasra under the shadda — so enabling it would
+    /// introduce on the Uthmani side the very defect being fixed on the IndoPak side.
+    ///
+    /// `cv62` is SIL's "Shadda+kasra placement" for U+064D and U+0650 when combined with U+0651.
+    /// Documented settings are 0 default, 1 lowered, 2 raised. **Unverified on a device**: one
+    /// published source numbers these differently, and a feature value that is wrong is ignored in
+    /// silence, leaving today's rendering. So the risk of being wrong is no change, not a worse one.
+    var fontFeatures: [QuranFont.Feature] {
+        switch self {
+        case .uthmani: []
+        case .indopak: [QuranFont.Feature(tag: "cv62", value: 1)]
+        }
+    }
 
     /// The font this orthography must be rendered in.
     ///
