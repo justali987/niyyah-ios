@@ -3,6 +3,10 @@ import SwiftUI
 /// The 114-surah list — the only screen in Niyyah that needs a network connection (see
 /// `QuranService`'s doc comment). Tapping a surah pushes `SurahReaderView`.
 struct QuranView: View {
+
+    /// Width of the Arabic name column in the surah list. See the comment at its use site.
+    private static let arabicColumnWidth: CGFloat = 120
+
     @State private var surahs: [SurahSummary] = []
     @State private var errorMessage: String?
     @State private var isLoading = false
@@ -38,6 +42,17 @@ struct QuranView: View {
                     }
                     // English stays left-to-right inside the mirrored row — the layout flips, the
                     // English does not.
+                    //
+                    // `maxWidth: .infinity` rather than a `Spacer()` after it. With a spacer, this
+                    // block was sized to its own content and pinned against the number, so its
+                    // *inner* edge moved with the length of the name: measured on a device, English
+                    // titles began anywhere from 188pt to 209pt down the same list. Filling the
+                    // available width instead gives every row the same starting edge.
+                    //
+                    // The `.frame` is written before `.environment` deliberately. Environment flows
+                    // down the tree, so a modifier earlier in the chain sits *inside* it — which is
+                    // what makes `.leading` here mean the left, as the English reads, rather than
+                    // the right, as the mirrored row would otherwise resolve it.
                     VStack(alignment: .leading, spacing: 1) {
                         Text(surah.englishName)
                             .font(NiyyahFont.cardTitle)
@@ -46,11 +61,28 @@ struct QuranView: View {
                             .font(NiyyahFont.caption)
                             .foregroundStyle(NiyyahColor.textSecondary)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, .leftToRight)
-                    Spacer()
+
+                    // A fixed column, because it is what holds the English edge still: the English
+                    // block fills whatever is left, so anything variable beside it moves that edge
+                    // straight back.
+                    //
+                    // `.trailing` resolves to the left in this mirrored row, which keeps these names
+                    // exactly where they already sit. Measured on a device they begin at 65.0pt in
+                    // every single row — this column was never the defect, and `.leading` here would
+                    // have "fixed" it by moving it. Aligning Arabic at its reading start is the
+                    // stricter convention and would be defensible; it is simply not what is wrong.
+                    //
+                    // The widest name measured is 96pt; the rest is headroom. A name that still
+                    // overruns scales down rather than truncating, because a clipped surah name is
+                    // worse than a slightly smaller one.
                     Text(surah.name)
                         .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(NiyyahColor.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: Self.arabicColumnWidth, alignment: .trailing)
                 }
             }
             .listRowBackground(NiyyahColor.surface)
