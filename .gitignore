@@ -39,3 +39,7 @@ screenshots/
 /Original Raw/
 /proccessed/
 /Azan Edited by Syed/
+
+# Swift Package checkouts, cached by CI (-clonedSourcePackagesDirPath) and created locally by
+# any xcodebuild run that passes the same flag. Never source.
+.spm-cache/
