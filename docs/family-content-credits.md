@@ -252,12 +252,33 @@ optional feature that moves the kasra under the shadda — so enabling it would 
 Uthmani side the very defect being fixed on the IndoPak side.
 
 `Font.custom` cannot carry an OpenType feature, so the font is built through CoreText
-(`kCTFontOpenTypeFeatureTag`) in `QuranFont.ctFont`. **Unverified on a device.** One published
-source numbers `cv62`'s settings differently, and a feature value a font does not recognise is
-ignored in silence — so being wrong here means the text renders exactly as it does today rather
-than breaking. If `الدِّينِ` still reads as a zabar on a build carrying this, the next value to try
-is `2`, not a rewrite. A test guards the one failure that would be worse than no change: a malformed
-descriptor resolving silently to Helvetica, which would look like a deliberate change of face.
+(`kCTFontOpenTypeFeatureTag`) in `QuranFont.ctFont`.
+
+**Confirmed on a device, build 48, 19 November 2026.** The kasra now sits below the letter in the
+IndoPak script, and Uthmani is unchanged and correct.
+
+It took two builds, and the second one is the part worth recording, because the first failed for a
+reason that looked exactly like the value being wrong.
+
+Build 47 carried `cv62 = 1` and changed nothing on screen. The obvious reading was a bad setting —
+one published source numbers `cv62`'s settings differently from SIL's, and a feature value a font
+does not recognise is ignored in silence, so a wrong value and a dropped value look identical. They
+are not. Reading the font binary settled the value: `cv62` is a GSUB Type 3 alternate substitution
+whose set for `uni0650` is [`uni0650.lowered`, `uni0650`], so 1 selects the lowered form and 2 maps
+the glyph back to itself. 1 was right all along, and 2 would have been a wasted build.
+
+What was actually wrong sat one layer further out. **SwiftUI's `Font(_: CTFont)` does not carry a
+descriptor's feature settings.** The font was correct, CoreText applied the feature correctly, and
+the setting was discarded when the font was handed to `Text`. `QuranFont.arabic` now builds the
+font through `UIFontDescriptor` and wraps it with `Font(_: UIFont)`, which does keep it.
+
+Three tests hold the ground this cost. Two shape the string through CoreText and assert the glyph
+CoreText chose is named `uni0650.lowered`, with a control proving the font does not already lower
+it by default — otherwise the first could pass while proving nothing. The third renders the text
+through SwiftUI twice, with the feature and without, and asserts the pixels differ: the only thing
+that can catch the font being right and the drawing being wrong, which is precisely what happened
+here. A fourth guards a malformed descriptor resolving silently to Helvetica, which would look like
+a deliberate change of face.
 
 
 The fix reaches past the reader, because the defect did. `AdhkarLibrary` carries 316 `shadda`+vowel
