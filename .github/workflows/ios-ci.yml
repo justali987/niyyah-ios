@@ -28,9 +28,15 @@ on:
 #
 # Everything else gets a group unique to its own run, which is the same as no grouping at all, so
 # ordinary branches behave exactly as they did before.
+# Ordinary branches now group by branch rather than by run id, so a second push supersedes the first
+# instead of paying for both. The old `ungrouped-{run_id}` gave every run a group of its own, which
+# meant `cancel-in-progress` could never fire — there was never a sibling to cancel. On a 10x runner
+# a superseded run is ~100 billable minutes spent on an answer nobody will read.
 concurrency:
-  group: ${{ startsWith(github.head_ref || github.ref_name, 'agent/pilot/') && 'agent-pilot-ci' || format('ungrouped-{0}', github.run_id) }}
-  cancel-in-progress: false
+  group: ${{ startsWith(github.head_ref || github.ref_name, 'agent/pilot/') && 'agent-pilot-ci' || format('{0}-{1}', github.workflow, github.head_ref || github.ref_name) }}
+  # Pilot branches must still serialize: the budget gate counts runs that have already happened, and
+  # cancelling one mid-count is exactly the race §5a warns about. Everything else cancels.
+  cancel-in-progress: ${{ !startsWith(github.head_ref || github.ref_name, 'agent/pilot/') }}
 
 jobs:
   budget-gate:
@@ -313,11 +319,28 @@ jobs:
     # actually shares data on a signed device build; on the simulator each target reads its own
     # UserDefaults suite, which is fine for building and for the unit tests.
     runs-on: macos-15
-    timeout-minutes: 30
+    # 20, not 30. Minutes on this runner bill at 10x, so a job that hangs until its timeout spends
+    # 200 billable minutes — a tenth of the free monthly allowance on a single stuck run. Builds
+    # here take about ten minutes, so twenty is still double the headroom they need.
+    timeout-minutes: 20
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      # Lottie is the only package, and without this it is re-resolved and re-cloned on every run.
+      # Keyed on project.yml because that is where the dependency and its version are declared, so
+      # the cache invalidates exactly when the package set changes and not before.
+      #
+      # This caches the *checkout*, not the compiled product. Caching DerivedData would save more
+      # and is deliberately not done: a stale DerivedData can produce a build that succeeds against
+      # code that no longer exists, and silently-wrong CI is worse than slow CI.
+      - name: Cache Swift Package checkouts
+        uses: actions/cache@v4
+        with:
+          path: .spm-cache
+          key: ${{ runner.os }}-spm-${{ hashFiles('project.yml') }}
+          restore-keys: ${{ runner.os }}-spm-
 
       - name: Select Xcode version
         uses: maxim-lobanov/setup-xcode@v1
@@ -330,6 +353,12 @@ jobs:
           swift --version
 
       - name: Install XcodeGen
+        # `brew update` runs by default before every install and routinely takes longer than the
+        # install itself; the runner image's formulae are new enough for a tool pinned to no
+        # particular version. Skipping it and the post-install cleanup is pure time off a 10x clock.
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: brew install xcodegen
 
       - name: Generate Xcode project from project.yml
@@ -346,6 +375,7 @@ jobs:
           xcodebuild build \
             -project Niyyah.xcodeproj \
             -scheme Niyyah \
+            -clonedSourcePackagesDirPath .spm-cache \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             CODE_SIGNING_ALLOWED=NO
 
@@ -356,5 +386,6 @@ jobs:
             -project Niyyah.xcodeproj \
             -scheme Niyyah \
             -only-testing:NiyyahTests \
+            -clonedSourcePackagesDirPath .spm-cache \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             CODE_SIGNING_ALLOWED=NO
