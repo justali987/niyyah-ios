@@ -283,14 +283,34 @@ So the device test has two questions, not one, and the second now matters more t
 | No | Yes | **Blocked.** A 30-second ceiling plus a loop cannot produce (1) and (2) together. Say so; do not reach for background audio. |
 | No | No | Partial: silent mode and a closed app are solved, the full length is not. |
 
-### A format job that needs a Mac
+### The format job is already solved, and it did not need a Mac
 
-The full take exists only as mp3 (`Niyyah/Resources/Audio/athan.mp3`, `athan_fajr.mp3`) and as the
-48 MB raw WAV under `Original Raw/`. The system sound facilities read Linear PCM, IMA4, uLaw and
-aLaw in `.caf`, `.aiff` or `.wav` -- not mp3. Producing a bundle-sized full-length file therefore
-means `afconvert` to mono IMA4 `.caf`, which is a macOS step and cannot be done from the Windows
-development machine. Roughly 3 MB at 22.05 kHz mono for a four-and-a-half minute take, against 48 MB
-uncompressed.
+The full take exists as mp3 (`Niyyah/Resources/Audio/athan.mp3`, `athan_fajr.mp3`) and as a 48 MB
+raw WAV under `Original Raw/`. The system sound facilities read Linear PCM, IMA4, uLaw and aLaw in
+`.caf`, `.aiff` or `.wav` -- not mp3. An earlier draft of this section said that meant `afconvert`
+on a Mac. It does not: ffmpeg writes the same IMA4-in-CAF container, and the conversion was verified
+on the Windows development machine.
+
+```
+ffmpeg -i "Original Raw/Azan Edited by Syed/Regular_Adhan_1_Original_Clean.wav"        -ar 22050 -ac 1 -c:a adpcm_ima_qt athan_full.caf
+```
+
+The result is **1.9 MB for the complete 2 minutes 48 seconds** -- `adpcm_ima_qt`, 22.05 kHz, mono,
+confirmed by ffprobe. Against the 1.6 MB the 18.2-second clip already occupies as a 44.1 kHz WAV,
+the whole adhan costs roughly 300 KB more. Bundle size is not the obstacle and never was.
+
+### Which leaves provenance as the obstacle
+
+Section 7 still reads **"Is the licensing question resolved? No. This is a human decision."** That
+is the reason the file above has not been added to the bundle, and it should stay the reason until
+section 4 is answered.
+
+The distinction matters more here than elsewhere in this document. Shipping an 18-second excerpt of
+a recording whose rights are unknown is a small exposure; shipping the complete work is a different
+size of claim entirely, and it is the kind of difference a rights holder notices. Going from a clip
+to the full recitation therefore does not just need the two device answers above -- it needs §4
+closed first, by a signed `docs/athan-recording-permission.md` or by a recording whose provenance is
+known from the start.
 
 ### What stays rejected
 

@@ -185,9 +185,11 @@ final class AdhanAlarmScheduler {
     /// to pray — a worse failure than the seven-second cut it replaces, because what repeats is
     /// scripture broken mid-phrase. The fix is not a shorter clip and not a different presentation;
     /// it is to hand this the complete recitation, so that any loop point falls after the adhan has
-    /// finished. That needs an `afconvert` to mono IMA4 `.caf` on a Mac, and it needs the two device
-    /// answers recorded in `docs/ATHAN-AUDIO-AUDIT.md` section 9: whether a file longer than thirty
-    /// seconds is accepted here, and whether the sound loops at all.
+    /// finished. The conversion is not the hard part — ffmpeg writes the whole 2:48 take as a 1.9 MB
+    /// IMA4 CAF, verified. What gates it is `docs/ATHAN-AUDIO-AUDIT.md` §4, the unresolved question
+    /// of who owns this recording: an 18-second excerpt of it is a small exposure and the complete
+    /// work is not. Section 9 of the same document holds the two device answers also needed —
+    /// whether a file longer than thirty seconds is accepted here, and whether the sound loops.
     @available(iOS 26.0, *)
     private static func configuration(
         for item: PlannedAdhanAlarm,
