@@ -125,6 +125,7 @@ final class AppModel {
         await rescheduleNotifications()
         await refreshLiveActivity()
         consumePendingCommand()
+        topUpAyahWidget()
     }
 
     /// Refresh derived state when the app returns to the foreground (times roll over, a travel
@@ -142,6 +143,21 @@ final class AppModel {
         }
         await rescheduleNotifications()
         await refreshLiveActivity()
+        topUpAyahWidget()
+    }
+
+    /// Keeps the hourly-ayah widget's cache stocked. Owned here because it is the app's job:
+    /// the widget extension never fetches anything. See `AyahWidgetContent`.
+    private let ayahWidget = AyahWidgetContent()
+
+    /// Tops up the ayah cache a few at a time.
+    ///
+    /// Not awaited by its callers. It is network work for a widget that may not even be
+    /// installed, and nothing on screen depends on it — making launch or foreground wait on a
+    /// remote service would be the wrong trade in an app whose whole point is that prayer
+    /// times are computed on the device.
+    func topUpAyahWidget() {
+        Task { await ayahWidget.topUp() }
     }
 
     func rescheduleNotifications() async {
