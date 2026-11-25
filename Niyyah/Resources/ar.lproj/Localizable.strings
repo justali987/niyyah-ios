@@ -429,3 +429,12 @@
 
 /* Family shelf and clip player: the athan arriving, or a clip tapped while it sounds. */
 "The call to prayer is sounding. The clip will be here when it finishes." = "الأذان يُرفع الآن، والمقطع بانتظارك بعد انتهائه.";
+
+/* The prayer-time alarm (iOS 26+). Loud on purpose, so the wording says so plainly. */
+"Prayer-time alarm" = "منبّه وقت الصلاة";
+"Alarms are turned off for Rahmah" = "المنبّهات مُعطّلة لتطبيق رحمة";
+"iOS needs permission before Rahmah can set a prayer-time alarm. You can allow it in Settings › Rahmah. Prayer notifications are unaffected." = "يحتاج iOS إلى إذن قبل أن يضبط رحمة منبّهًا لوقت الصلاة. يمكنك السماح به من الإعدادات › رحمة. لن تتأثر تنبيهات الصلاة.";
+
+/* More › Today footer, in its two states: alarm on, and alarm off. */
+"Live Activity only refreshes when you open Rahmah. A prayer-time alarm sounds the adhan even when your iPhone is locked or silenced, and holds until you stop it." = "لا يتحدّث النشاط المباشر إلا عند فتح رحمة. يُشغّل منبّه وقت الصلاة الأذان حتى لو كان الهاتف مقفلًا أو صامتًا، ويستمر حتى توقفه.";
+"Live Activity only refreshes when you open Rahmah. The full adhan plays while the app is open. Otherwise iOS plays a short clip through the notification and stops it when the banner goes — around seven seconds on an unlocked phone." = "لا يتحدّث النشاط المباشر إلا عند فتح رحمة. يُشغّل الأذان كاملًا ما دام التطبيق مفتوحًا. وفيما عدا ذلك يُشغّل iOS مقطعًا قصيرًا مع التنبيه ويقطعه عند اختفاء اللافتة — نحو سبع ثوانٍ على هاتف غير مقفل.";

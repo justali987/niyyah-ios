@@ -10,6 +10,9 @@ struct MoreView: View {
     @State private var showMethodSheet = false
     @State private var showFamilyGate = false
     @State private var showReport = false
+    /// Raised when the system refuses the alarm permission, so the switch flicking back off
+    /// is explained rather than looking like it failed to register the tap.
+    @State private var alarmPermissionDenied = false
 
     /// Read through one property rather than inline at each use, so the controls and the footer
     /// sentence that describes them cannot disagree about whether this build has an athan.
@@ -25,10 +28,57 @@ struct MoreView: View {
 
     /// The athan sentence is dropped when no athan is bundled, because it would be describing
     /// behaviour this build does not have.
+    ///
+    /// The middle case says the quiet part out loud. It used to promise only that "you'll hear a
+    /// short one through the notification", which left people to discover for themselves that
+    /// iOS cuts that clip off after a few seconds — and then to read it as Rahmah being broken.
+    /// Naming the limit, and naming the switch that escapes it, is the difference between a
+    /// constraint and a defect.
     private var todayFooter: LocalizedStringKey {
-        athanAudioAvailable
-            ? "Live Activity only refreshes when you open Rahmah. The full adhan plays while the app is open; otherwise you'll hear a short one through the notification."
-            : "Live Activity only refreshes when you open Rahmah."
+        guard athanAudioAvailable else {
+            return "Live Activity only refreshes when you open Rahmah."
+        }
+        if alarmSupported && model.settings.fullAdhanAlarmEnabled {
+            return "Live Activity only refreshes when you open Rahmah. A prayer-time alarm sounds the adhan even when your iPhone is locked or silenced, and holds until you stop it."
+        }
+        return "Live Activity only refreshes when you open Rahmah. The full adhan plays while the app is open. Otherwise iOS plays a short clip through the notification and stops it when the banner goes \u{2014} around seven seconds on an unlocked phone."
+    }
+
+    /// Whether this iPhone has `AlarmKit` at all. Below iOS 26 the alarm control is not shown,
+    /// rather than shown and refusing to work.
+    private var alarmSupported: Bool { AdhanAlarmScheduler.isSupported }
+
+    /// The alarm switch asks the system before it writes anything, in the same shape as the
+    /// master reminders switch in `NotificationSettingsView`.
+    ///
+    /// A plain `$settings.fullAdhanAlarmEnabled` would write `true` the instant it was touched and
+    /// leave the setter to write `false` back when the system refused — a switch that visibly turns
+    /// itself off again. Through a binding the preference only ever holds a state permission has
+    /// actually been granted for.
+    private var alarmBinding: Binding<Bool> {
+        Binding(
+            get: { model.settings.fullAdhanAlarmEnabled },
+            set: { on in Task { await setAlarmEnabled(on) } }
+        )
+    }
+
+    /// Switching *off* must never prompt, or someone who declined could never reach the control
+    /// again. Only switching on asks.
+    ///
+    /// Permission is settled before the preference is written, and that order matters: writing it
+    /// bumps `settings.revision`, which is what `MainTabView` watches to re-plan notifications. Ask
+    /// first and the reschedule it triggers is the first one able to register alarms at all; write
+    /// first and that reschedule runs while permission is still undetermined, registering nothing
+    /// and leaving the feature switched on but silent until something else happened to re-plan.
+    private func setAlarmEnabled(_ on: Bool) async {
+        guard on else {
+            model.settings.fullAdhanAlarmEnabled = false
+            return
+        }
+        let state = await model.notifications.requestAdhanAlarmAuthorization()
+        let granted = state == .authorized
+        model.settings.fullAdhanAlarmEnabled = granted
+        alarmPermissionDenied = !granted
     }
 
     var body: some View {
@@ -80,6 +130,15 @@ struct MoreView: View {
                                 Label("Play during Prayer Focus", systemImage: "moon.circle")
                             }
                             .padding(.leading, Spacing.md)
+                            // Gated on iOS 26, where `AlarmKit` exists. This is the only control
+                            // in the app that deliberately overrides silent mode and Focus, so it
+                            // sits behind the adhan switch it belongs to and starts off.
+                            if alarmSupported {
+                                Toggle(isOn: alarmBinding) {
+                                    Label("Prayer-time alarm", systemImage: "alarm")
+                                }
+                                .padding(.leading, Spacing.md)
+                            }
                         }
                     }
                     // Was its own section seven rows further down, which made the one always-available
@@ -215,6 +274,11 @@ struct MoreView: View {
             .navigationTitle("More")
             .scrollContentBackground(.hidden)
             .background(NiyyahColor.canvas.ignoresSafeArea())
+            .alert("Alarms are turned off for Rahmah", isPresented: $alarmPermissionDenied) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("iOS needs permission before Rahmah can set a prayer-time alarm. You can allow it in Settings \u{203A} Rahmah. Prayer notifications are unaffected.")
+            }
             .confirmationDialog("Delete all prayer logs?", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
                 Button("Delete history", role: .destructive) {
                     model.journal?.deleteAllLogs()

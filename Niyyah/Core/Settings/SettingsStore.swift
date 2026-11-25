@@ -35,6 +35,7 @@ final class SettingsStore {
     var adhkarWidgetEnabled: Bool { didSet { commit() } }
     var hadithOfDayEnabled: Bool { didSet { commit() } }
     var playAthanDuringFocus: Bool { didSet { commit() } }
+    var fullAdhanAlarmEnabled: Bool { didSet { commit() } }
     /// The Family section's parent-controlled settings (see `FamilyPreferences`). Disabled by
     /// default: the section is invisible until a parent turns it on from More.
     var familyPreferences: FamilyPreferences { didSet { commit() } }
@@ -88,6 +89,7 @@ final class SettingsStore {
         adhkarWidgetEnabled = loaded.adhkarWidgetEnabled
         hadithOfDayEnabled = loaded.hadithOfDayEnabled
         playAthanDuringFocus = loaded.playAthanDuringFocus
+        fullAdhanAlarmEnabled = loaded.fullAdhanAlarmEnabled
         familyPreferences = loaded.family
         quranPreferences = loaded.quran
         prayerIntelligencePreferences = loaded.prayerIntelligence
@@ -191,6 +193,7 @@ final class SettingsStore {
             adhkarWidgetEnabled: adhkarWidgetEnabled,
             hadithOfDayEnabled: hadithOfDayEnabled,
             playAthanDuringFocus: playAthanDuringFocus,
+            fullAdhanAlarmEnabled: fullAdhanAlarmEnabled,
             family: familyPreferences,
             quran: quranPreferences,
             prayerIntelligence: prayerIntelligencePreferences

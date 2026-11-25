@@ -148,7 +148,8 @@ final class AppModel {
         await notifications.reschedule(
             context: settings.context,
             athanEnabled: settings.athanEnabled,
-            athanVoice: settings.athanVoice
+            athanVoice: settings.athanVoice,
+            fullAdhanAlarmEnabled: settings.fullAdhanAlarmEnabled
         )
     }
 
