@@ -43,6 +43,10 @@ enum AthanAudio {
         voice.notificationNames(for: prayer)
     }
 
+    static func alarmNames(for prayer: Prayer, voice: AthanVoice = .default) -> [String] {
+        voice.alarmNames(for: prayer)
+    }
+
     /// Every format `AVAudioPlayer` plays natively on iOS 17, so a licensed recording can be dropped
     /// in as whatever it arrives as, without conversion.
     static let playbackExtensions = ["mp3", "m4a", "wav", "aac", "flac", "caf"]
@@ -51,6 +55,12 @@ enum AthanAudio {
     /// error, it just silently plays the default chime instead, which is how the notification athan
     /// came to be missing in the first place.
     static let notificationExtensions = ["wav", "caf", "aiff"]
+
+    /// What `AlarmKit`'s `AlertSound.named(_:)` accepts. The same container list as the notification
+    /// one, with `caf` first because that is what the full-length takes actually ship as: IMA4 is
+    /// four-to-one against linear PCM, which is the difference between 3.9 MB and 14.8 MB for the
+    /// regular adhan, and the only way the whole recitation is worth bundling twice.
+    static let alarmExtensions = ["caf", "wav", "aiff"]
 
     /// What is present.
     struct Availability: Equatable {
@@ -74,6 +84,12 @@ enum AthanAudio {
     /// Asks the question across **every** voice, not only the default one, and considers the
     /// Fajr-specific names as well as the general ones: a build carrying only a Fajr recording, or
     /// only a non-default reciter, still has an athan to offer, so the controls should still appear.
+    ///
+    /// The alarm pair is deliberately **not** part of this. The alarm is an addition to the
+    /// notification path rather than an alternative to it — the toggle that turns it on lives inside
+    /// the athan section and is reached only once `hasAny` is true — so a third flag here would have
+    /// no consumer and would invite someone to wire the athan controls to a file the notification
+    /// facility cannot read.
     static func availability(
         voices: [AthanVoice] = AthanVoice.allCases,
         resourceExists: (String, String) -> Bool
@@ -138,10 +154,33 @@ enum AthanAudio {
 
     /// The filename `UNNotificationSound` needs for a prayer, or `nil` when nothing is bundled.
     static func notificationSoundFilename(for prayer: Prayer, voice: AthanVoice = .default) -> String? {
-        voice.notificationNames(for: prayer)
+        filename(from: voice.notificationNames(for: prayer), extensions: notificationExtensions)
+    }
+
+    /// The filename `AlarmKit` needs for a prayer, or `nil` when the full-length take is not bundled.
+    ///
+    /// **There is deliberately no fallback to the notification clip.** It would compile, it would
+    /// find a file, and it would be the wrong answer. An alarm holds until a person stops it and
+    /// sounds its audio while it holds, so handing it the 18.2-second clip means the opening of the
+    /// adhan repeating at whoever is being called to pray. `AGENTS.md` (Athan playback) rules that
+    /// out in so many words, and it is right to: a fragment of the call to prayer on a loop is a
+    /// worse outcome than the short clip it was meant to improve on, because what repeats is
+    /// scripture broken mid-phrase.
+    ///
+    /// Returning `nil` instead costs nothing. `AdhanAlarmScheduler.replaceAll` skips a prayer it has
+    /// no sound for, reports it as not accepted, and `NotificationScheduler` leaves that prayer's
+    /// ordinary notification in place with its own chime. The failure mode is today's behaviour, not
+    /// silence and not a loop.
+    static func alarmSoundFilename(for prayer: Prayer, voice: AthanVoice = .default) -> String? {
+        filename(from: voice.alarmNames(for: prayer), extensions: alarmExtensions)
+    }
+
+    /// First `name.ext` that exists in the bundle, trying each name against every extension.
+    private static func filename(from names: [String], extensions: [String]) -> String? {
+        names
             .lazy
             .compactMap { name in
-                notificationExtensions
+                extensions
                     .lazy
                     .compactMap { ext -> String? in
                         Bundle.main.url(forResource: name, withExtension: ext) == nil

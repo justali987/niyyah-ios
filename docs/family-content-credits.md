@@ -33,6 +33,8 @@ private.
 | `athan_fajr.mp3` | Fajr adhan, processed (mosque ambience) | As delivered — MP3 320 kbps, 3m14s |
 | `athan_notification.wav` | Regular adhan, original clean | Trimmed to 18.2s — the clip's own second natural pause — with a 0.3s fade across the silence after it; mono 44.1 kHz 16-bit linear PCM |
 | `athan_notification_fajr.wav` | Fajr adhan, original clean | Same treatment |
+| `athan_alarm.caf` | Regular adhan, processed (mosque ambience) | Whole take, uncut — 2m48s. Downmixed to mono and encoded IMA4 at 44.1 kHz; 3.9 MB |
+| `athan_alarm_fajr.caf` | Fajr adhan, processed (mosque ambience) | Same treatment — 3m14s, 4.5 MB |
 
 The notification clips are cut from the **clean** versions rather than the processed ones: a cut
 through a 2–3 second reverb tail sounds truncated, and a notification has to read clearly at low
@@ -48,6 +50,32 @@ silence to within a single bit. `athan_notification_fajr.wav` is a second copy o
 adhan, so the notification at Fajr does *not* contain *aṣ-ṣalātu khayrun min an-nawm*. The
 in-app `athan_fajr.mp3` is a genuinely different recitation; only the notification clip is a
 duplicate. A real Fajr notification cut is still needed.
+
+### The alarm pair, and why the same recitation ships twice
+
+Added 25 November 2026, for the AlarmKit prayer-time alarm. The alarm facility does not read mp3, so
+the takes already bundled as `athan.mp3` and `athan_fajr.mp3` cannot be reused as they are. These
+are the same two processed masters, converted rather than re-edited:
+
+```
+ffmpeg -i "proccessed azan.wav" -ar 44100 -ac 1 -c:a adpcm_ima_qt athan_alarm.caf
+```
+
+Converted from the delivered 24-bit WAV masters, not from the bundled mp3s, so nothing is transcoded
+twice. Mono and IMA4 because the pair is bundled *in addition to* the mp3s: 8.4 MB for both, against
+roughly 32 MB had they been linear PCM.
+
+**Nothing is cut.** That is the point of them rather than an accident of conversion. An alarm holds
+until a person stops it and sounds its audio while it holds, so a clip here would repeat; the whole
+recitation means any repeat falls after the adhan has finished. The requirement is recorded in
+`AGENTS.md` under Athan playback, and `NiyyahTests/AlarmSoundAssetTests.swift` fails if either file
+is ever replaced with something clip-length.
+
+**These two are genuinely different recordings**, unlike the notification pair above — the first
+twenty seconds and the 60–90 second window both differ, and the lengths differ by 25 seconds. So the
+*alarm* at Fajr does carry *aṣ-ṣalātu khayrun min an-nawm*. The missing Fajr notification cut is
+still missing, and still wanted for the iOS 17–25 path, but it is no longer the only way anyone
+hears Fajr.
 
 The masters (all eight delivered files, raw and processed) are **not** in this repository. They are
 roughly 230 MB and belong in the owner's own archive, not in git history.

@@ -34,12 +34,18 @@ struct MoreView: View {
     /// iOS cuts that clip off after a few seconds — and then to read it as Rahmah being broken.
     /// Naming the limit, and naming the switch that escapes it, is the difference between a
     /// constraint and a defect.
+    ///
+    /// The alarm case no longer mentions holding until you stop it. That is still what an alarm
+    /// does, but it was the wrong thing to lead with: it describes the mechanism rather than what a
+    /// person gets, and it reads like a warning about being nagged. What they get is the adhan in
+    /// full, which is the promise this sentence should make — and the one `AGENTS.md` (Athan
+    /// playback) holds the app to.
     private var todayFooter: LocalizedStringKey {
         guard athanAudioAvailable else {
             return "Live Activity only refreshes when you open Rahmah."
         }
         if alarmSupported && model.settings.fullAdhanAlarmEnabled {
-            return "Live Activity only refreshes when you open Rahmah. A prayer-time alarm sounds the adhan even when your iPhone is locked or silenced, and holds until you stop it."
+            return "Live Activity only refreshes when you open Rahmah. The full adhan plays at every prayer time, whether your iPhone is locked, silenced or asleep, and whether or not Rahmah is open."
         }
         return "Live Activity only refreshes when you open Rahmah. The full adhan plays while the app is open. Otherwise iOS plays a short clip through the notification and stops it when the banner goes \u{2014} around seven seconds on an unlocked phone."
     }

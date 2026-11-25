@@ -119,12 +119,13 @@ final class AdhanAlarmScheduler {
 
             var accepted: Set<String> = []
             for item in planned {
-                // The same bundled clip the notification uses, resolved through `AthanAudio` so the
-                // Fajr recitation and the nothing-is-bundled case are handled in one place. No
-                // sound means no alarm: an alarm ringing with the default chime would only be a
-                // louder version of the wrong thing.
+                // The full recitation, not the notification clip. `AthanAudio.alarmSoundFilename`
+                // has no fallback to the clip on purpose — see the reasoning there. No sound means
+                // no alarm, and this prayer keeps its ordinary notification: an alarm ringing with
+                // the default chime would only be a louder version of the wrong thing, and one
+                // looping an 18-second fragment would be worse than either.
                 guard
-                    let sound = AthanAudio.notificationSoundFilename(for: item.prayer, voice: voice)
+                    let sound = AthanAudio.alarmSoundFilename(for: item.prayer, voice: voice)
                 else { continue }
                 do {
                     _ = try await AlarmManager.shared.schedule(
@@ -171,25 +172,21 @@ final class AdhanAlarmScheduler {
     /// dismiss alarms and fail to alert"*. A prayer time is an instant rather than a countdown, so
     /// the presentation Rahmah needs is also the one carrying no such obligation.
     ///
-    /// **On the sound.** This hands `AlertSound.named` the 18.2-second notification clip, not the
-    /// full recitation, because the full take is an mp3 and the system sound facility does not read
-    /// mp3. Apple documents no length limit for `AlertSound.named(_:)` — unlike `UNNotificationSound`,
-    /// which states *"less than 30 seconds"* outright — but neither does it promise the absence of
-    /// one. So the claim this build makes is the modest one: the clip is heard through an alert that
-    /// holds, rather than being cut off when a banner retracts.
+    /// **On the sound.** This hands `AlertSound.named` the complete recitation — `athan_alarm.caf`,
+    /// or `athan_alarm_fajr.caf` at Fajr — and not the 18.2-second notification clip. The
+    /// requirement in `AGENTS.md` (Athan playback) is that the athan plays in full, once, whatever
+    /// state the phone is in, and the shape of AlarmKit makes those three one decision rather than
+    /// three. An alarm holds until a person taps Stop and sounds its audio while it holds, the way a
+    /// Clock alarm does. Give it a fragment and the fragment repeats; give it the whole adhan and
+    /// any repeat falls after the recitation has already finished, which is the same thing as being
+    /// heard once.
     ///
-    /// **The standing requirement is in full and once.** `AGENTS.md`, Athan playback: the recitation
-    /// reaches its own ending, is not looped, and does so whatever state the phone is in. An alarm
-    /// holds until someone taps Stop, and a Clock alarm loops its sound while it holds. If AlarmKit
-    /// does the same, this configuration repeats the opening of the adhan at the person being called
-    /// to pray — a worse failure than the seven-second cut it replaces, because what repeats is
-    /// scripture broken mid-phrase. The fix is not a shorter clip and not a different presentation;
-    /// it is to hand this the complete recitation, so that any loop point falls after the adhan has
-    /// finished. The conversion is not the hard part — ffmpeg writes the whole 2:48 take as a 1.9 MB
-    /// IMA4 CAF, verified. What gates it is `docs/ATHAN-AUDIO-AUDIT.md` §4, the unresolved question
-    /// of who owns this recording: an 18-second excerpt of it is a small exposure and the complete
-    /// work is not. Section 9 of the same document holds the two device answers also needed —
-    /// whether a file longer than thirty seconds is accepted here, and whether the sound loops.
+    /// So the length is not a limitation worked around here — it is the mechanism. The remaining
+    /// unknown is narrower than it was: Apple documents no length limit for `AlertSound.named(_:)`,
+    /// unlike `UNNotificationSound` with its *"less than 30 seconds"*, but documents no absence of
+    /// one either. If an undocumented cap does exist, `schedule` throws, `replaceAll` reports the
+    /// prayer as not accepted, and it keeps its ordinary notification — the same degradation as a
+    /// missing file. `docs/ATHAN-AUDIO-AUDIT.md` section 9 records what to check on a device.
     @available(iOS 26.0, *)
     private static func configuration(
         for item: PlannedAdhanAlarm,

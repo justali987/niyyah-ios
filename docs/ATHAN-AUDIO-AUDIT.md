@@ -168,8 +168,25 @@ graceful-degradation path verified yet.
 |---|---|
 | Does the app still build and run with both audio files absent? | Yes — both consumers guard for it, and now so does the UI |
 | Would a user see a control that does nothing? | No — gated, with tests |
-| Is the athan credited anywhere in-app? | **No** — and it must not be until its source is known |
-| Is the licensing question resolved? | **No. This is a human decision** (§4) |
+| Is the athan credited anywhere in-app? | Yes — the reciter is named beside the control that plays him (`AthanVoice.reciterName`) |
+| Is the licensing question resolved? | **Yes, as of 2 November 2026.** See the correction below |
+
+### Correction, 25 November 2026 — §4 was answered three weeks ago
+
+The two rows above read **No** for most of this document's life, and sections 3 and 4 are written on
+that footing. They are out of date, and the staleness was doing real harm: it was the stated reason
+for not bundling the full recitation, twenty-three days after the question had been settled.
+
+The adhan was **commissioned**, and the rights were **assigned in writing** — Voice Recording Rights
+Assignment and Consent Agreement, signed by both parties 2 November 2026, fee paid, rights assigning
+on payment. Worldwide, exclusive, perpetual, irrevocable, royalty-free, transferable, sublicensable.
+Moral rights waived, including objection to edits, which is what permits the trimmed clips. The
+reciter is Sayed Walid Rahimi, commissioned via Upwork job #1027185225.
+
+The record is `docs/family-content-credits.md`, and `AthanVoice` has carried the same statement in a
+doc comment since the voice picker was built. Read that file, not sections 3 and 4 of this one, for
+the rights position. Those sections are kept because they are the audit that caused the commission;
+they describe a problem that has since been solved, not a problem that exists.
 
 ---
 
@@ -276,12 +293,15 @@ So the device test has two questions, not one, and the second now matters more t
 
 ### The resolution each answer implies
 
-| Longer file accepted | Loops | What to do |
+| Longer file accepted | Loops | What it means |
 |---|---|---|
-| Yes | Yes | **Ship the full recitation as the alarm sound.** The loop point falls after the adhan has finished, so in practice it is heard once, whole. The requirement is met. |
-| Yes | No | Ship the full recitation. Met, and more cleanly. |
+| Yes | Yes | The loop point falls after the adhan has finished, so it is heard once, whole. The requirement is met. |
+| Yes | No | Met, and more cleanly. |
 | No | Yes | **Blocked.** A 30-second ceiling plus a loop cannot produce (1) and (2) together. Say so; do not reach for background audio. |
 | No | No | Partial: silent mode and a closed app are solved, the full length is not. |
+
+The top two rows are the ones the build now aims at, and the file it carries is the whole recitation
+either way.
 
 ### The format job is already solved, and it did not need a Mac
 
@@ -299,18 +319,44 @@ The result is **1.9 MB for the complete 2 minutes 48 seconds** -- `adpcm_ima_qt`
 confirmed by ffprobe. Against the 1.6 MB the 18.2-second clip already occupies as a 44.1 kHz WAV,
 the whole adhan costs roughly 300 KB more. Bundle size is not the obstacle and never was.
 
-### Which leaves provenance as the obstacle
+### Done, on 25 November 2026
 
-Section 7 still reads **"Is the licensing question resolved? No. This is a human decision."** That
-is the reason the file above has not been added to the bundle, and it should stay the reason until
-section 4 is answered.
+Both files are bundled and the alarm sounds them:
 
-The distinction matters more here than elsewhere in this document. Shipping an 18-second excerpt of
-a recording whose rights are unknown is a small exposure; shipping the complete work is a different
-size of claim entirely, and it is the kind of difference a rights holder notices. Going from a clip
-to the full recitation therefore does not just need the two device answers above -- it needs §4
-closed first, by a signed `docs/athan-recording-permission.md` or by a recording whose provenance is
-known from the start.
+| File | Length | Size |
+|---|---|---|
+| `athan_alarm.caf` | 2m48s | 3.9 MB |
+| `athan_alarm_fajr.caf` | 3m14s | 4.5 MB |
+
+Converted from the delivered 24-bit WAV masters rather than from the bundled mp3s, so nothing is
+transcoded twice. Mono IMA4 at 44.1 kHz, which is why both fit in 8.4 MB where linear PCM would have
+cost roughly 32 MB. `AthanAudio.alarmSoundFilename` resolves them and **has no fallback to the
+notification clip**, deliberately: a prayer with no full-length sound gets no alarm and keeps its
+ordinary notification, because today's seven-second cut is a better outcome than a fragment on a
+loop.
+
+I had recorded provenance as the blocker here, on the strength of section 7's "No. This is a human
+decision." That was wrong and the correction is above — the rights were assigned on 2 November. The
+owner's answer when asked was simply *"the athan was already given before, just use it."*
+
+**A side-effect worth naming.** The Fajr *notification* clip is a known byte-identical copy of the
+regular one, so for its whole life the notification at Fajr has not contained *aṣ-ṣalātu khayrun min
+an-nawm*. The two full takes are genuinely different recordings — verified by comparing the first
+twenty seconds and the 60-90 second window, and they differ in length by 25 seconds — so the Fajr
+**alarm** does carry it. On iOS 26 and later, Fajr finally sounds like Fajr. The missing Fajr
+notification cut is still wanted for older devices.
+
+### What is left to find out
+
+Only the device behaviour, and the stakes are now lower than they were. If an undocumented length
+cap exists in `AlertSound.named(_:)`, `schedule` throws, `replaceAll` reports that prayer as not
+accepted, and it keeps its notification -- the same degradation as a missing file, and no worse than
+the build before this one. What to check:
+
+- Does the alarm accept a 2m48s sound at all?
+- Does it play the recitation through, or loop it? Either satisfies the requirement now that the
+  file is the whole adhan, but which one it does should be written down here.
+- Does the alert's Stop button cut the audio immediately?
 
 ### What stays rejected
 
