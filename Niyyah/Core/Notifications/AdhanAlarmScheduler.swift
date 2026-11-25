@@ -176,9 +176,18 @@ final class AdhanAlarmScheduler {
     /// mp3. Apple documents no length limit for `AlertSound.named(_:)` — unlike `UNNotificationSound`,
     /// which states *"less than 30 seconds"* outright — but neither does it promise the absence of
     /// one. So the claim this build makes is the modest one: the clip is heard through an alert that
-    /// holds until someone stops it, rather than being cut off when a banner retracts. Whether a
-    /// longer file is also accepted is a device question, and answering it is what would let a
-    /// full-length CAF replace this.
+    /// holds, rather than being cut off when a banner retracts.
+    ///
+    /// **The standing requirement is in full and once.** `AGENTS.md`, Athan playback: the recitation
+    /// reaches its own ending, is not looped, and does so whatever state the phone is in. An alarm
+    /// holds until someone taps Stop, and a Clock alarm loops its sound while it holds. If AlarmKit
+    /// does the same, this configuration repeats the opening of the adhan at the person being called
+    /// to pray — a worse failure than the seven-second cut it replaces, because what repeats is
+    /// scripture broken mid-phrase. The fix is not a shorter clip and not a different presentation;
+    /// it is to hand this the complete recitation, so that any loop point falls after the adhan has
+    /// finished. That needs an `afconvert` to mono IMA4 `.caf` on a Mac, and it needs the two device
+    /// answers recorded in `docs/ATHAN-AUDIO-AUDIT.md` section 9: whether a file longer than thirty
+    /// seconds is accepted here, and whether the sound loops at all.
     @available(iOS 26.0, *)
     private static func configuration(
         for item: PlannedAdhanAlarm,

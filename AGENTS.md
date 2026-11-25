@@ -25,6 +25,16 @@ These rules apply to every AI agent and automated tool working in this repositor
 - Preserve data provenance. Keep these categories distinct: provider facts, Rahmah-composed or inferred information, community submissions, and verified facts.
 - Verified requires recorded human evidence: who verified it, how, and when. Agents and provider imports must never mark a community submission verified. A submission stays unverified until that evidence exists.
 
+## Athan playback
+
+Set by the owner on 25 November 2026, after hearing the athan stop after about seven seconds on a device while an established adhan app played it whole.
+
+- **The athan plays in full, once, beginning to end.** When a prayer time arrives the recitation runs to its own ending. It is not faded out, not cut at a time limit, and not stopped by whatever the system decides to do with a banner or an alert.
+- **It is not looped.** Repeating the call to prayer, or repeating a fragment of it, is not an acceptable way to make it last longer. Where an alerting facility sounds its audio on a loop, the file handed to that facility must be the complete recitation, so that the loop point falls after the recitation has already finished.
+- **The state of the phone does not change any of this.** Locked or unlocked, silent switch on or off, Do Not Disturb or a Focus engaged, app in the foreground, backgrounded or not running at all — the athan sounds, and sounds in full.
+- Shortening the clip is not a fix for a delivery problem. Neither is chaining several sounds together to approximate one. Only the person's own athan setting and their choice of voice may change what is played.
+- This requirement does not authorize background audio (`UIBackgroundModes: audio` held open with silence). That stays rejected on battery and on App Store guideline 2.5.4 — see `docs/ATHAN-AUDIO-AUDIT.md`. Where iOS genuinely cannot deliver the above, report that it cannot and leave it undelivered rather than reaching for a mode that risks the submission.
+
 ## Location
 
 - Physical nearby search and its permission flow must never mutate Home, the manual city, travel state or the prayer-calculation location.

@@ -175,6 +175,11 @@ graceful-degradation path verified yet.
 
 ## 8. The full-athan question, and why v1 ships a short clip
 
+> **Superseded on 25 November 2026 by section 9.** What follows is accurate as the
+> record of a decision taken on 4 and 13 November, and the constraints it describes still
+> hold. The conclusion does not: AlarmKit is no longer a v1.1 deferral, and "keeps sounding
+> until dismissed" is no longer the goal. Read section 9 first.
+
 Raised on 4 November 2026: other athan apps play the full adhan without the app being open. If they
 can, why can't Rahmah?
 
@@ -229,3 +234,74 @@ real feature work, outside the v1 scope freeze, days before a first submission.
 
 It makes a clear v1.1 headline: the athan sounds through silent mode and keeps going until you stop
 it.
+
+---
+
+## 9. The requirement, as the owner stated it on 25 November 2026
+
+> *"I want the athan to be continuously played but not looped. Instead of the position of the
+> phone, standby or silent, app open or app closed, the athan should always play when its time for
+> the athan to play."*
+
+Recorded as a rule in `AGENTS.md` under **Athan playback**. Three things it asks for, and they are
+not the same thing:
+
+1. **In full.** The recitation reaches its own ending rather than being cut at a time limit.
+2. **Once.** Not looped. A fragment of the call to prayer repeating is explicitly not the answer --
+   it is a worse outcome than a short clip, not a better one.
+3. **Regardless of device state.** Locked, silent, Focus on, app closed. No exceptions.
+
+### What (1) and (3) cost, and what (2) now rules out
+
+Section 8 established that no notification sound delivers (1) or (3): the documented cap is *"less
+than 30 seconds"*, and a banner retracting on an unlocked phone stops the sound wherever it has got
+to. That is settled and unchanged.
+
+AlarmKit, built on branch `claude/full-adhan-alarm` (commit `0102827`), delivers (3). Apple's own
+words are that an alarm *"overrides both a device's focus and silent mode, if necessary"*, and the
+system schedules it, so it fires with the app not running.
+
+Requirement (2) is what is newly at risk, and it points straight at the open question rather than
+away from it. An AlarmKit alarm presents like a Clock alarm and holds until someone taps Stop. If it
+sounds its audio on a **loop** while it holds -- which is what a Clock alarm does -- then the build
+currently in CI hands it the 18.2-second clip and a person hears the opening of the adhan over and
+over. That satisfies (3) while violating (2) more offensively than today's behaviour does, because
+what repeats is scripture cut mid-phrase.
+
+So the device test has two questions, not one, and the second now matters more than the first:
+
+- **Does `AlertSound.named(_:)` accept a file longer than 30 seconds?** Apple documents no limit
+  here, unlike `UNNotificationSound`, but documents no absence of one either.
+- **Does the alarm loop its sound while the alert holds?**
+
+### The resolution each answer implies
+
+| Longer file accepted | Loops | What to do |
+|---|---|---|
+| Yes | Yes | **Ship the full recitation as the alarm sound.** The loop point falls after the adhan has finished, so in practice it is heard once, whole. The requirement is met. |
+| Yes | No | Ship the full recitation. Met, and more cleanly. |
+| No | Yes | **Blocked.** A 30-second ceiling plus a loop cannot produce (1) and (2) together. Say so; do not reach for background audio. |
+| No | No | Partial: silent mode and a closed app are solved, the full length is not. |
+
+### A format job that needs a Mac
+
+The full take exists only as mp3 (`Niyyah/Resources/Audio/athan.mp3`, `athan_fajr.mp3`) and as the
+48 MB raw WAV under `Original Raw/`. The system sound facilities read Linear PCM, IMA4, uLaw and
+aLaw in `.caf`, `.aiff` or `.wav` -- not mp3. Producing a bundle-sized full-length file therefore
+means `afconvert` to mono IMA4 `.caf`, which is a macOS step and cannot be done from the Windows
+development machine. Roughly 3 MB at 22.05 kHz mono for a four-and-a-half minute take, against 48 MB
+uncompressed.
+
+### What stays rejected
+
+Background audio is unchanged from section 8: a battery cost incompatible with the app's whole
+proposition, and App Store guideline 2.5.4 exposure on a first submission. This requirement does not
+reopen it. Chained notifications are likewise still out -- audible gaps between segments are a loop
+by another name.
+
+### iOS 17 to 25
+
+AlarmKit is iOS 26 and later. On an older iPhone the notification path is all there is, so (1) and
+(3) are not deliverable there and the clip behaves as section 8 describes. The toggle in More is
+hidden rather than shown-and-broken on those devices. This is a gap in the requirement, stated
+rather than papered over.
