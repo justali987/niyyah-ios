@@ -251,6 +251,31 @@ private struct SurahPage: View {
                         Text(detail.englishNameTranslation)
                             .font(NiyyahFont.callout)
                             .foregroundStyle(NiyyahColor.textSecondary)
+
+                        // The Basmala belongs here, above the first ayah, the way a mushaf prints
+                        // it — not inside ayah 1, which is where the Uthmani edition puts it and
+                        // where this reader used to show it. `showsBasmala` is false for Al-Fatiha,
+                        // where it is already ayah 1, and for At-Tawbah, which does not open with
+                        // it. See `Basmala`.
+                        //
+                        // Spelled and rendered in the script actually shown, from
+                        // `detail.scriptShown` rather than `prefs.script`, so both the orthography
+                        // and the face match the ayahs beneath it — including when IndoPak was asked
+                        // for and its source was unreachable. At the same size as an ayah, because
+                        // it is scripture being read rather than a heading.
+                        if detail.showsBasmala {
+                            Text(detail.scriptShown.basmala)
+                                .font(QuranFont.arabic(
+                                    detail.scriptShown,
+                                    size: QuranPreferences.arabicSize(for: scale)
+                                ))
+                                .foregroundStyle(NiyyahColor.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .environment(\.layoutDirection, .rightToLeft)
+                                .padding(.top, Spacing.sm)
+                                .accessibilityLabel("Bismillah ir-Rahman ir-Raheem")
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)

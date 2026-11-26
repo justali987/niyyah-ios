@@ -82,7 +82,14 @@ final class AyahWidgetContent {
             translation.numberInSurah == reference.ayah
         else { return nil }
 
-        let text = QuranService.cleaned(arabic.text)
+        // Al-Ikhlas 1 and every other ayah 1 come back with the Basmala prepended, while the
+        // English edition beside them does not carry it. Left in, the Lock Screen would show two
+        // lines of Arabic against a translation of one of them.
+        let text = Basmala.stripped(
+            from: QuranService.cleaned(arabic.text),
+            surah: reference.surah,
+            ayah: reference.ayah
+        )
         guard !text.isEmpty, !translation.text.isEmpty else { return nil }
 
         return CachedAyah(

@@ -29,16 +29,27 @@ enum QuranScript: String, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    /// The Basmala in this script, shown in the display sheet so the two can be compared side by side
-    /// before committing to one. Hard-coded rather than fetched so the sheet is instant and works
-    /// offline — it is the one verse every reader already knows by heart, so a rendering slip would
-    /// be obvious rather than subtle.
-    var sampleLine: String {
+    /// The Basmala as *this edition* spells it.
+    ///
+    /// Used in two places that must agree: the opening line the reader prints above the first ayah,
+    /// and the display sheet's side-by-side comparison. Hard-coded rather than fetched so the sheet
+    /// is instant and works offline — it is the one verse every reader already knows by heart, so a
+    /// rendering slip would be obvious rather than subtle.
+    ///
+    /// This used to spell the Arabic out here, which left three spellings of the Basmala in the
+    /// codebase: this one, the IndoPak edition's, and the exact prefix the Uthmani edition prepends
+    /// to ayah 1. The first and third differed — a tatweel-plus-dagger alef against a bare dagger
+    /// alef — so the sheet was comparing a spelling the reader never actually rendered. Deferring to
+    /// `Basmala` leaves one per script.
+    var basmala: String {
         switch self {
-        case .uthmani: "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"
-        case .indopak: "بِسۡمِ اللهِ الرَّحۡمٰنِ الرَّحِيۡمِ"
+        case .uthmani: Basmala.uthmani
+        case .indopak: Basmala.indopak
         }
     }
+
+    /// What the display sheet compares. The Basmala, because everyone knows it.
+    var sampleLine: String { basmala }
 }
 
 /// How the Quran reader presents itself. Reading preferences, not content preferences — nothing here

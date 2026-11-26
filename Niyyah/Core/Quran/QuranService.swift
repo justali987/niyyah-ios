@@ -96,9 +96,17 @@ actor QuranService {
         }
 
         let ayahs = (0..<arabic.ayahs.count).map { i -> AyahDisplay in
-            AyahDisplay(
-                id: arabic.ayahs[i].numberInSurah,
-                arabic: Self.cleaned(arabic.ayahs[i].text),
+            let number = arabic.ayahs[i].numberInSurah
+            return AyahDisplay(
+                id: number,
+                // This edition prepends the Basmala to the text of ayah 1 rather than carrying it
+                // separately, so without this the first ayah of 112 surahs is not the first ayah.
+                // The reader prints it above the list instead, from `SurahDetail.showsBasmala`.
+                arabic: Basmala.stripped(
+                    from: Self.cleaned(arabic.ayahs[i].text),
+                    surah: arabic.number,
+                    ayah: number
+                ),
                 translation: translation.ayahs[i].text,
                 audioURL: audio.ayahs[i].audio.flatMap(URL.init(string:))
             )
