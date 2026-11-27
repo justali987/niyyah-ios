@@ -128,10 +128,9 @@ final class AdhanAlarmScheduler {
                     let sound = AthanAudio.alarmSoundFilename(for: item.prayer, voice: voice)
                 else { continue }
                 do {
-                    _ = try await AlarmManager.shared.schedule(
-                        id: item.id,
-                        configuration: Self.configuration(for: item, soundName: sound)
-                    )
+                    // The configuration is built and handed over inside `Self.schedule`, off the
+                    // main actor. See there for why it cannot happen here.
+                    try await Self.schedule(item, soundName: sound)
                     accepted.insert(item.key)
                 } catch {
                     // Per-alarm, so one rejected prayer does not cost the rest of the day.
@@ -164,6 +163,31 @@ final class AdhanAlarmScheduler {
         }
     }
 
+    /// Builds the configuration and hands it to `AlarmKit`, both in the same nonisolated context.
+    ///
+    /// **Why this is a function of its own, and why it is `nonisolated`.** `AlarmConfiguration` is
+    /// not `Sendable`, and this class is `@MainActor`, which makes its statics main-actor isolated
+    /// unless they say otherwise. So building the configuration in main-actor code and then passing
+    /// it to `AlarmManager.schedule`, which is `nonisolated async`, sends a non-`Sendable` value
+    /// across an isolation boundary. Under Swift 6 that is not a warning:
+    ///
+    /// > sending value of non-Sendable type `AlarmManager.AlarmConfiguration<AdhanAlarmMetadata>`
+    /// > risks causing data races
+    ///
+    /// Build it and consume it on the same side of the boundary and nothing crosses. What does cross
+    /// is a `PlannedAdhanAlarm` and a `String`, both `Sendable`. This is the same rule that makes
+    /// `isSupported` `nonisolated`, applied to the one place it actually bites.
+    @available(iOS 26.0, *)
+    nonisolated private static func schedule(
+        _ item: PlannedAdhanAlarm,
+        soundName: String
+    ) async throws {
+        _ = try await AlarmManager.shared.schedule(
+            id: item.id,
+            configuration: configuration(for: item, soundName: soundName)
+        )
+    }
+
     /// What the system shows and plays when the alarm fires.
     ///
     /// Only the `alert` presentation is supplied — no countdown, no paused state. That is deliberate
@@ -188,7 +212,7 @@ final class AdhanAlarmScheduler {
     /// prayer as not accepted, and it keeps its ordinary notification — the same degradation as a
     /// missing file. `docs/ATHAN-AUDIO-AUDIT.md` section 9 records what to check on a device.
     @available(iOS 26.0, *)
-    private static func configuration(
+    nonisolated private static func configuration(
         for item: PlannedAdhanAlarm,
         soundName: String
     ) -> AlarmManager.AlarmConfiguration<AdhanAlarmMetadata> {
