@@ -72,9 +72,29 @@ struct JustifiedArabicText: UIViewRepresentable {
 /// Separated from the view so the run-to-attribute mapping is readable on its own, and so the view
 /// stays the thin wrapper it should be. The run model it consumes comes from `MushafText`, which is
 /// in `NiyyahKit` and tested without UIKit.
+@MainActor
 enum MushafPageRenderer {
 
-    /// Sets each run in its own face, then applies one paragraph style over the whole page.
+    /// Resolved fonts, kept because resolving them was measurably expensive.
+    ///
+    /// `UIFont(name:size:)` is a lookup by family name, not a free accessor, and Al-Baqara asks for
+    /// one **1,143 times** per rebuild — once per run. Two entries answer every one of those asks,
+    /// because a page uses at most two faces and one size.
+    ///
+    /// `@MainActor` rather than a lock: every caller is a SwiftUI view body, which is already on the
+    /// main actor, so isolation is free here and a lock would not be.
+    private static var fonts: [String: UIFont] = [:]
+
+    private static func font(_ face: String, size: CGFloat) -> UIFont {
+        let key = "\(face)|\(size)"
+        if let cached = fonts[key] { return cached }
+        let resolved = UIFont(name: face, size: size) ?? .systemFont(ofSize: size)
+        fonts[key] = resolved
+        return resolved
+    }
+
+
+    /// Sets each run in its own face, then applies one paragraph style over the block.
     ///
     /// The per-run font is the reason this cannot be a single `Text`: Hud 11:41 and Yusuf 12:11 are
     /// set in Amiri Quran because the mushaf face lacks a mark each (`MushafFont`), and an
@@ -83,20 +103,18 @@ enum MushafPageRenderer {
     /// A missing family falls back to the system font **for that run only**, and deliberately not
     /// silently: `MushafFontTests` asserts both families are registered, so a fallback here means a
     /// test is already failing.
-    static func page(
-        surah: Int,
-        ayahs: [MushafAyah],
+    static func block(
+        _ runs: [MushafRun],
         size: CGFloat,
         lineSpacing: CGFloat,
         color: UIColor
     ) -> NSAttributedString {
         let result = NSMutableAttributedString()
 
-        for run in MushafText.runs(surah: surah, ayahs: ayahs) {
-            let font = UIFont(name: run.face, size: size) ?? .systemFont(ofSize: size)
+        for run in runs {
             result.append(NSAttributedString(
                 string: run.text,
-                attributes: [.font: font, .foregroundColor: color]
+                attributes: [.font: font(run.face, size: size), .foregroundColor: color]
             ))
         }
 

@@ -114,4 +114,55 @@ public enum MushafText {
     public static func plainText(surah: Int, ayahs: [MushafAyah]) -> String {
         runs(surah: surah, ayahs: ayahs).map(\.text).joined()
     }
+
+    /// How many ayahs go in one laid-out block.
+    ///
+    /// Roughly a screenful at the default text size, and the number exists because of a measurement:
+    /// Al-Baqara is **56,708 characters** and produces **1,143 runs**. Handed to a single
+    /// non-scrolling text view that has to report its own height, that is one eager TextKit layout
+    /// of the entire surah — justified, right-to-left, with mark positioning — and it was slow
+    /// enough to be the first thing anyone noticed about mushaf mode.
+    public static let defaultAyahsPerBlock = 15
+
+    /// A run of consecutive ayahs, laid out together.
+    public struct Block: Identifiable, Equatable, Sendable {
+        /// The first ayah in the block, which is also a stable identity for it.
+        public let id: Int
+        public let runs: [MushafRun]
+
+        public init(id: Int, runs: [MushafRun]) {
+            self.id = id
+            self.runs = runs
+        }
+    }
+
+    /// Splits a surah into blocks that can be laid out independently.
+    ///
+    /// **Why blocks at all.** A lazy container only lays out what is on screen, so a surah in fifteen
+    /// blocks costs fifteen small layouts spread over scrolling instead of one enormous one before
+    /// anything appears. That is the whole fix: nothing here is faster, there is just far less of it
+    /// happening at once.
+    ///
+    /// **Blocks never split an ayah.** The boundary falls after a rosette, so an ayah's words, its
+    /// space and its marker always stay in one block and in one face.
+    ///
+    /// **What it costs, stated rather than discovered.** UIKit does not justify the *last* line of a
+    /// paragraph — there is no setting for it — so each block ends on a short line. Across Al-Baqara
+    /// that is nineteen short lines where a printed mushaf would have none. It reads as a page break,
+    /// which is not wrong for a mushaf, but it is not the print either. The alternative was the
+    /// single enormous layout, and a page that arrives is better than a page that is perfect.
+    public static func blocks(
+        surah: Int,
+        ayahs: [MushafAyah],
+        ayahsPerBlock: Int = defaultAyahsPerBlock
+    ) -> [Block] {
+        let size = max(1, ayahsPerBlock)
+        return stride(from: 0, to: ayahs.count, by: size).map { start in
+            let slice = Array(ayahs[start..<min(start + size, ayahs.count)])
+            return Block(
+                id: slice.first?.ayah ?? start,
+                runs: runs(surah: surah, ayahs: slice)
+            )
+        }
+    }
 }

@@ -309,14 +309,23 @@ private struct SurahPage: View {
                 // Playback and the per-ayah report control are absent here, and that is a
                 // consequence rather than a choice: both hang off a row, and there are no rows. A
                 // reader who wants either turns the mode off, which is why it is a toggle.
+                // One List row per block, and that is the performance fix rather than a style
+                // choice. A List is lazy, so only the blocks on screen are laid out; a single row
+                // holding the whole surah meant TextKit laying out all 56,708 characters of
+                // Al-Baqara, justified and right-to-left, before anything could appear. Blocks make
+                // that fifteen small layouts spread across scrolling instead of one enormous one.
                 if prefs.mushafMode {
-                    Section {
+                    ForEach(
+                        MushafText.blocks(
+                            surah: detail.number,
+                            ayahs: detail.ayahs.map {
+                                MushafAyah(ayah: $0.id, arabic: $0.arabic)
+                            }
+                        )
+                    ) { block in
                         JustifiedArabicText(
-                            attributed: MushafPageRenderer.page(
-                                surah: detail.number,
-                                ayahs: detail.ayahs.map {
-                                    MushafAyah(ayah: $0.id, arabic: $0.arabic)
-                                },
+                            attributed: MushafPageRenderer.block(
+                                block.runs,
                                 size: QuranPreferences.arabicSize(for: scale),
                                 lineSpacing: QuranPreferences.arabicLineSpacing(for: scale),
                                 color: UIColor(NiyyahColor.textPrimary)

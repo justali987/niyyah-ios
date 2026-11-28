@@ -134,6 +134,94 @@ final class MushafTextTests: XCTestCase {
         XCTAssertEqual(Set(faces[42]?.map(\.face) ?? []), [ArabicFonts.madina])
     }
 
+    // MARK: - Blocks
+
+    /// The property that makes blocking safe: splitting into blocks must not change the page.
+    ///
+    /// If the runs of every block, concatenated, are not exactly the runs of the whole surah, then
+    /// the split has dropped, duplicated or reordered something — and in this file that means it has
+    /// done it to the Quran.
+    func testBlocksConcatenateBackIntoTheWholePage() {
+        let ayahs = (1...40).map { MushafAyah(ayah: $0, arabic: ikhlas1) }
+        let whole = MushafText.runs(surah: 2, ayahs: ayahs)
+        let blocked = MushafText.blocks(surah: 2, ayahs: ayahs, ayahsPerBlock: 7)
+            .flatMap(\.runs)
+
+        // A block boundary falls where a separating space would have been, so the blocked form has
+        // one fewer space per boundary. Compare the text that matters rather than the whitespace.
+        XCTAssertEqual(
+            blocked.filter { $0.kind != .space }.map(\.text),
+            whole.filter { $0.kind != .space }.map(\.text),
+            "blocking changed the page's content"
+        )
+        XCTAssertEqual(
+            blocked.filter { $0.kind != .space }.map(\.face),
+            whole.filter { $0.kind != .space }.map(\.face),
+            "blocking changed which face an ayah is set in"
+        )
+    }
+
+    /// An ayah's words, its space and its rosette must never land in different blocks.
+    func testNoBlockSplitsAnAyah() {
+        let ayahs = (1...25).map { MushafAyah(ayah: $0, arabic: ikhlas1) }
+        for block in MushafText.blocks(surah: 2, ayahs: ayahs, ayahsPerBlock: 4) {
+            var seen: Set<Int> = []
+            for run in block.runs {
+                switch run.kind {
+                case .ayah(let n): seen.insert(n)
+                case .marker(let n):
+                    XCTAssertTrue(
+                        seen.contains(n),
+                        "ayah \(n)'s rosette is in a block without its words"
+                    )
+                case .space: break
+                }
+            }
+        }
+    }
+
+    func testBlocksAreIdentifiedByTheirFirstAyah() {
+        let ayahs = (1...10).map { MushafAyah(ayah: $0, arabic: ikhlas1) }
+        let blocks = MushafText.blocks(surah: 2, ayahs: ayahs, ayahsPerBlock: 4)
+        XCTAssertEqual(blocks.map(\.id), [1, 5, 9])
+        XCTAssertEqual(blocks.count, 3)
+    }
+
+    func testASurahShorterThanOneBlockIsASingleBlock() {
+        let blocks = MushafText.blocks(surah: 112, ayahs: [
+            MushafAyah(ayah: 1, arabic: ikhlas1),
+            MushafAyah(ayah: 2, arabic: ikhlas2)
+        ])
+        XCTAssertEqual(blocks.count, 1)
+        XCTAssertEqual(blocks.first?.id, 1)
+    }
+
+    func testAnEmptySurahProducesNoBlocks() {
+        XCTAssertTrue(MushafText.blocks(surah: 112, ayahs: []).isEmpty)
+    }
+
+    /// A block size of zero would make `stride` loop forever. Clamped rather than trusted, because
+    /// the value reaches here from a caller and a hang is a worse failure than a wrong layout.
+    func testANonsensicalBlockSizeDoesNotHang() {
+        let ayahs = (1...5).map { MushafAyah(ayah: $0, arabic: ikhlas1) }
+        XCTAssertEqual(MushafText.blocks(surah: 2, ayahs: ayahs, ayahsPerBlock: 0).count, 5)
+        XCTAssertEqual(MushafText.blocks(surah: 2, ayahs: ayahs, ayahsPerBlock: -3).count, 5)
+    }
+
+    /// Al-Baqara is the surah that forced blocking to exist: 286 ayahs, 56,708 characters and 1,143
+    /// runs in one text view. This pins the shape of the fix.
+    func testTheLongestSurahIsSplitIntoManySmallBlocks() {
+        let ayahs = (1...286).map { MushafAyah(ayah: $0, arabic: ikhlas1) }
+        let blocks = MushafText.blocks(surah: 2, ayahs: ayahs)
+        XCTAssertEqual(blocks.count, 20, "286 ayahs at 15 per block")
+        for block in blocks {
+            XCTAssertLessThanOrEqual(
+                block.runs.count, MushafText.defaultAyahsPerBlock * 4,
+                "a block grew past a screenful, which is what blocking exists to prevent"
+            )
+        }
+    }
+
     /// No run may mix faces within itself, which is the whole point of splitting into runs.
     func testNoRunIsEmptyAndEveryRunHasAFace() {
         let runs = MushafText.runs(surah: 2, ayahs: (1...10).map {
