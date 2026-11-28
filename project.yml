@@ -95,11 +95,19 @@ targets:
         # Arabic has no positioning rule for shadda+kasra and renders a zair as a zabar, changing
         # the meaning). Nothing errors or logs when the registration is missing, so
         # NiyyahTests/QuranFontTests loads each family out of the real bundle.
-        # Both are SIL OFL 1.1; the licences ship beside them in NiyyahKit/Resources/Fonts,
+        # All three are SIL OFL 1.1; the licences ship beside them in NiyyahKit/Resources/Fonts,
         # which is compiled into both the app and the widget so neither can drift from the other.
+        #
+        # DigitalKhattNewMadina is the face for the mushaf reading mode, and is 2.5 MB against
+        # AmiriQuran's 134 KB — it carries the whole Madani Mushaf's calligraphy rather than a
+        # letterform set. Registered in the app only: the widget shows one ayah in Amiri Quran and
+        # would pay the 2.5 MB for nothing. Its copyright line declares no Reserved Font Name, which
+        # matters if the build-time justification route is ever taken, because that produces a
+        # modified font and OFL would otherwise require renaming it.
         UIAppFonts:
           - AmiriQuran.ttf
           - ScheherazadeNew-Regular.ttf
+          - DigitalKhattNewMadina.otf
     entitlements:
       path: Generated/Niyyah.entitlements
       properties:

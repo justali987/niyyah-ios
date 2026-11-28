@@ -201,6 +201,51 @@ children.
 |---|---|---|---|
 | `AmiriQuran.ttf` | Amiri Project, release 1.003 (github.com/aliftype/amiri) | SIL Open Font License 1.1 (`OFL-AmiriQuran.txt`, bundled) | Uthmani script in the Quran reader |
 | `ScheherazadeNew-Regular.ttf` | SIL Global, release 4.500 (github.com/silnrsi/font-scheherazade) | SIL Open Font License 1.1 (`OFL-ScheherazadeNew.txt`, bundled) | IndoPak script in the Quran reader |
+| `DigitalKhattNewMadina.otf` | DigitalKhatt, release v1.0.0 (github.com/DigitalKhatt/madinafont) | SIL Open Font License 1.1 (`OFL-DigitalKhattNewMadina.txt`, bundled) — © 2020–2025 Amine Anane; © 2024–2025 Tarteel Inc. | mushaf reading mode |
+
+**On `DigitalKhattNewMadina.otf`, added 28 November 2026.** 2,592,120 bytes, sfnt tag `OTTO`, family
+name `DigitalKhatt New Madina`. Amine Anane's Metafont-derived variable font, cut to match the 1420H
+Madani Mushaf.
+
+It was chosen over the obvious alternative for one reason: **the alternative's rights are not
+stated.** A page-accurate mushaf is normally built from the King Fahd Complex page fonts — 604 fonts,
+one per printed page, each glyph a whole pre-shaped word — and those give exact print fidelity with
+no justification work at all. But every source for them is silent on copyright. The Quranic Universal
+Library's licence tab for QPC V2 reads, in those words, *"We don't have copyright information for
+this resource"*; the official KFGQPC mirror carries `NOASSERTION`; the community archive carries no
+licence at all. That is the position the athan audio was in before the commission was signed
+(§1), and it was not shipped from there either. The same applies to the page **layout** data, which
+QUL describes as an *"exact copy of KFGQPC V2 (1421H print) layout"* and also publishes without
+copyright information — so page-and-line fidelity stays blocked until someone asks KFGQPC directly.
+
+Two costs of that choice, both accepted knowingly. It is **2.5 MB** against Amiri Quran's 134 KB,
+because it carries a mushaf's calligraphy rather than a letterform set — still a fiftieth of the
+56–199 MB the page fonts measure. And DigitalKhatt's real contribution, stretching letters to justify
+a line the way a calligrapher does, lives in a **HarfBuzz fork** that CoreText cannot run, so the
+first pass justifies by whitespace and reads looser than print. The documented route to fixing that
+is to precompute the stretches at build time, as `quran-madina-html` does; the fork would then be a
+build tool, the way ffmpeg was for the athan.
+
+Verified before committing, the same way the other two were. The file's sfnt tag, size and `name`
+table were read directly, and its `cmap` was checked against **every scalar in the whole Uthmani
+edition** rather than against a sample: of the 70 distinct scalars the text uses, it covers all but
+three. `U+FEFF` opens Al-Fatiha 1:1 in the API payload and is already removed by
+`QuranService.cleaned`, so it never reaches a font. The other two are real gaps, each occurring
+exactly once in the Quran and both inside a word:
+
+| Scalar | Name | Ayah |
+|---|---|---|
+| `U+06EA` | ARABIC EMPTY CENTRE LOW STOP | Hud 11:41 |
+| `U+06EB` | ARABIC EMPTY CENTRE HIGH STOP | Yusuf 12:11 |
+
+Amiri Quran has both, so those two ayahs are set in Amiri Quran **in their entirety** rather than
+falling back per character — see `MushafFont` for why a mark from one face in the middle of another
+face's word was rejected. `MushafFontTests` re-derives this from the shipped font at runtime, so if
+DigitalKhatt adds the glyphs the test fails and says to delete the exception.
+
+Its copyright line declares **no Reserved Font Name**, unlike a typical OFL release. Worth recording:
+it means the build-time justification route, which necessarily produces a modified font, would not
+require renaming it.
 
 Added 14 November 2026, and **not** a styling choice. The reader previously used `Font.system`, so
 Quranic text was set in SF Arabic, Apple's UI typeface. Reported from a device: *"instead of zair it
