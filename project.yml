@@ -75,6 +75,12 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        # Required for the full-adhan alarm. Apple's AlarmKit guide is explicit that if this
+        # key is missing or its value empty, the app simply cannot schedule alarms — and it
+        # fails by never alerting rather than by throwing, so its absence would look like a
+        # prayer time being missed. Plain language, and it names the two things people notice:
+        # that it is loud on purpose, and that they chose it.
+        NSAlarmKitUsageDescription: "Rahmah schedules an alarm at each prayer time you choose, so the call to prayer is heard in full even when your iPhone is locked or silenced. Prayer-time alarms are off until you turn them on."
         # Location powers prayer-time accuracy and the Qibla bearing. Plain-language string, per
         # App Review guidance — no jargon, states the user benefit.
         NSLocationWhenInUseUsageDescription: "Rahmah uses your location to calculate prayer times and the Qibla direction on your device. To show your city's name, iOS sends your coordinates to Apple's geocoding service. If you search for places to pray nearby, your coordinates are also sent to the OpenStreetMap Overpass service and to Apple Maps."

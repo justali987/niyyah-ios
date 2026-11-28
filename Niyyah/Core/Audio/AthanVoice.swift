@@ -43,13 +43,21 @@ enum AthanVoice: String, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    /// Base name for this voice's files. The four resources follow from it by a fixed scheme, so a
-    /// new voice is four correctly-named files and nothing else:
+    /// Base name for this voice's files. The six resources follow from it by a fixed scheme, so a
+    /// new voice is six correctly-named files and nothing else:
     ///
     /// - `<prefix>` — full recitation, any format `AVAudioPlayer` reads
     /// - `<prefix>_fajr` — the Fajr recitation, which carries *aṣ-ṣalātu khayrun min an-nawm*
     /// - `<prefix>_notification` — the short notification clip, linear PCM only
     /// - `<prefix>_notification_fajr` — the same, for Fajr
+    /// - `<prefix>_alarm` — the full recitation again, in a format the system sound facility reads
+    /// - `<prefix>_alarm_fajr` — the same, for Fajr
+    ///
+    /// The alarm pair duplicates the playback pair's *content* because the two are read by different
+    /// facilities with different appetites. `AVAudioPlayer` takes the mp3 as delivered; `AlarmKit`
+    /// does not read mp3 at all, so the same take ships again as IMA4 in a CAF. Transcoding at
+    /// launch instead was considered and rejected — it would spend a person's battery re-deriving a
+    /// fixed answer, and it would do it on the path where the adhan is about to be needed.
     ///
     /// `.rahimi` keeps the historical `athan` prefix so the files already in the bundle are found
     /// without being renamed; renaming them would invalidate the audit trail that records exactly
@@ -64,6 +72,8 @@ enum AthanVoice: String, CaseIterable, Codable, Sendable, Identifiable {
     var fajrPlaybackName: String { "\(resourcePrefix)_fajr" }
     var notificationName: String { "\(resourcePrefix)_notification" }
     var fajrNotificationName: String { "\(resourcePrefix)_notification_fajr" }
+    var alarmName: String { "\(resourcePrefix)_alarm" }
+    var fajrAlarmName: String { "\(resourcePrefix)_alarm_fajr" }
 
     /// Which playback resources to try, in order, for a prayer.
     ///
@@ -77,5 +87,17 @@ enum AthanVoice: String, CaseIterable, Codable, Sendable, Identifiable {
 
     func notificationNames(for prayer: Prayer) -> [String] {
         prayer == .fajr ? [fajrNotificationName, notificationName] : [notificationName]
+    }
+
+    /// Which alarm resources to try, in order, for a prayer.
+    ///
+    /// Same Fajr-then-general order as the other two, and for the same reason: a build carrying only
+    /// the general take should still sound at Fajr. Unlike the notification clip, the Fajr alarm
+    /// file really is a different recitation — `athan_notification_fajr.wav` is a known copy of the
+    /// regular clip, so the notification at Fajr does not contain *aṣ-ṣalātu khayrun min an-nawm*
+    /// (`docs/family-content-credits.md`). The alarm path is built from the delivered full takes,
+    /// which are genuinely two recordings, so Fajr sounds like Fajr here.
+    func alarmNames(for prayer: Prayer) -> [String] {
+        prayer == .fajr ? [fajrAlarmName, alarmName] : [alarmName]
     }
 }

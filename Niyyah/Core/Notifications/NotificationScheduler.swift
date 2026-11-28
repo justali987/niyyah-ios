@@ -77,6 +77,9 @@ enum NotificationPlanner {
 @MainActor
 final class NotificationScheduler {
     private let center = UNUserNotificationCenter.current()
+    /// Owned here rather than by `AppModel` because the two schedulers plan from the same
+    /// timetables and must agree about which prayers they are each responsible for sounding.
+    private let alarms = AdhanAlarmScheduler()
     private let engine = NiyyahEngine()
 
     func currentStatus() async -> UNAuthorizationStatus {
@@ -96,15 +99,26 @@ final class NotificationScheduler {
     /// `athanEnabled` mirrors `SettingsStore.athanEnabled` (an app-level, non-shared preference, so it
     /// isn't part of `SharedPrayerContext`) — when off, at-time notifications fall back to the default
     /// system sound instead of the athan clip, matching the same switch that gates in-app playback.
+    ///
+    /// `fullAdhanAlarmEnabled` mirrors `SettingsStore.fullAdhanAlarmEnabled` and additionally
+    /// registers an `AlarmKit` alarm at each prayer time, on iOS 26 and later. Where one of those is
+    /// accepted the at-time notification for that prayer is scheduled **silently**, so the prayer is
+    /// announced once rather than twice. See `AdhanAlarmPlanner` for why an alarm is needed at all.
     func reschedule(
         context: SharedPrayerContext,
         athanEnabled: Bool = true,
         athanVoice: AthanVoice = .default,
+        fullAdhanAlarmEnabled: Bool = false,
         now: Date = Date(),
         days: Int = 7
     ) async {
         center.removeAllPendingNotificationRequests()
-        guard context.notifications.isEnabled else { return }
+        guard context.notifications.isEnabled else {
+            // Prayer alerts off takes the alarms with it. An alarm is the at-time notification
+            // in a louder form, never a second reminder that outlives the switch governing it.
+            alarms.cancelAll()
+            return
+        }
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = context.location.timeZone
@@ -113,6 +127,20 @@ final class NotificationScheduler {
             guard let date = calendar.date(byAdding: .day, value: offset, to: now) else { return nil }
             return engine.timetable(for: date, context: context)
         }
+
+        // Alarms are registered first because which of them the system *accepts* decides which
+        // at-time notifications have to go quiet. `AdhanAlarmPlanner` explains why both exist;
+        // the returned set is only ever the alarms that really were scheduled.
+        let alarmed = await alarms.replaceAll(
+            with: AdhanAlarmPlanner.plan(
+                timetables: timetables,
+                preferences: context.notifications,
+                isEnabled: fullAdhanAlarmEnabled && athanEnabled,
+                timeZone: context.location.timeZone,
+                now: now
+            ),
+            voice: athanVoice
+        )
 
         let planned = NotificationPlanner.plan(
             timetables: timetables,
@@ -133,7 +161,14 @@ final class NotificationScheduler {
                 // only play in-app. This is a short (<30s, Apple's hard cap for custom notification
                 // sounds — anything longer silently falls back to the default chime) trimmed clip in a
                 // notification-compatible format (WAV; iOS doesn't accept mp3 here).
-                content.sound = (athanEnabled ? Self.athanNotificationSound(for: item.prayer, voice: athanVoice) : nil) ?? .default
+                if alarmed.contains(item.id) {
+                    // An accepted alarm sounds at this same instant, so the notification goes
+                    // silent rather than announcing the prayer twice over. The banner is kept:
+                    // it is what remains on the Lock Screen once the alarm has been stopped.
+                    content.sound = nil
+                } else {
+                    content.sound = (athanEnabled ? Self.athanNotificationSound(for: item.prayer, voice: athanVoice) : nil) ?? .default
+                }
             case .preReminder:
                 content.body = String(localized: "\(name) in \(item.minutesBefore) minutes — time to prepare.")
                 content.sound = .default
@@ -154,6 +189,17 @@ final class NotificationScheduler {
         center.removeAllPendingNotificationRequests()
     }
 
+    /// Whether this device can raise a prayer-time alarm, and whether it has been allowed to.
+    ///
+    /// Surfaced here rather than letting a view hold its own `AdhanAlarmScheduler`, so there is
+    /// exactly one object talking to `AlarmKit` and no second one able to cancel the first's
+    /// work. See `AdhanAlarmScheduler` for why permission is never requested implicitly.
+    var adhanAlarmAuthorization: AdhanAlarmAuthorization { alarms.authorization }
+
+    func requestAdhanAlarmAuthorization() async -> AdhanAlarmAuthorization {
+        await alarms.requestAuthorization()
+    }
+
     /// How insistent a notification of this kind is allowed to be.
     ///
     /// A prayer time is the textbook case for Time Sensitive: it means something at one moment and
@@ -166,9 +212,13 @@ final class NotificationScheduler {
     /// off altogether.
     ///
     /// Worth being clear about what this does *not* do: it is not a fix for the athan being cut
-    /// short. iOS stops a notification sound when its banner retracts, so on an unlocked phone a
-    /// 18-second clip is heard for about seven; locked, it plays to its end. Nothing in the app controls
-    /// that, and the complete recitation still only plays while Rahmah is open.
+    /// short. iOS stops a notification sound when its banner retracts, so on an unlocked phone an
+    /// 18-second clip is heard for about seven; locked, it plays to its end. No interruption level
+    /// changes that.
+    ///
+    /// This comment used to end *"nothing in the app controls that"*, which was wrong, and was
+    /// corrected when a device owner pointed at an app that plays the adhan in full. Nothing about
+    /// a *notification* controls it — the fix is to not use one. See `AdhanAlarmScheduler`.
     ///
     /// A mapping rather than a line inside the scheduling loop, so the choice can be asserted
     /// without standing up a notification centre. `nonisolated` because a `static` on a `@MainActor`
@@ -190,7 +240,9 @@ final class NotificationScheduler {
     /// pause, with the reverb faded out across the silence after it. The length was chosen to end on
     /// a phrase rather than to fit a limit. On a locked phone the recitation is heard to that point
     /// and stops cleanly; on an unlocked one iOS retracts the banner after a few seconds and cuts the
-    /// sound wherever it happens to be, which no app can prevent — see `interruptionLevel`.
+    /// sound wherever it happens to be. That is a property of notifications, not of the clip or of
+    /// this app: `AdhanAlarmScheduler` escapes it by scheduling an alarm instead, and when one is
+    /// accepted for a prayer this sound is replaced by silence rather than competing with it.
     ///
     /// The per-prayer lookup exists because Fajr's adhan includes *aṣ-ṣalātu khayrun min an-nawm*
     /// and the other four do not, and the notification is the version most people actually hear at
