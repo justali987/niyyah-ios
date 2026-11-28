@@ -1,5 +1,8 @@
 import SwiftUI
 import AVFoundation
+// For UIColor, which the mushaf page's attributed string needs. SwiftUI's Color cannot be an
+// NSAttributedString attribute.
+import UIKit
 
 /// The mushaf as one swipeable volume. The tapped surah opens, and swiping moves between all 114 —
 /// right-to-left, the direction a printed mushaf turns.
@@ -299,7 +302,31 @@ private struct SurahPage: View {
                     .listRowBackground(Color.clear)
                 }
 
-                ForEach(detail.ayahs) { ayah in
+                // Mushaf mode: the whole surah as one flowing, justified page, ayahs separated by
+                // the end-of-ayah rosette rather than by a row boundary. One List row, because the
+                // point of the mode is that there are no row boundaries to stop the eye.
+                //
+                // Playback and the per-ayah report control are absent here, and that is a
+                // consequence rather than a choice: both hang off a row, and there are no rows. A
+                // reader who wants either turns the mode off, which is why it is a toggle.
+                if prefs.mushafMode {
+                    Section {
+                        JustifiedArabicText(
+                            attributed: MushafPageRenderer.page(
+                                surah: detail.number,
+                                ayahs: detail.ayahs.map {
+                                    MushafAyah(ayah: $0.id, arabic: $0.arabic)
+                                },
+                                size: QuranPreferences.arabicSize(for: scale),
+                                lineSpacing: QuranPreferences.arabicLineSpacing(for: scale),
+                                color: UIColor(NiyyahColor.textPrimary)
+                            )
+                        )
+                        .listRowBackground(NiyyahColor.surface)
+                    }
+                }
+
+                ForEach(prefs.mushafMode ? [] : detail.ayahs) { ayah in
                     Button {
                         toggle(ayah)
                     } label: {
@@ -529,8 +556,25 @@ private struct QuranDisplayOptionsSheet: View {
                 Section {
                     Toggle("Show translation", isOn: $settings.quranPreferences.showTranslation)
                         .tint(NiyyahColor.accent)
+                        .disabled(prefs.mushafMode)
                 } footer: {
-                    Text("Turn this off to read the Arabic alone.")
+                    // Disabled rather than hidden in mushaf mode, and the footer says why. A control
+                    // that vanishes reads as a bug; one that is greyed out with a reason reads as a
+                    // consequence of something the reader chose.
+                    Text(prefs.mushafMode
+                         ? "Mushaf page has no room for a translation beside the text."
+                         : "Turn this off to read the Arabic alone.")
+                }
+
+                Section {
+                    Toggle("Mushaf page", isOn: $settings.quranPreferences.mushafMode)
+                        .tint(NiyyahColor.accent)
+                } footer: {
+                    // Says what it costs as well as what it gives. Someone who turns this on and
+                    // finds the play buttons gone should have been told first.
+                    Text("Runs the ayahs together as one justified page, the way a printed mushaf "
+                         + "sets them, in the Madani hand. Translation and ayah playback are not "
+                         + "available while it is on.")
                 }
 
                 Section {

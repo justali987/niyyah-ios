@@ -68,13 +68,33 @@ struct QuranPreferences: Codable, Equatable, Sendable {
 
     var script: QuranScript
 
+    /// Runs the ayahs together as a flowing, justified page in a mushaf face, instead of one row per
+    /// ayah.
+    ///
+    /// Off by default, and a mode rather than a replacement. The row layout is better for study: a
+    /// translation under each ayah, a play control beside it, an ayah you can tap. This one is better
+    /// for recitation and for memorising, where the eye should carry on past the end of an ayah
+    /// rather than stop at a row boundary. Which of those a person wants depends on why they opened
+    /// the surah, so it is theirs to choose and it is remembered.
+    ///
+    /// Two things turn off with it, both because they cannot work in flowing text rather than because
+    /// anyone wanted them gone: the translation, which has nowhere to sit, and per-ayah playback,
+    /// which has no row to attach to. See `SurahReaderView`.
+    var mushafMode: Bool
+
     static let minimumFontScale = 0.9
     static let maximumFontScale = 2.5
 
-    init(fontScale: Double = 1.0, showTranslation: Bool = true, script: QuranScript = .uthmani) {
+    init(
+        fontScale: Double = 1.0,
+        showTranslation: Bool = true,
+        script: QuranScript = .uthmani,
+        mushafMode: Bool = false
+    ) {
         self.fontScale = Self.clamp(fontScale)
         self.showTranslation = showTranslation
         self.script = script
+        self.mushafMode = mushafMode
     }
 
     /// Every field is optional on decode so settings written before this struct existed still load —
@@ -86,6 +106,8 @@ struct QuranPreferences: Codable, Equatable, Sendable {
         fontScale = Self.clamp(try c.decodeIfPresent(Double.self, forKey: .fontScale) ?? 1.0)
         showTranslation = try c.decodeIfPresent(Bool.self, forKey: .showTranslation) ?? true
         script = try c.decodeIfPresent(QuranScript.self, forKey: .script) ?? .uthmani
+        // Defaults off, so an existing reader's surah does not silently change shape on update.
+        mushafMode = try c.decodeIfPresent(Bool.self, forKey: .mushafMode) ?? false
     }
 
     private static func clamp(_ value: Double) -> Double {
