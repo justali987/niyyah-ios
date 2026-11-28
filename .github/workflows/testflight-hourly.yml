@@ -1,0 +1,123 @@
+name: Hourly TestFlight tag
+
+# Keeps the owner's TestFlight current without anyone asking for a build.
+#
+# **Why this exists.** Builds were tag-triggered, so a commit reaching `main` sat there until someone
+# remembered to push a `build-*` tag. Asked how they wanted to work, the owner said on 28 November
+# 2026: *"from now if it doesnt cost money i want to see updates in my testflight after every one
+# hour if there are changes."* This is that, with the two conditions in that sentence taken
+# literally — hourly, only when something changed, and only while it stays free.
+#
+# **Why the hourly check runs here and not in Codemagic.** Codemagic's own scheduler would start a
+# macOS machine every time it woke, including the many hours when nothing had changed, and those are
+# the metered minutes: the account has 500 free macOS minutes a month, shared with Relay. This job
+# runs on `ubuntu-latest`, which bills 1x against a separate 2,000-minute allowance and finishes in
+# seconds, so the idle hours cost essentially nothing. A macOS machine is only ever started when
+# there is genuinely something new to build.
+#
+# **What it does.** Compares `main` against the commit the last `build-*` tag points at. If `main`
+# has moved, and the move is more than documentation, it pushes a new `build-*` tag. Codemagic
+# already watches `build-*` (see `codemagic.yaml`), so the existing pipeline runs untouched and the
+# build lands in TestFlight for internal testers on its own.
+#
+# **The budget cap is not decoration.** Without it an unlucky week of frequent merges could spend the
+# whole macOS allowance and stop Relay from building too. `MONTHLY_TAG_CAP` is the number of
+# automatic builds permitted per calendar month; beyond it this job logs and does nothing, and a
+# build can still be cut by hand with `git tag` or `workflow_dispatch`. Set deliberately below what
+# the allowance would take, so there is always headroom left for a build someone actually asked for.
+
+on:
+  schedule:
+    # Top of every hour, UTC. GitHub runs scheduled workflows only from the default branch, so this
+    # file has no effect until it is on `main` — which is also the branch being watched.
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+# Pushing a tag is the whole point of the job, so it needs write access to refs. Nothing else.
+permissions:
+  contents: write
+
+# Two of these must never overlap: both would read the same "last tag" and both would decide to tag.
+concurrency:
+  group: hourly-testflight-tag
+  cancel-in-progress: false
+
+jobs:
+  tag-if-changed:
+    runs-on: ubuntu-latest
+    # Never on a fork, where the push would fail anyway and the logs would be noise.
+    if: github.repository == 'justali987/niyyah-ios'
+    env:
+      MONTHLY_TAG_CAP: "40"
+    steps:
+      - name: Check out main with its full history and tags
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          # Tags and merge-base both need real history; a shallow clone has neither.
+          fetch-depth: 0
+
+      - name: Tag main for a TestFlight build if it has moved
+        run: |
+          set -euo pipefail
+
+          head="$(git rev-parse HEAD)"
+          echo "main is at $head"
+
+          # Most recent build tag by creation date, not by name: a name sorts lexically, and a
+          # hand-cut tag made out of order would otherwise look like the latest one.
+          last_tag="$(git tag -l 'build-*' --sort=-creatordate | head -n 1 || true)"
+
+          if [ -z "$last_tag" ]; then
+            echo "No build-* tag exists yet, so this is the first build of main."
+            base=""
+          else
+            base="$(git rev-list -n 1 "$last_tag")"
+            echo "Last build tag $last_tag points at $base"
+            if [ "$base" = "$head" ]; then
+              echo "main has not moved since the last build. Nothing to do."
+              exit 0
+            fi
+          fi
+
+          # Documentation cannot break a build and does not change what a tester sees, so it does not
+          # earn a macOS machine. Same list as ios-ci.yml's paths-ignore, kept in step with it.
+          if [ -n "$base" ]; then
+            changed="$(git diff --name-only "$base" "$head")"
+            echo "Changed since last build:"
+            echo "$changed" | sed 's/^/  /'
+            substantive="$(echo "$changed" | grep -v -E '(\.md$|^docs/|^\.gitignore$|^LICENSE$)' || true)"
+            if [ -z "$substantive" ]; then
+              echo "Only documentation changed. Not spending a build."
+              exit 0
+            fi
+          fi
+
+          # Budget cap, counted over the current calendar month.
+          month="$(date -u +%Y%m)"
+          used="$(git tag -l "build-${month}*" | wc -l | tr -d ' ')"
+          echo "Automatic and manual build tags so far this month: $used (cap ${MONTHLY_TAG_CAP})"
+          if [ "$used" -ge "${MONTHLY_TAG_CAP}" ]; then
+            echo "::warning::Monthly build cap reached ($used >= ${MONTHLY_TAG_CAP}). Skipping to"
+            echo "::warning::protect the shared 500 free macOS minutes. Cut a build by hand if needed."
+            exit 0
+          fi
+
+          tag="build-$(date -u +%Y%m%d-%H%M)"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "Tag $tag already exists, which means this ran twice in a minute. Leaving it alone."
+            exit 0
+          fi
+
+          # Lightweight, like every build tag cut by hand, so no committer identity is needed and the
+          # tag means exactly "this commit was sent to build" and nothing more.
+          git tag "$tag" "$head"
+          git push origin "$tag"
+          echo "Pushed $tag at $head. Codemagic takes it from here."
+          {
+            echo "### Tagged for TestFlight"
+            echo ""
+            echo "- tag: \`$tag\`"
+            echo "- commit: \`$head\`"
+            echo "- previous build tag: \`${last_tag:-none}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
