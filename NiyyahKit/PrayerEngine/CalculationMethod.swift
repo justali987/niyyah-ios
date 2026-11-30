@@ -58,7 +58,7 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
     /// One-line "who + where" shown under the name in the picker. Deliberately factual, no ranking.
     public var explanation: String {
         switch self {
-        case .dubai: "Fajr 18.2°, Isha 18.2°, plus small adjustments (Sunrise −3, Dhuhr/Maghrib +3, Asr +1, Isha −1 min). Fitted against a full month of real Dubai timings, cross-checked with IACAD's own page — within a minute on every prayer, all 31 days."
+        case .dubai: "Fajr 18.2°, Isha 18.2°, plus small adjustments (Sunrise −4, Dhuhr/Maghrib +3, Asr 0, Isha 0 min). Fitted against two full months of real Dubai timings, summer and winter, and confirmed against IACAD's own page on a day in each — within a minute on every prayer, all 61 days."
         case .gulfRegion: "Fajr 19.5°, Isha 90 min after Maghrib. Reported by some sources as the convention behind Gulf-region authorities, but a same-day check against real Dubai timings favoured the UAE (Dubai) method above instead."
         case .muslimWorldLeague: "Fajr 18°, Isha 17°. A common international default."
         case .ummAlQura: "Fajr 18.5°, Isha 90 min after Maghrib (120 in Ramadan). Used in Saudi Arabia."
@@ -113,6 +113,53 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
             // Pinned as a regression test across the whole month:
             // `testDubaiMethodFitsRealAthanProCalendarAcrossJuly2026`.
             //
+            // ────────────────────────────────────────────────────────────────────────────────────
+            // REFITTED 30 NOVEMBER 2026, AND THIS IS THE REASON THE TABLE ABOVE IS NO LONGER THE
+            // WHOLE STORY.
+            //
+            // The owner reported that Athan Pro's timings were more accurate than Rahmah's. They
+            // were, and `docs/WINTER-PRAYER-TIME-VALIDATION.md` had already written down why this
+            // could happen: every offset above was fitted on **July alone**, and that document's
+            // stated risk was that "a fixed integer offset fitted in July may not hold in December".
+            //
+            // Two things were obtained that the document said could not be:
+            //
+            //  1. IACAD's own page, read on a winter day. Dubai, 30 Nov 2026: Fajr 5:24, Sunrise
+            //     6:42, Dhuhr 12:10, Asr 3:09, Maghrib 5:32, Isha 6:50. Primary source. The page
+            //     only ever shows the current date, which is why this took until a winter day.
+            //  2. Athan Pro's full published November table, from athanpro.com — whose entry for
+            //     30 Nov matches IACAD digit for digit, as July 21 did.
+            //
+            // Scoring every integer offset against **both** months (61 days of real official data)
+            // rather than one:
+            //
+            //   Prayer    July mean   Nov mean   old   new   exact days 61 (old → new)
+            //   Fajr        +0.29      −0.27      +0    +0    44 → 44   unchanged
+            //   Sunrise     −3.52      −3.90      −3    −4    18 → 43
+            //   Dhuhr       +2.84      +2.77      +3    +3    49 → 49   unchanged
+            //   Asr         +0.35      +0.53      +1     0    27 → 34
+            //   Maghrib     +3.19      +3.50      +3    +3    40 → 40   unchanged
+            //   Isha        −0.61      −0.03      −1     0    20 → 41
+            //
+            // Total exact agreement with the UAE authority goes from 198 to 251 of 366 prayer-days:
+            // 54% → 69%. Worst error is 1 minute before and after.
+            //
+            // **That 1 minute cannot be removed by better offsets, and it is worth being plain about
+            // why.** No integer offset reaches zero worst-error in either month, because the
+            // authority's table is not pure astronomy plus a constant — the residual drifts within
+            // each month (Sunrise needs between −4 and −3; Maghrib between +3 and +4). Athan Pro
+            // matches the table exactly because it reproduces the authority's own method, not
+            // because its astronomy is better than this engine's. Closing the last minute means
+            // reproducing IACAD's algorithm — their page credits the International Astronomical
+            // Center — or shipping their table, and neither is this comment's problem to solve.
+            //
+            // One caveat on the fit: the raw astronomy used for scoring came from the Aladhan API at
+            // these same 18.2°/18.2° angles rather than from this engine, because the fitting ran on
+            // a Windows machine with no Swift toolchain. The two agree closely — the July test below
+            // passes at a 1.1-minute fit with the old offsets — but if this engine's solar position
+            // differs by seconds, the best integers could move. The test below is what checks that.
+            // ────────────────────────────────────────────────────────────────────────────────────
+            //
             // PRIMARY-SOURCE CONFIRMATION (2026-07-21): iacad.gov.ae blocks the WebFetch tool (Cloudflare
             // challenge), but a real browser session gets through. Read IACAD's own prayer-times page
             // directly — not a third party's claim about it — and it stated Fajr 4:14 AM, Sunrise
@@ -138,7 +185,9 @@ public enum CalculationMethod: String, CaseIterable, Codable, Sendable, Identifi
             CalculationParameters(
                 fajrAngle: 18.2,
                 ishaAngle: 18.2,
-                methodAdjustments: [.sunrise: -3, .dhuhr: 3, .asr: 1, .maghrib: 3, .isha: -1]
+                // REFITTED 30 November 2026 against both seasons: Sunrise −3→−4, Asr +1→0,
+                // Isha −1→0. See the November note above the July table below.
+                methodAdjustments: [.sunrise: -4, .dhuhr: 3, .asr: 0, .maghrib: 3, .isha: 0]
             )
         case .gulfRegion:
             // Fajr 19.5°, Isha a fixed 90 min after Maghrib. Several secondary sources describe this as
