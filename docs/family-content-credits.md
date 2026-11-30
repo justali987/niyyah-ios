@@ -247,6 +247,35 @@ Its copyright line declares **no Reserved Font Name**, unlike a typical OFL rele
 it means the build-time justification route, which necessarily produces a modified font, would not
 require renaming it.
 
+**The waqf marks, 30 November 2026.** A second positional defect in the same family as the one below,
+reported the same way — from a device, by someone reading: the pause marks *"aren't appearing centred
+in the line, instead they appear below the lines."*
+
+Two measurements explain it, and neither is a guess. The edition hands these marks over as **their
+own space-separated token** — Al-Baqara 2:2 arrives as nine tokens and two of them are nothing but a
+mark, a space on each side. Across the whole edition that happens **4,364 times in 2,640 of 6,236
+ayahs**, 42% of the Quran. And the fonts give those glyphs **no width at all**: read from `hmtx`,
+every one of `U+06D6`–`U+06DC` has an advance of zero in Amiri Quran, exactly like a fatha. Their
+height comes not from the outline but from GPOS mark-to-base anchoring, which lifts the mark onto the
+letter beneath it. With a space on each side there is no letter beneath, no anchor applies, and the
+glyph is drawn at the pen origin — on the baseline.
+
+The fix is to delete the space *before* the mark so it attaches to the preceding word
+(`WaqfMarks.joined`, applied in `QuranService` and `AyahWidgetContent`). Verified over all 6,236
+ayahs before shipping: 2,640 ayahs change, exactly 4,364 spaces are removed, and with every space
+stripped from both versions the scalar sequences are **identical in all of them**. No letter, vowel
+or pause sign is added, removed, reordered or respelled — only a word boundary moves.
+
+What is deliberately **not** joined, because the same measurement says so: `U+06DD` end of ayah
+(1279 units, 127.9% em), `U+06DE` start of rub el hizb (652), and `U+06E9` place of sajdah (671) are
+**spacing** glyphs. They are drawn to stand between words and render correctly where they are;
+attaching them would push a decorative symbol onto the text. The rule is not "join anything that
+looks like a mark" but "join the marks the font cannot place on their own". One wrinkle recorded for
+whoever reads this next: `U+06D9` is zero-width in Amiri Quran but a 291-unit spacing glyph in
+DigitalKhatt New Madina, so the correct set is font-dependent while the fix is text-level. It is
+joined anyway — a mark on the baseline is a content error, a mark set slightly close to its word is
+not.
+
 Added 14 November 2026, and **not** a styling choice. The reader previously used `Font.system`, so
 Quranic text was set in SF Arabic, Apple's UI typeface. Reported from a device: *"instead of zair it
 has zabar in some places, that totally changes the meaning."*

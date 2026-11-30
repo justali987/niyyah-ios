@@ -102,10 +102,15 @@ actor QuranService {
                 // This edition prepends the Basmala to the text of ayah 1 rather than carrying it
                 // separately, so without this the first ayah of 112 surahs is not the first ayah.
                 // The reader prints it above the list instead, from `SurahDetail.showsBasmala`.
-                arabic: Basmala.stripped(
-                    from: Self.cleaned(arabic.ayahs[i].text),
-                    surah: arabic.number,
-                    ayah: number
+                // `WaqfMarks.joined` last, and the order matters: `Basmala.stripped` removes a
+                // prefix and the whitespace after it, which changes where the first word boundary
+                // is, and the join works on word boundaries.
+                arabic: WaqfMarks.joined(
+                    Basmala.stripped(
+                        from: Self.cleaned(arabic.ayahs[i].text),
+                        surah: arabic.number,
+                        ayah: number
+                    )
                 ),
                 translation: translation.ayahs[i].text,
                 audioURL: audio.ayahs[i].audio.flatMap(URL.init(string:))
@@ -136,7 +141,12 @@ actor QuranService {
         let (data, _) = try await URLSession.shared.data(from: url)
         return try JSONDecoder().decode(QuranComVersesDTO.self, from: data)
             .verses
-            .map { Self.cleaned($0.textIndopak) }
+            // Joined for the same reason as the Uthmani path, though it is close to a no-op here:
+            // quran.com's IndoPak edition encodes its waqf marks in the Private Use Area and
+            // `cleaned` has already removed them (see there for why). Applied anyway, so the two
+            // scripts go through the same preparation and neither can quietly diverge from the other
+            // if that edition ever starts sending real Unicode marks.
+            .map { WaqfMarks.joined(Self.cleaned($0.textIndopak)) }
     }
 
     /// Strips characters that are not part of the revealed text.
