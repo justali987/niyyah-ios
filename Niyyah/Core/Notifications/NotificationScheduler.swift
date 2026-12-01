@@ -200,6 +200,22 @@ final class NotificationScheduler {
         await alarms.requestAuthorization()
     }
 
+    /// Schedules the diagnostics alarm, for the internal-build testing screen.
+    ///
+    /// Routed through here for the same reason the authorization calls are: one object talks to
+    /// `AlarmKit`, so nothing else can cancel its work. See `AdhanAlarmScheduler.scheduleTest`.
+    func scheduleAdhanTestAlarm(
+        prayer: Prayer,
+        after delay: TimeInterval,
+        voice: AthanVoice
+    ) async -> AdhanAlarmScheduler.TestOutcome {
+        await alarms.scheduleTest(prayer: prayer, after: delay, voice: voice)
+    }
+
+    func cancelAdhanTestAlarm() {
+        alarms.cancelTest()
+    }
+
     /// How insistent a notification of this kind is allowed to be.
     ///
     /// A prayer time is the textbook case for Time Sensitive: it means something at one moment and

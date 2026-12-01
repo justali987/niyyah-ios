@@ -143,10 +143,87 @@ final class AdhanAlarmScheduler {
         return []
     }
 
+    // MARK: - Diagnostics
+
+    /// The planning key for the one alarm the diagnostics screen may schedule.
+    ///
+    /// Deliberately not of the `"<day>.<prayer>.atTime"` shape the planner builds, so it can never
+    /// collide with a real prayer's alarm and can never be mistaken for one by
+    /// `NotificationScheduler`, which silences notifications by matching that shape.
+    static let testKey = "diagnostic.adhan.test"
+
+    /// What happened when the diagnostics screen asked for a test alarm.
+    ///
+    /// Every failure is its own case carrying its own sentence, because the point of the screen is
+    /// to tell someone *why* nothing rang. "It didn't work" is what they already knew.
+    enum TestOutcome: Equatable, Sendable {
+        case scheduled(Date)
+        case unsupported
+        case notAuthorized
+        case missingSound(String)
+        case failed(String)
+    }
+
+    /// Schedules a single real alarm a few seconds out, through exactly the path a prayer time uses.
+    ///
+    /// **Why this is worth having.** The alarm requirement in `AGENTS.md` is that the adhan plays in
+    /// full, once, whatever state the phone is in. Only a device can confirm that, and until now
+    /// confirming it meant waiting for a prayer — or, for the Fajr recitation and its
+    /// *aṣ-ṣalātu khayrun min an-nawm*, waiting for dawn. This fires the same `AlarmKit`
+    /// configuration, built by the same `configuration(for:soundName:)`, with the same sound
+    /// resolution, differing only in the fire date and the key. A test that took a shortcut past any
+    /// of that would confirm the shortcut rather than the feature.
+    ///
+    /// **It does not disturb the day's alarms.** Unlike `replaceAll`, nothing is cancelled first,
+    /// and `cancelScheduledAlarms` is taught to leave this one alone — so a reschedule triggered by
+    /// bringing Rahmah to the foreground cannot quietly delete the alarm someone is waiting on.
+    /// Scheduling twice replaces it, because the id is derived from the fixed key.
+    func scheduleTest(
+        prayer: Prayer,
+        after delay: TimeInterval,
+        voice: AthanVoice
+    ) async -> TestOutcome {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            guard authorization == .authorized else { return .notAuthorized }
+            guard let sound = AthanAudio.alarmSoundFilename(for: prayer, voice: voice) else {
+                return .missingSound(voice.alarmNames(for: prayer).joined(separator: " or "))
+            }
+            let fireDate = Date().addingTimeInterval(delay)
+            do {
+                try await Self.schedule(
+                    PlannedAdhanAlarm(key: Self.testKey, prayer: prayer, fireDate: fireDate),
+                    soundName: sound
+                )
+                return .scheduled(fireDate)
+            } catch {
+                // Surfaced rather than swallowed: if `AlarmKit` turns out to refuse an 18-second
+                // sound, or a fire date this close, this sentence is the evidence for it.
+                return .failed(String(describing: error))
+            }
+        }
+        #endif
+        return .unsupported
+    }
+
+    /// Cancels the diagnostics alarm, leaving the day's prayers alone.
+    func cancelTest() {
+        #if canImport(AlarmKit)
+        if #available(iOS 26.0, *) {
+            try? AlarmManager.shared.cancel(id: AdhanAlarmPlanner.alarmID(for: Self.testKey))
+        }
+        #endif
+    }
+
     /// Cancels everything, for when prayer alerts are switched off entirely.
     func cancelAll() {
         #if canImport(AlarmKit)
-        if #available(iOS 26.0, *) { cancelScheduledAlarms() }
+        if #available(iOS 26.0, *) {
+            cancelScheduledAlarms()
+            // "Everything" includes the diagnostics alarm, which `cancelScheduledAlarms` spares.
+            // Someone switching prayer alerts off expects silence, not one more adhan.
+            cancelTest()
+        }
         #endif
     }
 
@@ -155,10 +232,16 @@ final class AdhanAlarmScheduler {
     /// Every alarm `AlarmKit` holds for this app is one of ours, so clearing the lot is safe and
     /// makes a reschedule idempotent in the same way `removeAllPendingNotificationRequests` does
     /// for notifications.
+    ///
+    /// **One exception, and it is load-bearing.** The diagnostics alarm is spared. A reschedule runs
+    /// on every foreground, so without this, scheduling a test alarm and then switching back to
+    /// Rahmah to watch for it would cancel the very thing being tested — and it would look exactly
+    /// like the alarm having failed to fire. `cancelAll` and `cancelTest` remove it explicitly.
     @available(iOS 26.0, *)
     private func cancelScheduledAlarms() {
         guard let existing = try? AlarmManager.shared.alarms else { return }
-        for alarm in existing {
+        let spared = AdhanAlarmPlanner.alarmID(for: Self.testKey)
+        for alarm in existing where alarm.id != spared {
             try? AlarmManager.shared.cancel(id: alarm.id)
         }
     }

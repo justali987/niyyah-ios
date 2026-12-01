@@ -269,6 +269,23 @@ struct MoreView: View {
                     }
                 }
 
+                // Internal builds only (`InternalBuild`), and last in the list so it is out of the
+                // way of anything a reader of the app would want. It is here rather than in a
+                // hidden gesture because a tester has to be able to find it without being told.
+                if InternalBuild.isInternal {
+                    Section {
+                        NavigationLink { AdhanTestView() } label: {
+                            Label("Test the adhan", systemImage: "stopwatch")
+                        }
+                    } header: {
+                        Text("Internal testing")
+                    } footer: {
+                        Text("Fires the adhan on a countdown instead of at a prayer time, so the "
+                             + "full recitation, the once-only playback and the Fajr line can be "
+                             + "confirmed on a locked, silenced phone. Not present in App Store builds.")
+                    }
+                }
+
                 Section {
                     Text("Rahmah \(appVersion) · Made with care")
                         .font(NiyyahFont.caption)

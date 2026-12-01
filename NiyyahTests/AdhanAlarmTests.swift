@@ -311,4 +311,32 @@ final class AdhanAlarmTests: XCTestCase {
         let decoded = try JSONDecoder().decode(PersistedSettings.self, from: trimmed)
         XCTAssertFalse(decoded.fullAdhanAlarmEnabled)
     }
+
+    // MARK: - The diagnostics alarm
+
+    /// The diagnostics alarm must never be mistaken for a prayer's.
+    ///
+    /// `NotificationScheduler` silences an at-time notification when an alarm was accepted for the
+    /// same key, and it matches on the `"<day>.<prayer>.atTime"` shape the planner builds. A test
+    /// key that collided with that shape would silence a real prayer's notification, which is the
+    /// one failure this feature must not be able to cause.
+    func testTheDiagnosticsKeyCannotBeMistakenForAPrayers() {
+        let key = AdhanAlarmScheduler.testKey
+        XCTAssertFalse(key.hasSuffix(".atTime"))
+        for prayer in Prayer.salah {
+            XCTAssertFalse(key.contains(".\(prayer.rawValue)."))
+        }
+    }
+
+    /// And its id must differ from every alarm a real plan would register, so sparing it during a
+    /// reschedule cannot spare a prayer's alarm by accident.
+    func testTheDiagnosticsAlarmIDCollidesWithNoPlannedAlarm() {
+        let planned = plan(days: 7, from: Date(), limit: 100)
+        let diagnostics = AdhanAlarmPlanner.alarmID(for: AdhanAlarmScheduler.testKey)
+
+        XCTAssertFalse(planned.isEmpty, "no planned alarms to compare against")
+        for item in planned {
+            XCTAssertNotEqual(item.id, diagnostics)
+        }
+    }
 }
