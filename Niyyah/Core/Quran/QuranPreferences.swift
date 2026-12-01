@@ -15,6 +15,30 @@ enum QuranScript: String, CaseIterable, Codable, Sendable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The script a page should actually be fetched and set in.
+    ///
+    /// Ordinarily the one the reader chose. On a mushaf page it is always Uthmani, because
+    /// `DigitalKhattNewMadina` is cut to the 1420H Madani Mushaf and that mushaf is Uthmani.
+    /// Setting IndoPak in it is not a lesser result, it is a broken one, and the difference was
+    /// measured over the whole Quran rather than judged by eye:
+    ///
+    /// | Text | Glyphs the face lacks | Places it cannot stack the waqf marks |
+    /// |---|---|---|
+    /// | Uthmani | 2, used twice in all (see `MushafFont`) | 0 |
+    /// | IndoPak | **18, used 15,140 times** | **108** |
+    ///
+    /// `U+0615` accounts for 3,542 of those and `U+06E4` for 2,723. A glyph the face lacks makes
+    /// iOS fall back for that one character, which ends the shaping run and splits the word on
+    /// screen — reported from a device on 1 December 2026, with بِمَآ and وَبِالْاٰخِرَةِ visibly
+    /// coming apart in Al-Baqara.
+    ///
+    /// A pure function, and deliberately not a computed property on the view, so the rule can be
+    /// tested without a screen. The reader is told about the substitution in the toggle's footer:
+    /// a script that changed silently would be indistinguishable from a bug.
+    static func rendered(preferred: QuranScript, mushafMode: Bool) -> QuranScript {
+        mushafMode ? .uthmani : preferred
+    }
+
     var displayName: LocalizedStringKey {
         switch self {
         case .uthmani: "Uthmani"

@@ -247,6 +247,33 @@ Its copyright line declares **no Reserved Font Name**, unlike a typical OFL rele
 it means the build-time justification route, which necessarily produces a modified font, would not
 require renaming it.
 
+**The mushaf page and the IndoPak script, 1 December 2026.** Reported from a device with
+screenshots: in mushaf reading mode some marks overlapped, and words came apart mid-word — بِمَآ and
+وَبِالْاٰخِرَةِ visibly split in Al-Baqara. The reader was on the IndoPak script.
+
+Surveyed both editions in full against the shipped fonts rather than reasoning from the screenshots:
+
+| Text | DigitalKhatt lacks | Amiri Quran lacks | Scheherazade lacks | Waqf marks stacked on one base |
+|---|---|---|---|---|
+| Uthmani (69 scalars) | 2 scalars, 2 uses | none | — | 0 |
+| IndoPak (80 scalars) | **18 scalars, 15,140 uses** | 8 scalars, 195 uses | 1 scalar, 1 use | **108 places** |
+
+`U+0615` accounts for 3,542 of those uses and `U+06E4` for 2,723. A scalar the face lacks makes iOS
+fall back for that one character, and a fallback ends the shaping run — which is why whole words
+split rather than one mark looking wrong.
+
+The stacking is a second, independent gap. Checked the GPOS `mkmk` coverage of all seven waqf marks:
+Scheherazade New can place every one of them on top of another mark, DigitalKhatt can place only
+`U+06D7` on `U+06DC`, and Amiri Quran none at all. Amiri never needs to, because the Uthmani edition
+has **zero** stacked runs; IndoPak has 108, including the only three-mark stack in the Quran, at
+Al-Baqara 2:2 — the second ayah anyone opens.
+
+So the mushaf page now always renders the Uthmani text (`QuranScript.rendered`). DigitalKhatt is cut
+to the 1420H Madani Mushaf and that mushaf is Uthmani; asking it to set IndoPak was a category
+error, not a near miss. Ordinary reading is untouched — Scheherazade New covers IndoPak — and the
+toggle's footer tells an IndoPak reader that the page is Uthmani, because a script that changed
+silently would be indistinguishable from a bug.
+
 **The waqf marks, 30 November 2026.** A second positional defect in the same family as the one below,
 reported the same way — from a device, by someone reading: the pause marks *"aren't appearing centred
 in the line, instead they appear below the lines."*

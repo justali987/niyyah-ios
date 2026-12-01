@@ -229,8 +229,15 @@ private struct SurahPage: View {
         }
     }
 
-    /// Changing either the surah or the script invalidates what's on screen.
-    private var reloadKey: String { "\(surahNumber)-\(prefs.script.rawValue)" }
+    /// Which script this page should actually fetch and set. See `QuranScript.rendered` for why a
+    /// mushaf page overrides the reader's choice.
+    private var requestedScript: QuranScript {
+        QuranScript.rendered(preferred: prefs.script, mushafMode: prefs.mushafMode)
+    }
+
+    /// Changing the surah, the script, or whether this is a mushaf page invalidates what's on
+    /// screen — mushaf mode fetches a different edition, not merely a different layout.
+    private var reloadKey: String { "\(surahNumber)-\(requestedScript.rawValue)" }
 
     /// Names whichever sources are actually on screen — the translator drops out when the
     /// translation is hidden, because crediting something the reader cannot see is just noise.
@@ -287,7 +294,11 @@ private struct SurahPage: View {
                 // The IndoPak source can be unreachable, in which case a complete Uthmani surah is
                 // shown instead. Saying so matters: silently rendering a different script than the one
                 // selected is indistinguishable from a toggle that does nothing.
-                if detail.scriptShown != prefs.script {
+                // Compared against `requestedScript`, not `prefs.script`: in mushaf mode the Uthmani
+                // text is what was asked for, so showing it is success. Comparing against the
+                // reader's stored preference would warn that the IndoPak text had failed to load
+                // every single time the mushaf page worked exactly as designed.
+                if detail.scriptShown != requestedScript {
                     HStack(alignment: .top, spacing: Spacing.xs) {
                         Image(systemName: "exclamationmark.triangle")
                             .font(.system(size: 13))
@@ -466,7 +477,7 @@ private struct SurahPage: View {
         isReloading = true
         defer { isReloading = false }
         do {
-            detail = try await QuranService.shared.surahDetail(number: surahNumber, script: prefs.script)
+            detail = try await QuranService.shared.surahDetail(number: surahNumber, script: requestedScript)
         } catch {
             errorMessage = String(localized: "Couldn't load this surah. Check your connection and try again.")
         }
@@ -583,7 +594,11 @@ private struct QuranDisplayOptionsSheet: View {
                     // finds the play buttons gone should have been told first.
                     Text("Runs the ayahs together as one justified page, the way a printed mushaf "
                          + "sets them, in the Madani hand. Translation and ayah playback are not "
-                         + "available while it is on.")
+                         + "available while it is on."
+                         + (settings.quranPreferences.script == .indopak
+                            ? " The page is set in the Uthmani script, which is the one the Madani "
+                              + "hand was drawn for. Your reading stays IndoPak everywhere else."
+                            : ""))
                 }
 
                 Section {

@@ -14,7 +14,7 @@ import XCTest
 /// positions on the strength of a measurement I made offline against the whole Uthmani edition, and
 /// a hard-coded list is exactly the kind of thing that rots. So rather than trusting that
 /// measurement, these tests re-derive it from the shipped font at runtime through
-/// `CTFontCopyCharacterSet`. If DigitalKhatt ever adds the two glyphs, the test fails and says to
+/// `CTFontGetGlyphsForCharacters`. If DigitalKhatt ever adds the two glyphs, the test fails and says to
 /// delete the exception; if the exception is deleted too early, a different test fails.
 final class MushafFontTests: XCTestCase {
 
@@ -162,5 +162,62 @@ final class MushafFontTests: XCTestCase {
             MushafFont.unsupportedAyahs.isEmpty,
             "an empty exception list would mean mid-word substitution had crept back in"
         )
+    }
+
+    // MARK: - Which script a mushaf page is set in
+
+    /// A mushaf page is always Uthmani, whatever the reader normally reads.
+    func testAMushafPageIsAlwaysSetInUthmani() {
+        XCTAssertEqual(QuranScript.rendered(preferred: .indopak, mushafMode: true), .uthmani)
+        XCTAssertEqual(QuranScript.rendered(preferred: .uthmani, mushafMode: true), .uthmani)
+    }
+
+    /// And the reader's own choice is untouched everywhere else. The substitution is a property of
+    /// the page, not a write to the preference — someone who reads IndoPak must still read IndoPak
+    /// after turning the mushaf page off.
+    func testTurningTheMushafPageOffRestoresTheChosenScript() {
+        XCTAssertEqual(QuranScript.rendered(preferred: .indopak, mushafMode: false), .indopak)
+        XCTAssertEqual(QuranScript.rendered(preferred: .uthmani, mushafMode: false), .uthmani)
+    }
+
+    /// Pins the measurement the rule above rests on.
+    ///
+    /// The mushaf face is missing eighteen scalars the IndoPak text uses, 15,140 times between
+    /// them. These two account for 6,265 of those and are the easiest to check: a glyph the face
+    /// lacks makes iOS fall back for that one character, which ends the shaping run and splits the
+    /// word on screen. Reported from a device on 1 December 2026, with words visibly coming apart
+    /// in Al-Baqara.
+    ///
+    /// If this ever fails because the face now covers them, the whole coverage survey is worth
+    /// redoing — eighteen scalars, not two — before `QuranScript.rendered` is relaxed.
+    func testTheMushafFaceCannotSetTheIndoPakScript() throws {
+        guard let madina = font(ArabicFonts.madina) else {
+            throw XCTSkip("mushaf face not registered")
+        }
+        // U+0615 SMALL HIGH TAH, 3,542 occurrences. U+06E4 SMALL HIGH MADDA, 2,723.
+        let indoPakOnly: [Unicode.Scalar] = ["\u{0615}", "\u{06E4}"]
+        for scalar in indoPakOnly {
+            XCTAssertFalse(
+                hasGlyph(scalar, in: madina),
+                "\(ArabicFonts.madina) now covers U+\(String(scalar.value, radix: 16, uppercase: true)). "
+                + "Re-run the IndoPak coverage survey before letting a mushaf page use that script."
+            )
+        }
+    }
+
+    /// The reader's IndoPak face does cover them, which is why ordinary reading is unaffected and
+    /// only the mushaf page needed changing.
+    func testTheIndoPakFaceCoversWhatTheMushafFaceCannot() throws {
+        guard let scheherazade = font(ArabicFonts.indopak) else {
+            throw XCTSkip("Scheherazade New not registered")
+        }
+        let indoPakOnly: [Unicode.Scalar] = ["\u{0615}", "\u{06E4}"]
+        for scalar in indoPakOnly {
+            XCTAssertTrue(
+                hasGlyph(scalar, in: scheherazade),
+                "Scheherazade New is missing U+\(String(scalar.value, radix: 16, uppercase: true)), "
+                + "so the ordinary IndoPak reader has the same splitting defect the mushaf page had."
+            )
+        }
     }
 }
