@@ -112,7 +112,7 @@ final class NotificationScheduler {
         now: Date = Date(),
         days: Int = 7
     ) async {
-        center.removeAllPendingNotificationRequests()
+        await removeEverythingExceptDiagnostics()
         guard context.notifications.isEnabled else {
             // Prayer alerts off takes the alarms with it. An alarm is the at-time notification
             // in a louder form, never a second reminder that outlives the switch governing it.
@@ -186,7 +186,83 @@ final class NotificationScheduler {
     }
 
     func cancelAll() {
+        // Everything, diagnostics included: switching prayer alerts off should leave the phone
+        // quiet, not leave a test chain still queued.
         center.removeAllPendingNotificationRequests()
+    }
+
+    // MARK: - Diagnostics
+
+    /// Identifier prefix for notifications the internal testing screen scheduled.
+    ///
+    /// Deliberately not of the planner's `"<day>.<prayer>.<kind>"` shape, so a diagnostic can never
+    /// be mistaken for a prayer's — the alarm scheduler keys its own test off the same principle.
+    static let diagnosticPrefix = "diagnostic."
+
+    /// Clears the day's planned notifications while sparing anything the testing screen queued.
+    ///
+    /// A reschedule runs on every foreground. Without this, scheduling a chain of adhan segments
+    /// and then switching back to Rahmah to watch for them would delete the very thing being
+    /// tested, and it would look exactly like iOS having dropped them — which is the question the
+    /// test exists to answer.
+    private func removeEverythingExceptDiagnostics() async {
+        let pending = await center.pendingNotificationRequests()
+        let doomed = pending.map(\.identifier).filter { !$0.hasPrefix(Self.diagnosticPrefix) }
+        guard !doomed.isEmpty else { return }
+        center.removePendingNotificationRequests(withIdentifiers: doomed)
+    }
+
+    /// How many 25-second segments the chaining prototype schedules, and the sounds it uses.
+    ///
+    /// **This is a measurement, not a feature.** `AGENTS.md` (Athan playback) rejects *"chaining
+    /// several sounds together to approximate one"* as a way to deliver the adhan, and nothing
+    /// here changes how a real prayer time sounds — the planner is untouched. What this answers is
+    /// a question nobody could answer from documentation: whether iOS plays consecutive
+    /// notification sounds back to back at all, or drops one that arrives while another is
+    /// sounding. If it drops them, the approach is dead and the rule needs no revisiting.
+    ///
+    /// Three segments rather than the seven a full adhan would need, because three is enough to
+    /// hear a gap and costs 1.8 MB instead of 4.
+    static let chainSegments = ["athan_chain_01.caf", "athan_chain_02.caf", "athan_chain_03.caf"]
+
+    /// Schedules the segments 25 seconds apart, starting after `delay`.
+    ///
+    /// Returns the number the system accepted. Fewer than `chainSegments.count` is itself an
+    /// answer: the pending-notification budget is 64 and the planner already uses up to 60.
+    func scheduleAdhanChainTest(startingIn delay: TimeInterval) async -> Int {
+        cancelAdhanChainTest()
+
+        var accepted = 0
+        for (index, sound) in Self.chainSegments.enumerated() {
+            let content = UNMutableNotificationContent()
+            content.title = String(localized: "Adhan chain test")
+            content.body = String(localized: "Segment \(index + 1) of \(Self.chainSegments.count)")
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(sound))
+            content.interruptionLevel = .timeSensitive
+
+            let trigger = UNTimeIntervalNotificationTrigger(
+                timeInterval: max(1, delay + Double(index) * 25),
+                repeats: false
+            )
+            let request = UNNotificationRequest(
+                identifier: "\(Self.diagnosticPrefix)chain.\(index)",
+                content: content,
+                trigger: trigger
+            )
+            do {
+                try await center.add(request)
+                accepted += 1
+            } catch {
+                continue
+            }
+        }
+        return accepted
+    }
+
+    func cancelAdhanChainTest() {
+        center.removePendingNotificationRequests(
+            withIdentifiers: Self.chainSegments.indices.map { "\(Self.diagnosticPrefix)chain.\($0)" }
+        )
     }
 
     /// Whether this device can raise a prayer-time alarm, and whether it has been allowed to.

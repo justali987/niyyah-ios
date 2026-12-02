@@ -34,6 +34,7 @@ struct AdhanTestView: View {
     @State private var prayer: Prayer = .fajr
     @State private var outcome: AdhanAlarmScheduler.TestOutcome?
     @State private var isScheduling = false
+    @State private var chainResult: String?
 
     private var voice: AthanVoice {
         AthanAudio.resolvedVoice(preferred: model.settings.athanVoice) ?? .default
@@ -87,6 +88,23 @@ struct AdhanTestView: View {
             }
             .disabled(isScheduling)
 
+            Section {
+                Button("Chain 3 clips, starting in 10 seconds") { scheduleChain() }
+                Button("Cancel the chain", role: .destructive) {
+                    model.notifications.cancelAdhanChainTest()
+                    chainResult = nil
+                }
+                if let chainResult {
+                    Text(chainResult)
+                        .font(.footnote)
+                        .foregroundStyle(NiyyahColor.textSecondary)
+                }
+            } header: {
+                Text("Chained notifications (experiment)")
+            } footer: {
+                Text(chainFooter)
+            }
+
             if let outcome {
                 Section {
                     Text(message(for: outcome))
@@ -115,6 +133,30 @@ struct AdhanTestView: View {
             // minute recitation, and leaving the screen should end it. The scheduled alarm is
             // deliberately left alone — the whole point is that it survives leaving the app.
             model.athan.stop()
+        }
+    }
+
+    private var chainFooter: String {
+        """
+        Schedules three 25-second pieces of the adhan as ordinary Rahmah notifications, 25 seconds \
+        apart. Lock the phone and listen.
+
+        The question is whether iOS plays them back to back or drops one that arrives while \
+        another is still sounding. If you hear one continuous adhan, chaining works and is worth \
+        discussing. If you hear a gap, a cut, or only the first piece, it does not, and that \
+        settles it.
+
+        This changes nothing about real prayer times — it is a measurement, not the feature.
+        """
+    }
+
+    private func scheduleChain() {
+        Task {
+            let accepted = await model.notifications.scheduleAdhanChainTest(startingIn: 10)
+            let total = NotificationScheduler.chainSegments.count
+            chainResult = accepted == total
+                ? "\(accepted) of \(total) scheduled. Lock the phone now."
+                : "Only \(accepted) of \(total) were accepted — the pending-notification budget is full."
         }
     }
 

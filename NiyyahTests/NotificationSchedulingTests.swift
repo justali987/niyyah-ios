@@ -112,4 +112,39 @@ final class NotificationSchedulingTests: XCTestCase {
         // whose every reminder overrides Focus is an app whose notifications get switched off.
         XCTAssertEqual(NotificationScheduler.interruptionLevel(for: .preReminder), .active)
     }
+
+    // MARK: - Diagnostics must never look like a prayer
+
+    /// `reschedule` no longer clears every pending notification — it spares anything whose
+    /// identifier starts with the diagnostic prefix, so a chain queued by the internal testing
+    /// screen survives the reschedule that runs on every foreground. That is only safe while no
+    /// planned notification can carry such an identifier.
+    func testNoPlannedNotificationLooksLikeADiagnostic() {
+        let now = instant(0)
+        let planned = NotificationPlanner.plan(
+            timetables: timetables(days: 7, from: now),
+            preferences: NotificationPreferences(
+                isEnabled: true, notifyAtTime: true, preReminderMinutes: 20
+            ),
+            timeZone: tz,
+            now: now
+        )
+        XCTAssertFalse(planned.isEmpty, "nothing planned, so the check would pass vacuously")
+        for item in planned {
+            XCTAssertFalse(
+                item.id.hasPrefix(NotificationScheduler.diagnosticPrefix),
+                "\(item.id) would survive a reschedule and then fire as a stale prayer"
+            )
+        }
+    }
+
+    /// And the chain's own identifiers must be distinct from one another, or three notifications
+    /// would collapse into one and the experiment would report success having played once.
+    func testTheChainSegmentsAreDistinct() {
+        XCTAssertEqual(
+            Set(NotificationScheduler.chainSegments).count,
+            NotificationScheduler.chainSegments.count,
+            "two segments share a sound file"
+        )
+    }
 }
