@@ -35,17 +35,25 @@ struct MoreView: View {
     /// Naming the limit, and naming the switch that escapes it, is the difference between a
     /// constraint and a defect.
     ///
-    /// The alarm case no longer mentions holding until you stop it. That is still what an alarm
-    /// does, but it was the wrong thing to lead with: it describes the mechanism rather than what a
-    /// person gets, and it reads like a warning about being nagged. What they get is the adhan in
-    /// full, which is the promise this sentence should make — and the one `AGENTS.md` (Athan
-    /// playback) holds the app to.
+    /// **The alarm case says it holds until you stop it, again.** That line was removed once, on
+    /// the reasoning that it described the mechanism rather than what a person gets and read like
+    /// a warning about being nagged. Reported from a device on 2 December 2026, that reasoning was
+    /// wrong: the prayer arrives as a full-screen system alarm with an alarm icon, and the sound
+    /// repeats until Stop is slid. The owner's words were *"it should come out as an app
+    /// notification"* and *"secondly it loops"* — both of which the sentence had promised away.
+    ///
+    /// Neither is a defect Rahmah can fix. `AlarmKit` is the Clock-alarm facility, so the alarm UI
+    /// is the facility rather than a style, and its API carries no control over repetition
+    /// (checked against `AlarmConfiguration` and `AlarmPresentation`). So the honest thing is for
+    /// the switch to describe them, which is what this does: what you get, what it looks like, and
+    /// how to end it. A limitation named is a constraint; the same limitation unnamed is what a
+    /// person reports as a bug.
     private var todayFooter: LocalizedStringKey {
         guard athanAudioAvailable else {
             return "Live Activity only refreshes when you open Rahmah."
         }
         if alarmSupported && model.settings.fullAdhanAlarmEnabled {
-            return "Live Activity only refreshes when you open Rahmah. The full adhan plays at every prayer time, whether your iPhone is locked, silenced or asleep, and whether or not Rahmah is open."
+            return "Live Activity only refreshes when you open Rahmah. The adhan plays at every prayer time, whether your iPhone is locked, silenced or asleep, and whether or not Rahmah is open. It arrives as a full-screen alarm, like the Clock app's, and keeps sounding until you slide Stop."
         }
         return "Live Activity only refreshes when you open Rahmah. The full adhan plays while the app is open. Otherwise iOS plays a short clip through the notification and stops it when the banner goes \u{2014} around seven seconds on an unlocked phone."
     }
@@ -53,6 +61,13 @@ struct MoreView: View {
     /// Whether this iPhone has `AlarmKit` at all. Below iOS 26 the alarm control is not shown,
     /// rather than shown and refusing to work.
     private var alarmSupported: Bool { AdhanAlarmScheduler.isSupported }
+
+    /// What turning the alarm on actually does, shown before it is turned on.
+    ///
+    /// A stored constant rather than an inline literal: this body is long, and a `Text` built from
+    /// joined literals is what tipped the Quran display sheet past the type-checker's budget on
+    /// 2 December 2026.
+    private static let alarmCaption = LocalizedStringKey("Plays the whole adhan, but as a full-screen alarm with an alarm icon, sounding until you slide Stop. iOS offers no way to make it quieter or to stop it repeating.")
 
     /// The alarm switch asks the system before it writes anything, in the same shape as the
     /// master reminders switch in `NotificationSettingsView`.
@@ -144,6 +159,16 @@ struct MoreView: View {
                                     Label("Prayer-time alarm", systemImage: "alarm")
                                 }
                                 .padding(.leading, Spacing.md)
+                                // Said here, beside the switch, and not only in the section footer.
+                                // The footer describes the alarm *once it is on*; someone deciding
+                                // whether to turn it on was shown the other sentence entirely, and
+                                // so met the full-screen alarm and the repeating sound without
+                                // warning. This is the one control in Rahmah that overrides silent
+                                // mode and Focus, so meeting it unwarned is the worst case.
+                                Text(Self.alarmCaption)
+                                    .font(NiyyahFont.caption)
+                                    .foregroundStyle(NiyyahColor.textTertiary)
+                                    .padding(.leading, Spacing.md)
                             }
                         }
                     }
