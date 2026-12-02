@@ -21,7 +21,10 @@ import WidgetKit
 final class AyahWidgetContent {
 
     /// Must match the `kind` string the widget registers, or reloads silently go nowhere.
-    static let widgetKind = "AyahWidget"
+    /// `nonisolated` because a `static` on a `@MainActor` type is main-actor isolated by default,
+    /// and this is read from `WidgetCenter.reloadTimelines(ofKind:)` callers and from tests that
+    /// are not on the main actor. An immutable `String` has nothing to protect.
+    nonisolated static let widgetKind = "AyahWidget"
 
     private let cache: AyahCache
     private let baseURL = URL(string: "https://api.alquran.cloud/v1")!

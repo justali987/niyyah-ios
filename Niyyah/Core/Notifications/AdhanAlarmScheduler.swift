@@ -150,7 +150,10 @@ final class AdhanAlarmScheduler {
     /// Deliberately not of the `"<day>.<prayer>.atTime"` shape the planner builds, so it can never
     /// collide with a real prayer's alarm and can never be mistaken for one by
     /// `NotificationScheduler`, which silences notifications by matching that shape.
-    static let testKey = "diagnostic.adhan.test"
+    /// `nonisolated` for the same reason `isSupported` is: a `static` on a `@MainActor` class is
+    /// main-actor isolated unless it says otherwise, and this constant is read from tests that are
+    /// not. An immutable `String` has no state to race on.
+    nonisolated static let testKey = "diagnostic.adhan.test"
 
     /// What happened when the diagnostics screen asked for a test alarm.
     ///
