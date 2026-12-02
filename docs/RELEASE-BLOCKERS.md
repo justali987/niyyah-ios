@@ -26,6 +26,23 @@ Status: 🔴 blocking · 🟡 needs a decision, may not block · ✅ closed
 | **A9** | ✅ **ANSWERED 5 Nov 2026 — both questionnaires settled.** `docs/APP-STORE-QUESTIONNAIRES.md` carries every answer with the file and line it came from. Expected rating **4+**. Content rights affirmable in full (A1 closed the athan, A2 the photographs). The three open calls were decided: prayer logging is **not** a health or wellness topic; Quran scripture does **not** trigger the violence descriptors; and Rahmah stays **out** of the Kids Category, which keeps the ODbL-required OpenStreetMap link compliant without a parental gate. A9 no longer depends on A3. Two further questions are expected 16 Nov 2026 on location sharing and dating — both No — though that date comes from press coverage rather than an Apple primary source. | **you** | The answers are entered in App Store Connect |
 | **A10** | ✅ **CLOSED 9 Nov 2026 — the pipeline was never broken; Apple was refusing the API.** The 5 Nov build failed at step 4 in **1m17s**, long before compiling: every App Store Connect call returned **403 — "PLA Update available … your team's Account Holder must agree to the latest Program License Agreement"**. Agreed 9 Nov 2026, which unblocks it. **Two wrong accounts of this preceded the right one, recorded so the reasoning error is visible and not repeated.** First, `707ebdd` claimed the tag "produced TestFlight build #42 end to end"; that was never checked and was then copied into a `codemagic.yaml` comment and into section D. Second, correcting it, a month-long delivery outage was inferred from seven Codemagic builds that reported success while TestFlight showed nothing newer — also wrong. The build **index** disproves it: 5 Nov was index 42, Codemagic sets the build number from that index, so **1.0 (41) is the 4 October build**, uploaded normally. The "56 days" read off TestFlight is its 90-day expiry countdown, not an age: 4 Oct + 90 days and 9 Nov + 54 days both land on 2 Jan 2027. The lesson is the cheap one — a number already in hand (the build index) settled in seconds what two rounds of inference got wrong. | Codemagic build `6aec9b8bd1384e635f159120`, step 4; build index 42 vs TestFlight 1.0 (41) | done | **Closed.** Remaining: a tag must be seen to produce a dated build in App Store Connect |
 
+### Decisions taken 2 December 2026, before the first public release
+
+Asked as four separate questions while preparing v1 for a public launch. Recorded here so none of
+them is rediscovered as an open question.
+
+| Question | Decision |
+|---|---|
+| **A3** — the Islamic content review is waived, and a public launch is the event it was deferred past | **Deferred again.** To be decided after the other blockers, not now. The row below is unchanged and still open |
+| **Distribution hold** (AGENTS.md) | **Not lifted.** Stays internal until submission. `submit_to_testflight` stays `false` and `beta_groups` stays commented out |
+| **Report a Problem address** | **Keep `justali987@gmail.com`.** A dedicated `support@` mailbox was offered and declined. The address is already published in the privacy policy and on the support page, so shipping it in the binary exposes nothing new; what changes at launch is who writes to it. The "replace before public" instruction in `ReportDestination.swift` was withdrawn rather than left contradicting this |
+| **Pushing the v1 review fixes** | **Held local.** Six commits, including the waqf repair, stay on the machine until the owner asks for them |
+
+**B3 is stale and should be read as closed.** It records the parent gate's Arabic strings as
+missing. Checked on 2 December 2026: all fourteen are present in `ar.lproj/Localizable.strings` —
+"For a grown-up", "Not now", "Delete", the `"What is %@ times %@?"` format and all ten number
+words. A native read is still wanted, but that belongs to A8, not here.
+
 ## B. Needs a decision — may or may not block
 
 | # | Item | Evidence | Owner | Closes when |
