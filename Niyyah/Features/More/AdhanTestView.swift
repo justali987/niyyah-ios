@@ -54,8 +54,7 @@ struct AdhanTestView: View {
             } header: {
                 Text("Which adhan")
             } footer: {
-                Text("Fajr carries aṣ-ṣalātu khayrun min an-nawm. Dhuhr is the ordinary recitation, "
-                     + "the one heard at the other four prayers.")
+                Text("Fajr carries aṣ-ṣalātu khayrun min an-nawm. Dhuhr is the ordinary recitation, the one heard at the other four prayers.")
             }
 
             Section {
@@ -71,9 +70,7 @@ struct AdhanTestView: View {
             } header: {
                 Text("In the app")
             } footer: {
-                Text("Plays the full recording through the app, with the screen on. Confirms what is "
-                     + "in the file and that it ends by itself. Says nothing about a locked phone — "
-                     + "that is the alarm below.")
+                Text("Plays the full recording through the app, with the screen on. Confirms what is in the file and that it ends by itself. Says nothing about a locked phone — that is the alarm below.")
             }
 
             Section {
@@ -109,8 +106,7 @@ struct AdhanTestView: View {
             } header: {
                 Text("What this build has")
             } footer: {
-                Text("A missing sound file is why an alarm would not ring. The prayer then keeps its "
-                     + "ordinary notification rather than falling silent.")
+                Text("A missing sound file is why an alarm would not ring. The prayer then keeps its ordinary notification rather than falling silent.")
             }
         }
         .navigationTitle("Test the adhan")

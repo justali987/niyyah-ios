@@ -280,9 +280,11 @@ struct MoreView: View {
                     } header: {
                         Text("Internal testing")
                     } footer: {
-                        Text("Fires the adhan on a countdown instead of at a prayer time, so the "
-                             + "full recitation, the once-only playback and the Fajr line can be "
-                             + "confirmed on a locked, silenced phone. Not present in App Store builds.")
+                        // One literal, not three joined with `+`. Concatenated string literals in a
+                        // Text are an overload-resolution problem that multiplies across a body
+                        // this size, and three of them here were enough to fail CI with "the
+                        // compiler is unable to type-check this expression in reasonable time".
+                        Text("Fires the adhan on a countdown instead of at a prayer time, so the full recitation, the once-only playback and the Fajr line can be confirmed on a locked, silenced phone. Not present in App Store builds.")
                     }
                 }
 

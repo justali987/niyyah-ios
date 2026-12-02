@@ -533,6 +533,27 @@ private struct QuranDisplayOptionsSheet: View {
     /// a slider, which would do it dozens of times per drag. Committed once the drag ends.
     @State private var draftScale: Double = 1.0
 
+    /// What the mushaf toggle says it does, and what it costs.
+    ///
+    /// **A static function rather than an expression in the body, for a reason worth recording.**
+    /// Written inline as three literals plus a ternary adding two more, it compiled locally and
+    /// then failed on CI with *"the compiler is unable to type-check this expression in reasonable
+    /// time"* — pointing at `body`, not at the line, because the whole view is one expression as
+    /// far as the type-checker is concerned. Every `+` between string literals in a `Text` is an
+    /// overload-resolution problem (`String`, `LocalizedStringKey`, and the rest), and they
+    /// multiply. Pulled out, annotated `String`, the ambiguity is gone.
+    ///
+    /// Said in full to an IndoPak reader because their script changes on this page and nowhere
+    /// else. A substitution they were not told about is indistinguishable from a bug.
+    private static func mushafFooter(for script: QuranScript) -> String {
+        // One literal each, not concatenated: `String.LocalizationValue` has no `+`, and a key
+        // assembled from pieces would not match anything in a strings file either.
+        let base = String(localized: "Runs the ayahs together as one justified page, the way a printed mushaf sets them, in the Madani hand. Translation and ayah playback are not available while it is on.")
+        guard script == .indopak else { return base }
+        let note = String(localized: "The page is set in the Uthmani script, which is the one the Madani hand was drawn for. Your reading stays IndoPak everywhere else.")
+        return base + " " + note
+    }
+
     var body: some View {
         @Bindable var settings = model.settings
         let prefs = settings.quranPreferences
@@ -592,13 +613,7 @@ private struct QuranDisplayOptionsSheet: View {
                 } footer: {
                     // Says what it costs as well as what it gives. Someone who turns this on and
                     // finds the play buttons gone should have been told first.
-                    Text("Runs the ayahs together as one justified page, the way a printed mushaf "
-                         + "sets them, in the Madani hand. Translation and ayah playback are not "
-                         + "available while it is on."
-                         + (settings.quranPreferences.script == .indopak
-                            ? " The page is set in the Uthmani script, which is the one the Madani "
-                              + "hand was drawn for. Your reading stays IndoPak everywhere else."
-                            : ""))
+                    Text(Self.mushafFooter(for: prefs.script))
                 }
 
                 Section {
