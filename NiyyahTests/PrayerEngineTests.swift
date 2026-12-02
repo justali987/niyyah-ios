@@ -64,11 +64,11 @@ final class PrayerEngineTests: XCTestCase {
     }
 
     func testDubaiMethodAppliesPublishedMinuteAdjustments() {
-        // The Dubai preset's published minute adjustments: Sunrise −3, Dhuhr/Maghrib +3, Asr +1,
-        // Isha −1. Fitted against a full month (31 days) of real published Dubai timings from Athan
-        // Pro's calendar — see `.dubai`'s parameters() case comment for the full derivation. Asr and
-        // Isha were both refined from earlier, smaller-sample fits (+2 and 0 respectively) once the
-        // much larger dataset showed tighter, more consistent residuals. No adjustment to Fajr.
+        // The Dubai preset's published minute adjustments: Sunrise −4, Dhuhr/Maghrib +3, Asr 0,
+        // Isha 0, and no adjustment to Fajr. Fitted across 61 days — the whole of July 2026 from
+        // Athan Pro's calendar and the whole of November 2026, the second added once IACAD's own
+        // page could be read on a winter date. See `.dubai`'s parameters() case comment and
+        // `docs/WINTER-PRAYER-TIME-VALIDATION.md` for the derivation and the scoring table.
         // Isolate the effect by comparing against an unadjusted configuration with identical angles.
         let bareConfig = PrayerCalculationConfiguration(
             method: .custom,
@@ -82,11 +82,13 @@ final class PrayerEngineTests: XCTestCase {
         let dubai = calculator.timetable(for: date, coordinates: .dubai, configuration: dubaiConfig, timeZone: zone)
 
         XCTAssertEqual(dubai.fajr, bare.fajr, "Fajr has no published adjustment.")
-        XCTAssertEqual(dubai.sunrise.timeIntervalSince(bare.sunrise), -3 * 60, accuracy: 1)
+        // Refitted 30 November 2026 over both July and November — 61 days instead of 31. Sunrise
+        // −3→−4, Asr +1→0, Isha −1→0. See `CalculationMethod.dubai`.
+        XCTAssertEqual(dubai.sunrise.timeIntervalSince(bare.sunrise), -4 * 60, accuracy: 1)
         XCTAssertEqual(dubai.dhuhr.timeIntervalSince(bare.dhuhr), 3 * 60, accuracy: 1)
-        XCTAssertEqual(dubai.asr.timeIntervalSince(bare.asr), 1 * 60, accuracy: 1)
+        XCTAssertEqual(dubai.asr.timeIntervalSince(bare.asr), 0, accuracy: 1)
         XCTAssertEqual(dubai.maghrib.timeIntervalSince(bare.maghrib), 3 * 60, accuracy: 1)
-        XCTAssertEqual(dubai.isha.timeIntervalSince(bare.isha), -1 * 60, accuracy: 1)
+        XCTAssertEqual(dubai.isha.timeIntervalSince(bare.isha), 0, accuracy: 1)
     }
 
     func testDubaiMethodMatchesPublishedSummerTimings() {

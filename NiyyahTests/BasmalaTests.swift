@@ -110,7 +110,11 @@ final class BasmalaTests: XCTestCase {
     func testTheSeparatingSpaceGoesWithIt() {
         let result = Basmala.stripped(from: ikhlasAsServed, surah: 112, ayah: 1)
         XCTAssertFalse(result.hasPrefix(" "), "a leading space was left behind")
-        XCTAssertEqual(result.first, "\u{0642}", "should begin at the qaf of qul")
+        // `result.first` is a `Character` — a whole grapheme cluster — so for قُ it is the qaf
+        // *and its damma*, which no single scalar equals. Asking for the first scalar is what this
+        // assertion always meant. (The same confusion of levels is what made `WaqfMarks.joined`
+        // silently do nothing; see the note there.)
+        XCTAssertEqual(result.unicodeScalars.first, "\u{0642}", "should begin at the qaf of qul")
     }
 
     /// **Al-Fatiha is the case that makes this rule surah-based rather than text-based.** The string

@@ -94,6 +94,31 @@ final class WaqfMarksTests: XCTestCase {
         XCTAssertEqual(WaqfMarks.joined(before), "\(alif) \(baa)\u{06DC}")
     }
 
+    /// Pins the trap that made the first version of `joined` do nothing at all.
+    ///
+    /// A combining mark attaches to whatever precedes it, a space included, so at `Character`
+    /// level a space followed by `U+06DB` is **one** grapheme cluster and a standalone mark cannot
+    /// exist. `split(separator: " ")` therefore never saw the mark as its own token and returned
+    /// the ayah untouched — for every ayah, silently, from 30 November to 2 December 2026.
+    ///
+    /// The first assertion is the Unicode fact, so that if a future Swift changes grapheme
+    /// breaking this test says so rather than the feature quietly breaking again. The second is
+    /// the consequence: the implementation must work in scalars.
+    func testASpaceFollowedByAMarkIsOneCharacterButTwoScalars() {
+        let spaced = " " + threeDots
+        XCTAssertEqual(spaced.count, 1, "a space plus a combining mark is one grapheme cluster")
+        XCTAssertEqual(spaced.unicodeScalars.count, 2, "but two scalars, which is the level to work at")
+
+        // The whole point: splitting this by Character finds no lone mark.
+        let ayah = "\(alif) \(threeDots) \(baa)"
+        XCTAssertFalse(
+            ayah.split(separator: " ").contains { WaqfMarks.isStandaloneMark($0) },
+            "if this ever becomes true, Character-level splitting would work and this note is stale"
+        )
+        // And joining still has to happen anyway.
+        XCTAssertEqual(WaqfMarks.joined(ayah), "\(alif)\(threeDots) \(baa)")
+    }
+
     // MARK: - Nothing but whitespace changes
 
     /// The central test. Strip the spaces from both sides and the scalars must be identical.

@@ -76,17 +76,51 @@ public enum WaqfMarks {
     /// ayah could begin with after `Basmala.stripped` has removed a prefix — is left as its own
     /// token. Attaching it to nothing is not possible, and silently deleting it would be editing the
     /// Quran to tidy an edge case.
+    /// **Why this works in scalars and not in `Character`s.** The first version of this function
+    /// split the string with `split(separator: " ")` and did nothing at all — to any ayah, ever.
+    /// `String` is a collection of *grapheme clusters*, and a combining mark attaches to whatever
+    /// precedes it, **including a space**. So in `"بِسْمِ ۛ قُلْ"` the space and the `U+06DB` are a
+    /// single `Character`, `" ۛ"`, which is not equal to `" "`, so the string never split there and
+    /// the mark was never its own token. The function returned its input, the marks stayed on the
+    /// baseline, and nothing noticed because the tests had not yet run on a Mac.
+    ///
+    /// Scalars have no such rule: a space is a space whatever follows it. The grapheme behaviour is
+    /// correct Unicode and is exactly what you want when counting characters — it is simply the
+    /// wrong level at which to ask "is this token nothing but marks?", because at that level a
+    /// standalone mark cannot exist.
     public static func joined(_ text: String) -> String {
         guard text.unicodeScalars.contains(where: isPauseSign) else { return text }
 
-        var tokens: [String] = []
-        for token in text.split(separator: " ", omittingEmptySubsequences: false) {
-            if isStandaloneMark(token), let previous = tokens.indices.last, !tokens[previous].isEmpty {
-                tokens[previous] += token
+        let space: Unicode.Scalar = " "
+
+        // Empty runs are kept rather than collapsed, so a double space survives untouched. This
+        // moves one word boundary; it does not tidy the text.
+        var tokens: [[Unicode.Scalar]] = [[]]
+        for scalar in text.unicodeScalars {
+            if scalar == space {
+                tokens.append([])
             } else {
-                tokens.append(String(token))
+                tokens[tokens.count - 1].append(scalar)
             }
         }
-        return tokens.joined(separator: " ")
+
+        var joinedTokens: [[Unicode.Scalar]] = []
+        for token in tokens {
+            if !token.isEmpty,
+               token.allSatisfy(isPauseSign),
+               let previous = joinedTokens.indices.last,
+               !joinedTokens[previous].isEmpty {
+                joinedTokens[previous].append(contentsOf: token)
+            } else {
+                joinedTokens.append(token)
+            }
+        }
+
+        var scalars = String.UnicodeScalarView()
+        for (index, token) in joinedTokens.enumerated() {
+            if index > 0 { scalars.append(space) }
+            scalars.append(contentsOf: token)
+        }
+        return String(scalars)
     }
 }
