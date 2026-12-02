@@ -11,9 +11,18 @@ import Foundation
 /// **Why a runtime check and not a compilation condition.** A `#if` would need a new entry in
 /// `SWIFT_ACTIVE_COMPILATION_CONDITIONS`, and getting that wrong silently drops `DEBUG` from the
 /// Debug configuration — a build setting that fails quietly is the wrong place to put a safety
-/// gate. The receipt name is decided by Apple at distribution time and cannot be got wrong here:
-/// TestFlight and development installs carry `sandboxReceipt`, an App Store install carries
-/// `receipt`. So this closes itself on the public build with nothing to remember.
+/// gate. The receipt name is decided by Apple at distribution time: TestFlight and development
+/// installs carry `sandboxReceipt`, an App Store install carries `receipt`.
+///
+/// **What this does not cover, stated rather than assumed.** App Review runs the submitted build
+/// before it is released, and that copy also carries a sandbox receipt — so a reviewer sees the
+/// diagnostics screen, and an earlier version of this comment was wrong to say the gate "closes
+/// itself on the public build with nothing to remember". It closes for customers, not for Apple.
+/// That is judged acceptable rather than overlooked: the screen is plainly labelled as internal
+/// testing, it reaches nothing privileged, and its only effect is to schedule an alarm the
+/// reviewer can cancel on the same screen. If that is ever judged too much, the gate to tighten is
+/// this one function, and the cost of tightening it is that TestFlight testers lose the screen too
+/// — which is the whole reason it is not simply `#if DEBUG`.
 ///
 /// **What it is not.** Not a security boundary. It gates a testing convenience, nothing privileged,
 /// and anyone able to inspect the binary could reach the screen anyway. It exists so a diagnostic
