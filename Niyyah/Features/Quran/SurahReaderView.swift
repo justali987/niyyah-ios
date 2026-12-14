@@ -567,6 +567,11 @@ private struct QuranDisplayOptionsSheet: View {
     var body: some View {
         @Bindable var settings = model.settings
         let prefs = settings.quranPreferences
+        // Same gate as `SurahPage.mushafMode`, repeated because this sheet is a separate view with
+        // no access to that one's properties. It reads the stored preference ANDed with the flag so
+        // the translation row below is not greyed out on behalf of a mode nothing is showing —
+        // which is what a reader with mushaf mode left on from TestFlight would otherwise see.
+        let mushafMode = FeatureFlags.mushafPage && prefs.mushafMode
 
         NavigationStack {
             List {
