@@ -38,6 +38,15 @@ them is rediscovered as an open question.
 | **Report a Problem address** | **Keep `justali987@gmail.com`.** A dedicated `support@` mailbox was offered and declined. The address is already published in the privacy policy and on the support page, so shipping it in the binary exposes nothing new; what changes at launch is who writes to it. The "replace before public" instruction in `ReportDestination.swift` was withdrawn rather than left contradicting this |
 | **Pushing the v1 review fixes** | **Held local.** Six commits, including the waqf repair, stay on the machine until the owner asks for them |
 
+### Decisions taken 14 December 2026, on device reports from the internal build
+
+| Question | Decision |
+|---|---|
+| **Mushaf page** — the rendering errors reported on 2 December | **Withheld from 1.0, not removed.** `FeatureFlags.mushafPage` is `false`, which drops the "Mushaf page" toggle from the Quran display sheet. Nothing else in the Quran tab changes: reader, search, bookmarks, translation and recitation all ship. The owner's words were *"we keep it for new version"* and *"remove in a way that only the \[toggle] isn't visible without removing the code"*. The measured cause is unchanged and recorded in `docs/family-content-credits.md` — the IndoPak text needs 18 scalars DigitalKhatt has no glyph for, used 15,140 times |
+| **Prayer-time alarm** (`AlarmKit`) | **Withdrawn, kept dormant.** `FeatureFlags.prayerTimeAlarm` is `false`. The owner's verdict: *"the alarm system just loops everything"*, and earlier *"it should come out as an app notification"*. Not a defect Rahmah can fix — the alarm UI is the facility and `AlarmConfiguration` carries no repetition control. Code and tests stay, because iOS 26.0 played a custom sound once and 26.1 repeats it, so the behaviour may change again |
+| **How the full adhan is delivered instead** | **Chained notification segments, Fajr only.** Seven 29-second cuts of the 193.85-second Fajr recitation, fired 29 seconds apart, sharing a thread identifier so they arrive as one grouped banner. Dhuhr through Isha keep the single trimmed clip. Chosen over chaining all five because the pending-notification ceiling is 64: all five would cover a day and a half, Fajr-only covers about five days. **This reverses the AGENTS.md rule against chaining**, which was amended in the same commit rather than left contradicting the code |
+| **Repository visibility** | **Public.** `niyyah-ios` was made public on 14 December 2026, which also makes GitHub Actions free. No keys, certificates or provisioning profiles were ever committed; the support address was already published. Note that `docs/athan-recording-permission.md` is still a blank unsigned template, and the adhan audio is now publicly downloadable |
+
 **B3 is stale and should be read as closed.** It records the parent gate's Arabic strings as
 missing. Checked on 2 December 2026: all fourteen are present in `ar.lproj/Localizable.strings` —
 "For a grown-up", "Not now", "Delete", the `"What is %@ times %@?"` format and all ten number

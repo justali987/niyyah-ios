@@ -229,10 +229,20 @@ private struct SurahPage: View {
         }
     }
 
+    /// Whether this reader is actually showing a mushaf page.
+    ///
+    /// The stored preference ANDed with `FeatureFlags.mushafPage`, and every site that used to
+    /// read `prefs.mushafMode` now reads this instead. The AND is not belt-and-braces: mushaf mode
+    /// shipped to internal TestFlight and was switched on there, so a build that only hid the
+    /// toggle would strand those testers on the page the flag exists to withhold, with no control
+    /// left to escape it. The preference is deliberately left *stored* rather than reset, so
+    /// turning the flag back on restores what each reader had chosen.
+    private var mushafMode: Bool { FeatureFlags.mushafPage && prefs.mushafMode }
+
     /// Which script this page should actually fetch and set. See `QuranScript.rendered` for why a
     /// mushaf page overrides the reader's choice.
     private var requestedScript: QuranScript {
-        QuranScript.rendered(preferred: prefs.script, mushafMode: prefs.mushafMode)
+        QuranScript.rendered(preferred: prefs.script, mushafMode: mushafMode)
     }
 
     /// Changing the surah, the script, or whether this is a mushaf page invalidates what's on
@@ -325,7 +335,7 @@ private struct SurahPage: View {
                 // holding the whole surah meant TextKit laying out all 56,708 characters of
                 // Al-Baqara, justified and right-to-left, before anything could appear. Blocks make
                 // that fifteen small layouts spread across scrolling instead of one enormous one.
-                if prefs.mushafMode {
+                if mushafMode {
                     ForEach(
                         MushafText.blocks(
                             surah: detail.number,
@@ -346,7 +356,7 @@ private struct SurahPage: View {
                     }
                 }
 
-                ForEach(prefs.mushafMode ? [] : detail.ayahs) { ayah in
+                ForEach(mushafMode ? [] : detail.ayahs) { ayah in
                     Button {
                         toggle(ayah)
                     } label: {
@@ -597,23 +607,29 @@ private struct QuranDisplayOptionsSheet: View {
                 Section {
                     Toggle("Show translation", isOn: $settings.quranPreferences.showTranslation)
                         .tint(NiyyahColor.accent)
-                        .disabled(prefs.mushafMode)
+                        .disabled(mushafMode)
                 } footer: {
                     // Disabled rather than hidden in mushaf mode, and the footer says why. A control
                     // that vanishes reads as a bug; one that is greyed out with a reason reads as a
                     // consequence of something the reader chose.
-                    Text(prefs.mushafMode
+                    Text(mushafMode
                          ? "Mushaf page has no room for a translation beside the text."
                          : "Turn this off to read the Arabic alone.")
                 }
 
-                Section {
-                    Toggle("Mushaf page", isOn: $settings.quranPreferences.mushafMode)
-                        .tint(NiyyahColor.accent)
-                } footer: {
-                    // Says what it costs as well as what it gives. Someone who turns this on and
-                    // finds the play buttons gone should have been told first.
-                    Text(Self.mushafFooter(for: prefs.script))
+                // Withheld from 1.0 — see `FeatureFlags.mushafPage`. The whole section goes rather
+                // than the toggle being disabled: a greyed-out switch is how you say "not right
+                // now", and this is "not this version". There is nothing a reader could do to make
+                // it available, so offering it greyed out would only prompt the question.
+                if FeatureFlags.mushafPage {
+                    Section {
+                        Toggle("Mushaf page", isOn: $settings.quranPreferences.mushafMode)
+                            .tint(NiyyahColor.accent)
+                    } footer: {
+                        // Says what it costs as well as what it gives. Someone who turns this on and
+                        // finds the play buttons gone should have been told first.
+                        Text(Self.mushafFooter(for: prefs.script))
+                    }
                 }
 
                 Section {

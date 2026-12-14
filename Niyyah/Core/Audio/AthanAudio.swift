@@ -47,6 +47,10 @@ enum AthanAudio {
         voice.alarmNames(for: prayer)
     }
 
+    static func chainNames(for prayer: Prayer, voice: AthanVoice = .default) -> [String] {
+        voice.chainNames(for: prayer)
+    }
+
     /// Every format `AVAudioPlayer` plays natively on iOS 17, so a licensed recording can be dropped
     /// in as whatever it arrives as, without conversion.
     static let playbackExtensions = ["mp3", "m4a", "wav", "aac", "flac", "caf"]
@@ -173,6 +177,25 @@ enum AthanAudio {
     /// silence and not a loop.
     static func alarmSoundFilename(for prayer: Prayer, voice: AthanVoice = .default) -> String? {
         filename(from: voice.alarmNames(for: prayer), extensions: alarmExtensions)
+    }
+
+    /// Every chain segment for a prayer, or an empty array if even one of them is missing.
+    ///
+    /// **All or nothing, deliberately.** A partial chain is the worst available outcome: it is the
+    /// adhan starting and then stopping partway through, which sounds like a bug and breaks the
+    /// recitation mid-phrase. `AGENTS.md` (Athan playback) forbids the related failure of looping a
+    /// fragment, and for the same reason — what gets mangled is scripture. So a build that shipped
+    /// six of the seven Fajr files gets no chain at all, and falls back to the single trimmed clip
+    /// that has always worked.
+    ///
+    /// Resolved through the bundle rather than assumed, because the segments are generated assets
+    /// and a release that forgot to regenerate them after a new recitation was delivered would
+    /// otherwise play the old voice's Fajr in the new voice's build.
+    static func chainSoundFilenames(for prayer: Prayer, voice: AthanVoice = .default) -> [String] {
+        let names = voice.chainNames(for: prayer)
+        guard !names.isEmpty else { return [] }
+        let resolved = names.compactMap { filename(from: [$0], extensions: notificationExtensions) }
+        return resolved.count == names.count ? resolved : []
     }
 
     /// First `name.ext` that exists in the bundle, trying each name against every extension.

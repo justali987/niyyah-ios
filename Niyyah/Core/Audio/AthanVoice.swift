@@ -100,4 +100,46 @@ enum AthanVoice: String, CaseIterable, Codable, Sendable, Identifiable {
     func alarmNames(for prayer: Prayer) -> [String] {
         prayer == .fajr ? [fajrAlarmName, alarmName] : [alarmName]
     }
+
+    // MARK: - Chained notification segments
+
+    /// How many segments this voice's Fajr recitation is cut into.
+    ///
+    /// A property of the recording, not a constant of the app: iOS silently falls back to the
+    /// default chime for any notification sound of 30 seconds or more, so the segment length is
+    /// fixed at 29 seconds and the count follows from the take's duration. Rahimi's Fajr adhan
+    /// runs 193.85 seconds, which is six full segments plus a 19.85-second tail — seven files.
+    /// A longer recitation would need more, which is why this is per-voice.
+    var fajrChainSegmentCount: Int {
+        switch self {
+        case .rahimi: 7
+        }
+    }
+
+    /// The Fajr segments in playing order, `athan_chain_fajr_01` … `_07`.
+    ///
+    /// Two-digit numbering so the filenames sort the same way lexically as they play. Anything
+    /// reading these must keep them in this order: they are consecutive cuts of one recitation,
+    /// and shuffling them would break the call to prayer mid-phrase.
+    var fajrChainNames: [String] {
+        (1...fajrChainSegmentCount).map { index in
+            // Only the number goes through `String(format:)`. Formatting the prefix with `%@` as
+            // well would rely on Swift-to-NSString bridging for no benefit.
+            "\(resourcePrefix)_chain_fajr_" + String(format: "%02d", index)
+        }
+    }
+
+    /// The chain segments for a prayer, or empty when that prayer does not get one.
+    ///
+    /// Only Fajr is chained, by the owner's decision of 14 December 2026. The pending-notification
+    /// budget is 64 and chaining all five prayers would cover barely a day and a half; Fajr is
+    /// both the prayer people most need waking for and the one where the phone is reliably locked,
+    /// which is the condition under which a notification plays its sound to the end. The other
+    /// four keep the single trimmed clip they have always had.
+    ///
+    /// Returning an empty array rather than `nil` so callers can treat "no chain" as "nothing to
+    /// append" without branching.
+    func chainNames(for prayer: Prayer) -> [String] {
+        prayer == .fajr ? fajrChainNames : []
+    }
 }

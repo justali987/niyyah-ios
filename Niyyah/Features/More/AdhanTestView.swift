@@ -89,7 +89,7 @@ struct AdhanTestView: View {
             .disabled(isScheduling)
 
             Section {
-                Button("Chain 3 clips, starting in 10 seconds") { scheduleChain() }
+                Button("Play the full Fajr chain, starting in 10 seconds") { scheduleChain() }
                 Button("Cancel the chain", role: .destructive) {
                     model.notifications.cancelAdhanChainTest()
                     chainResult = nil
@@ -100,7 +100,7 @@ struct AdhanTestView: View {
                         .foregroundStyle(NiyyahColor.textSecondary)
                 }
             } header: {
-                Text("Chained notifications (experiment)")
+                Text("Chained notifications (what Fajr now does)")
             } footer: {
                 Text(chainFooter)
             }
@@ -138,15 +138,15 @@ struct AdhanTestView: View {
 
     private var chainFooter: String {
         """
-        Schedules three 25-second pieces of the adhan as ordinary Rahmah notifications, 25 seconds \
-        apart. Lock the phone and listen.
+        Schedules the whole Fajr adhan as consecutive Rahmah notifications, each carrying 29 \
+        seconds of the recitation, 29 seconds apart. Lock the phone and listen.
 
-        The question is whether iOS plays them back to back or drops one that arrives while \
-        another is still sounding. If you hear one continuous adhan, chaining works and is worth \
-        discussing. If you hear a gap, a cut, or only the first piece, it does not, and that \
-        settles it.
+        These are the same audio files and the same spacing a real Fajr uses, so what you hear \
+        here is what your phone will do at Fajr. Listen for three things: whether the recitation \
+        runs continuously or has gaps at the seams, whether it reaches the end, and whether the \
+        banners arrive as one group rather than seven separate ones.
 
-        This changes nothing about real prayer times — it is a measurement, not the feature.
+        Cancelling leaves real prayer times untouched.
         """
     }
 

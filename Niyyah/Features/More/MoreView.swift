@@ -55,12 +55,23 @@ struct MoreView: View {
         if alarmSupported && model.settings.fullAdhanAlarmEnabled {
             return "Live Activity only refreshes when you open Rahmah. The adhan plays at every prayer time, whether your iPhone is locked, silenced or asleep, and whether or not Rahmah is open. It arrives as a full-screen alarm, like the Clock app's, and keeps sounding until you slide Stop."
         }
-        return "Live Activity only refreshes when you open Rahmah. The full adhan plays while the app is open. Otherwise iOS plays a short clip through the notification and stops it when the banner goes \u{2014} around seven seconds on an unlocked phone."
+        // Rewritten 14 December 2026, when Fajr stopped behaving like the other four. The sentence
+        // this replaced described one clip cut short by the banner retracting, which is still true
+        // of Dhuhr through Isha and no longer true of Fajr: the Fajr adhan now arrives as seven
+        // consecutive notification segments and plays to its end on a locked phone. Saying so is
+        // the difference between a person expecting seven seconds and getting three minutes, or
+        // expecting three minutes at Maghrib and getting seven seconds.
+        return "Live Activity only refreshes when you open Rahmah. The full adhan plays while the app is open. At Fajr the whole adhan also plays through the notification if your iPhone is locked. At the other four prayers iOS plays a short clip and stops it when the banner goes."
     }
 
     /// Whether this iPhone has `AlarmKit` at all. Below iOS 26 the alarm control is not shown,
     /// rather than shown and refusing to work.
-    private var alarmSupported: Bool { AdhanAlarmScheduler.isSupported }
+    ///
+    /// `FeatureFlags.prayerTimeAlarm` is ANDed in so the control disappears everywhere at once —
+    /// the switch, the caption beside it and the Today footer that describes the alarm all read
+    /// this one property. See that flag for why the alarm was withdrawn; the short version is that
+    /// it works exactly as `AlarmKit` intends and `AlarmKit` is not what this app wants.
+    private var alarmSupported: Bool { FeatureFlags.prayerTimeAlarm && AdhanAlarmScheduler.isSupported }
 
     /// What turning the alarm on actually does, shown before it is turned on.
     ///
