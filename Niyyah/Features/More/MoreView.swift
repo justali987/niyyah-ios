@@ -244,12 +244,18 @@ struct MoreView: View {
                 // gate and still the rollback: off, nothing appears on Today, and the detail screen is
                 // unreachable. Hiding it would also strand anyone who had already switched it off,
                 // with no way back.
-                Section {
-                    Toggle(isOn: $settings.prayerIntelligencePreferences.isEnabled) {
-                        Label("Nearby prayer spaces", systemImage: "location.magnifyingglass")
+                // Withheld from 1.0 — see `FeatureFlags.nearbyPrayerSpaces`. The whole section goes,
+                // toggle and footer, because the feature behind it is not offered this version. The
+                // stored preference is deliberately left untouched so a tester's choice returns with
+                // the feature.
+                if FeatureFlags.nearbyPrayerSpaces {
+                    Section {
+                        Toggle(isOn: $settings.prayerIntelligencePreferences.isEnabled) {
+                            Label("Nearby prayer spaces", systemImage: "location.magnifyingglass")
+                        }
+                    } footer: {
+                        Text("Shows a card on Today that can find mosques and prayer rooms around you, with how long they take to walk to. Nothing is searched until you ask.")
                     }
-                } footer: {
-                    Text("Shows a card on Today that can find mosques and prayer rooms around you, with how long they take to walk to. Nothing is searched until you ask.")
                 }
 
                 Section("Appearance") {

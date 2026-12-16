@@ -60,4 +60,25 @@ enum FeatureFlags {
     /// behaviour, or adds a repetition control, this becomes the better path again and the only
     /// work needed is flipping this flag.
     static let prayerTimeAlarm = false
+
+    /// Nearby prayer spaces — the mosque and musalla finder.
+    ///
+    /// Withheld from 1.0 by the owner on 16 December 2026: *"the pray area and mosque finder
+    /// mostly doesn't work"*. The feature depends on an Overpass/Foursquare lookup against the
+    /// phone's live location, and when that returns nothing useful — which the owner reports is
+    /// the common case — the card is a control that does nothing. Shipping a visibly broken
+    /// finder is worse for a first impression than not offering one, so it waits for a version
+    /// whose data source has been made reliable.
+    ///
+    /// This gates **presentation only**, in three places: the Today card
+    /// (`TodayView`), the Journey "Nearby prayer spaces" row (`JourneyView`), and the toggle that
+    /// turns the whole thing on (`MoreView`). The `NearbyPrayerSpacesModel`, the providers, the
+    /// CloudKit repository and the movement-monitoring task all stay — nothing is deleted, and
+    /// the stored `prayerIntelligencePreferences.isEnabled` is left as the user set it, so the
+    /// finder returns exactly as it was when the flag is flipped back.
+    ///
+    /// As with the other flags, every read is `FeatureFlags.nearbyPrayerSpaces && storedPreference`
+    /// rather than the preference alone, so an internal tester who had the feature switched on is
+    /// not left with a half-working card and no way to dismiss it.
+    static let nearbyPrayerSpaces = false
 }
