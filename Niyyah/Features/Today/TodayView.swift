@@ -93,8 +93,10 @@ struct TodayView: View {
                     // must not repeat them.
                     //
                     // Gated on the one flag the whole feature hangs off. Off, Today renders exactly
-                    // as it did before.
-                    if settings.prayerIntelligencePreferences.isEnabled {
+                    // as it did before. `FeatureFlags.nearbyPrayerSpaces` is ANDed in so the whole
+                    // finder can be withheld from 1.0 without resetting anyone's stored preference
+                    // — see that flag for why.
+                    if FeatureFlags.nearbyPrayerSpaces && settings.prayerIntelligencePreferences.isEnabled {
                         TimelineView(.everyMinute) { context in
                             let summary = PrayerAssistantSummary(
                                 snapshot: provider.snapshot(at: context.date)
@@ -159,7 +161,7 @@ struct TodayView: View {
             // seconds, for as long as they are held, Today is showing and the feature is on. Without
             // it they would stay up while someone drove away, until the time limit. Switching the
             // feature off restarts this task, which then drops the results and reads no position.
-            .task(id: NearbyMonitoring(enabled: settings.prayerIntelligencePreferences.isEnabled,
+            .task(id: NearbyMonitoring(enabled: FeatureFlags.nearbyPrayerSpaces && settings.prayerIntelligencePreferences.isEnabled,
                                        provenance: nearby.provenance)) {
                 await nearby.monitorMovement(position: { try await model.location.currentFix() })
             }

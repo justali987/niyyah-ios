@@ -14,8 +14,13 @@ enum ReportDestination {
     /// matters less than it would otherwise, because the same address is already published in the
     /// privacy policy — this exposes nothing that is not public already.
     ///
-    /// Replace it with a dedicated address before the app is public. At that point the mailbox stops
-    /// being a handful of known testers and becomes whoever downloads the app.
+    /// **Decided 2 December 2026: this address ships to the public too.** Asked before the first
+    /// public release whether to move to a dedicated mailbox, the owner chose to keep this one. The
+    /// earlier instruction here was to replace it before going public, and that instruction is now
+    /// withdrawn rather than left to contradict the decision. What changes at launch is the volume
+    /// and the senders: the mailbox stops being a handful of known testers and becomes whoever
+    /// downloads the app. Nothing new is exposed by it — the same address is already published in
+    /// `docs/PRIVACY-POLICY.md` and on the live support page.
     ///
     /// `Optional` rather than a plain `String` because `nil` is a working state, not a stub: with no
     /// address the report sheet offers only the share sheet, so the feature degrades to "the tester

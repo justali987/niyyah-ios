@@ -113,6 +113,16 @@ struct PersistedSettings: Codable, Equatable {
     /// `NotificationSettingsView`'s "quiet by design" footer); playing the athan over it by default
     /// would work against that.
     var playAthanDuringFocus: Bool
+    /// Raises a system alarm at each prayer time instead of leaving the adhan to a notification
+    /// sound. Off by default, and not merely out of caution: it needs its own permission prompt,
+    /// it deliberately overrides silent mode and Focus, and it holds the screen until stopped —
+    /// none of which anyone should discover by surprise after an update.
+    ///
+    /// Requires iOS 26 (`AlarmKit`). The stored value is kept on an older device rather than
+    /// cleared, so it applies if that phone is later updated; `AdhanAlarmScheduler.isSupported`
+    /// decides whether the control is even shown. See `AdhanAlarmPlanner` for why this exists at
+    /// all: a notification sound is cut when its banner retracts, and no clip length fixes that.
+    var fullAdhanAlarmEnabled: Bool
     /// The Family section's parent-controlled settings. Its own struct (rather than loose fields
     /// here) because it carries several related knobs and its own forward-compatible decoding.
     var family: FamilyPreferences
@@ -145,6 +155,7 @@ struct PersistedSettings: Codable, Equatable {
         adhkarWidgetEnabled = try c.decodeIfPresent(Bool.self, forKey: .adhkarWidgetEnabled) ?? true
         hadithOfDayEnabled = try c.decodeIfPresent(Bool.self, forKey: .hadithOfDayEnabled) ?? true
         playAthanDuringFocus = try c.decodeIfPresent(Bool.self, forKey: .playAthanDuringFocus) ?? false
+        fullAdhanAlarmEnabled = try c.decodeIfPresent(Bool.self, forKey: .fullAdhanAlarmEnabled) ?? false
         family = try c.decodeIfPresent(FamilyPreferences.self, forKey: .family) ?? FamilyPreferences()
         quran = try c.decodeIfPresent(QuranPreferences.self, forKey: .quran) ?? QuranPreferences()
         prayerIntelligence = try c.decodeIfPresent(
@@ -169,6 +180,7 @@ struct PersistedSettings: Codable, Equatable {
         adhkarWidgetEnabled: Bool = true,
         hadithOfDayEnabled: Bool = true,
         playAthanDuringFocus: Bool = false,
+        fullAdhanAlarmEnabled: Bool = false,
         family: FamilyPreferences = FamilyPreferences(),
         quran: QuranPreferences = QuranPreferences(),
         prayerIntelligence: PrayerIntelligencePreferences = PrayerIntelligencePreferences()
@@ -189,6 +201,7 @@ struct PersistedSettings: Codable, Equatable {
         self.adhkarWidgetEnabled = adhkarWidgetEnabled
         self.hadithOfDayEnabled = hadithOfDayEnabled
         self.playAthanDuringFocus = playAthanDuringFocus
+        self.fullAdhanAlarmEnabled = fullAdhanAlarmEnabled
         self.family = family
         self.quran = quran
         self.prayerIntelligence = prayerIntelligence

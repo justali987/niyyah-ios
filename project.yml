@@ -75,6 +75,12 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        # Required for the full-adhan alarm. Apple's AlarmKit guide is explicit that if this
+        # key is missing or its value empty, the app simply cannot schedule alarms — and it
+        # fails by never alerting rather than by throwing, so its absence would look like a
+        # prayer time being missed. Plain language, and it names the two things people notice:
+        # that it is loud on purpose, and that they chose it.
+        NSAlarmKitUsageDescription: "Rahmah schedules an alarm at each prayer time you choose, so the call to prayer is heard in full even when your iPhone is locked or silenced. Prayer-time alarms are off until you turn them on."
         # Location powers prayer-time accuracy and the Qibla bearing. Plain-language string, per
         # App Review guidance — no jargon, states the user benefit.
         NSLocationWhenInUseUsageDescription: "Rahmah uses your location to calculate prayer times and the Qibla direction on your device. To show your city's name, iOS sends your coordinates to Apple's geocoding service. If you search for places to pray nearby, your coordinates are also sent to the OpenStreetMap Overpass service and to Apple Maps."
@@ -89,11 +95,19 @@ targets:
         # Arabic has no positioning rule for shadda+kasra and renders a zair as a zabar, changing
         # the meaning). Nothing errors or logs when the registration is missing, so
         # NiyyahTests/QuranFontTests loads each family out of the real bundle.
-        # Both are SIL OFL 1.1; the licences ship beside them in NiyyahKit/Resources/Fonts,
+        # All three are SIL OFL 1.1; the licences ship beside them in NiyyahKit/Resources/Fonts,
         # which is compiled into both the app and the widget so neither can drift from the other.
+        #
+        # DigitalKhattNewMadina is the face for the mushaf reading mode, and is 2.5 MB against
+        # AmiriQuran's 134 KB — it carries the whole Madani Mushaf's calligraphy rather than a
+        # letterform set. Registered in the app only: the widget shows one ayah in Amiri Quran and
+        # would pay the 2.5 MB for nothing. Its copyright line declares no Reserved Font Name, which
+        # matters if the build-time justification route is ever taken, because that produces a
+        # modified font and OFL would otherwise require renaming it.
         UIAppFonts:
           - AmiriQuran.ttf
           - ScheherazadeNew-Regular.ttf
+          - DigitalKhattNewMadina.otf
     entitlements:
       path: Generated/Niyyah.entitlements
       properties:

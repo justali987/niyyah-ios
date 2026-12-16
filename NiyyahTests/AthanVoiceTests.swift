@@ -115,6 +115,10 @@ final class AthanVoiceTests: XCTestCase {
             AthanVoice.default.notificationNames(for: .fajr),
             [AthanVoice.default.fajrNotificationName, AthanVoice.default.notificationName]
         )
+        XCTAssertEqual(
+            AthanVoice.default.alarmNames(for: .fajr),
+            [AthanVoice.default.fajrAlarmName, AthanVoice.default.alarmName]
+        )
     }
 
     /// The fallback must stay inside one voice. Hearing one reciter at Fajr and another at Maghrib
@@ -122,7 +126,9 @@ final class AthanVoiceTests: XCTestCase {
     func testNoPrayerEverFallsBackToADifferentVoice() {
         for voice in AthanVoice.allCases {
             for prayer in Prayer.salah {
-                let names = voice.playbackNames(for: prayer) + voice.notificationNames(for: prayer)
+                let names = voice.playbackNames(for: prayer)
+                    + voice.notificationNames(for: prayer)
+                    + voice.alarmNames(for: prayer)
                 for name in names {
                     XCTAssertTrue(
                         name.hasPrefix(voice.resourcePrefix),
@@ -139,6 +145,43 @@ final class AthanVoiceTests: XCTestCase {
         for prayer in Prayer.salah where prayer != .fajr {
             XCTAssertEqual(AthanVoice.default.playbackNames(for: prayer).count, 1)
             XCTAssertEqual(AthanVoice.default.notificationNames(for: prayer).count, 1)
+            XCTAssertEqual(AthanVoice.default.alarmNames(for: prayer).count, 1)
+        }
+    }
+
+    // MARK: - The alarm pair
+
+    /// The six resources are three pairs, and each pair has to be distinct from the other two. A
+    /// name collision would mean one facility quietly reading another's file: the alarm finding the
+    /// 18-second clip, or `AVAudioPlayer` finding a CAF where it expected the delivered mp3.
+    func testEveryResourceNameIsDistinct() {
+        for voice in AthanVoice.allCases {
+            let names = [
+                voice.playbackName, voice.fajrPlaybackName,
+                voice.notificationName, voice.fajrNotificationName,
+                voice.alarmName, voice.fajrAlarmName
+            ]
+            XCTAssertEqual(
+                Set(names).count, names.count,
+                "\(voice.rawValue) has two resources sharing a name: \(names)"
+            )
+        }
+    }
+
+    /// `_alarm` must not be a prefix of `_alarm_fajr` in the wrong direction, and neither may
+    /// collide with the notification names by a substring accident. Asserted on the literal shape
+    /// because this is what `Bundle.main.url(forResource:)` is handed.
+    func testTheDefaultVoicesAlarmNamesAreTheExpectedFiles() {
+        XCTAssertEqual(AthanVoice.default.alarmName, "athan_alarm")
+        XCTAssertEqual(AthanVoice.default.fajrAlarmName, "athan_alarm_fajr")
+    }
+
+    /// Adding a voice is meant to be a case plus six files. If a new case ever derives its alarm
+    /// names from something other than the prefix, this catches it before the files go missing.
+    func testEveryVoicesAlarmNamesFollowFromItsPrefix() {
+        for voice in AthanVoice.allCases {
+            XCTAssertEqual(voice.alarmName, "\(voice.resourcePrefix)_alarm")
+            XCTAssertEqual(voice.fajrAlarmName, "\(voice.resourcePrefix)_alarm_fajr")
         }
     }
 }
