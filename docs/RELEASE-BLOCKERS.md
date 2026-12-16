@@ -47,6 +47,12 @@ them is rediscovered as an open question.
 | **How the full adhan is delivered instead** | **Chained notification segments, Fajr only.** Seven 29-second cuts of the 193.85-second Fajr recitation, fired 29 seconds apart, sharing a thread identifier so they arrive as one grouped banner. Dhuhr through Isha keep the single trimmed clip. Chosen over chaining all five because the pending-notification ceiling is 64: all five would cover a day and a half, Fajr-only covers about five days. **This reverses the AGENTS.md rule against chaining**, which was amended in the same commit rather than left contradicting the code |
 | **Repository visibility** | **Public.** `niyyah-ios` was made public on 14 December 2026, which also makes GitHub Actions free. No keys, certificates or provisioning profiles were ever committed; the support address was already published. Note that `docs/athan-recording-permission.md` is still a blank unsigned template, and the adhan audio is now publicly downloadable |
 
+### Decisions taken 16 December 2026
+
+| Question | Decision |
+|---|---|
+| **Nearby prayer spaces** — the mosque and musalla finder | **Withheld from 1.0, not removed.** `FeatureFlags.nearbyPrayerSpaces` is `false`. The owner's report: *"the pray area and mosque finder mostly doesn't work"*. The Overpass/Foursquare lookup often returns nothing useful, leaving a card that does nothing — a worse first impression than not offering it. Three surfaces go dark (the Today card, the Journey row, the More toggle); the model, providers, CloudKit repository and the stored preference all stay, so the flag flips back cleanly. Shipped on `a31f32c`, tag `build-20261216-2001`, CI green (616 tests) |
+
 **B3 is stale and should be read as closed.** It records the parent gate's Arabic strings as
 missing. Checked on 2 December 2026: all fourteen are present in `ar.lproj/Localizable.strings` —
 "For a grown-up", "Not now", "Delete", the `"What is %@ times %@?"` format and all ten number
