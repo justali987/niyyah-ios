@@ -81,4 +81,24 @@ enum FeatureFlags {
     /// rather than the preference alone, so an internal tester who had the feature switched on is
     /// not left with a half-working card and no way to dismiss it.
     static let nearbyPrayerSpaces = false
+
+    /// The Quran reader tab.
+    ///
+    /// Withheld from 1.0 by the owner on 26 December 2026, to get to a launchable build: *"remove
+    /// quran reading too / disable for the time being so we are ready to launch"*. This takes the
+    /// whole Quran tab out of the tab bar — the surah reader, search and bookmarks — leaving the
+    /// four-tab spine Today / Qibla / Journey / More. The mushaf page inside it was already withheld
+    /// (`mushafPage`); this withholds the reader around it as well.
+    ///
+    /// **The Ayah widget is deliberately kept.** The owner chose to leave the Lock/Home-screen
+    /// verse-of-the-day in place: it reads its own `AyahCache`, renders Uthmani in Amiri Quran with
+    /// no dependency on the reader, and is a calm glanceable surface rather than a reading
+    /// interface. Its deep link (`niyyah://quran`) falls back to Today while the tab is hidden —
+    /// see `AppModel.handleURL` — so a tap never lands on a tab that is not there.
+    ///
+    /// Gates presentation only. `AppTab.quran` stays in the enum (the widget URL mapping and
+    /// `AppTabTests` refer to it), the `QuranView` and every model, service and font stay compiled,
+    /// and `AyahWidgetContent` keeps filling the cache. Flip this to `true` and the tab returns
+    /// exactly as it was.
+    static let quranTab = false
 }

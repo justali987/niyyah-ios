@@ -188,7 +188,10 @@ final class AppModel {
         switch url.host {
         case "today": selectedTab = .today
         case "qibla": selectedTab = .qibla
-        case "quran": selectedTab = .quran
+        // The Ayah widget deep-links here. While the Quran tab is withheld
+        // (`FeatureFlags.quranTab`) there is no such tab to select, so fall back to Today rather
+        // than set `selectedTab` to a tag the TabView no longer renders.
+        case "quran": selectedTab = FeatureFlags.quranTab ? .quran : .today
         case "journey": selectedTab = .journey
         case "focus": shouldStartFocus = true
         case "log":
