@@ -50,6 +50,14 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
     /// make the Quran reader think it is athan time.
     private(set) var previewingVoice: AthanVoice?
 
+    /// Which recitation the audition is playing — the ordinary one or Fajr's.
+    ///
+    /// Only the diagnostics screen ever sets this to anything but `.dhuhr`, and it exists so that a
+    /// second tap on the *same* button stops the audition while a tap on the *other* one switches
+    /// recitation rather than silently doing nothing. The voice picker is unaffected: one prayer,
+    /// one row, same behaviour as before.
+    private(set) var previewingPrayer: Prayer?
+
     /// The prayer whose athan is sounding, and the civil day it belongs to.
     @ObservationIgnored private var sounding: Prayer?
     @ObservationIgnored private var soundingDayKey: String?
@@ -174,12 +182,23 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
     /// a day, and the Fajr take differs only by *aṣ-ṣalātu khayrun min an-nawm*, a line that says
     /// nothing about the voice. Tapping the row already sounding stops it — the same meaning a
     /// second tap carries on the Quran reader's ayah rows.
-    func preview(_ voice: AthanVoice) {
-        let wasPreviewing = previewingVoice
+    ///
+    /// **`prayer` is for the diagnostics screen and nothing else.** The voice picker leaves it at
+    /// the default, which is why the paragraph above still describes what that screen does. Passing
+    /// `.fajr` plays the Fajr take instead, which is the only way to confirm by ear that
+    /// *aṣ-ṣalātu khayrun min an-nawm* is actually in the bundled file — a thing worth being able to
+    /// check without waiting for dawn, and worth checking at all because the *notification* clip at
+    /// Fajr is a known copy of the regular one (`docs/family-content-credits.md`).
+    func preview(_ voice: AthanVoice, prayer: Prayer = .dhuhr) {
+        // Both captured before `teardown`, which clears them. Comparing after it would make the
+        // guard always pass and the second tap never stop anything.
+        let wasVoice = previewingVoice
+        let wasPrayer = previewingPrayer
         teardown()
-        guard wasPreviewing != voice else { return }
-        if start(prayer: .dhuhr, voice: voice, offset: 0) {
+        guard wasVoice != voice || wasPrayer != prayer else { return }
+        if start(prayer: prayer, voice: voice, offset: 0) {
             previewingVoice = voice
+            previewingPrayer = prayer
         }
     }
 
@@ -246,6 +265,7 @@ final class AthanPlayer: NSObject, AVAudioPlayerDelegate {
         player = nil
         isPlaying = false
         previewingVoice = nil
+        previewingPrayer = nil
         sounding = nil
         soundingDayKey = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

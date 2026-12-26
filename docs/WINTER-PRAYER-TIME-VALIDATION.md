@@ -2,9 +2,50 @@
 
 **Prepared at:** `05dddfe` (main, PR #3 merged)
 
-**Status: NOT VERIFIED.** Winter accuracy against an authoritative UAE source has not been
-established, and nothing in this document or in the test suite claims otherwise. This is the
-procedure for establishing it, plus the automated checks that can be made without it — which have
+> **Status changed 30 November 2026: VERIFIED, and the method was wrong.**
+>
+> The owner reported that Athan Pro's timings were more accurate than Rahmah's. They were. This
+> document's stated risk — that offsets fitted in July might not hold in winter — turned out to be
+> real, and three of the six were a minute out.
+>
+> What settled it was §3's own procedure, run on a winter day. **IACAD's page, read on 2026-11-30**,
+> for Dubai: Fajr 5:24, Sunrise 6:42, Dhuhr 12:10, Asr 3:09, Maghrib 5:32, Isha 6:50. Athan Pro's
+> published November table agrees with it digit for digit, exactly as July 21 did — so that table is
+> now a second month of trustworthy ground truth, and it is pinned as
+> `testDubaiMethodFitsRealNovember2026Calendar`.
+>
+> Scoring every integer offset against **both** months (61 days) instead of one:
+>
+> | Prayer | July mean | Nov mean | was | now | exact days of 61 |
+> |---|---|---|---|---|---|
+> | Fajr | +0.29 | −0.27 | 0 | 0 | 44 → 44 |
+> | Sunrise | −3.52 | −3.90 | −3 | **−4** | 18 → **43** |
+> | Dhuhr | +2.84 | +2.77 | +3 | +3 | 49 → 49 |
+> | Asr | +0.35 | +0.53 | +1 | **0** | 27 → **34** |
+> | Maghrib | +3.19 | +3.50 | +3 | +3 | 40 → 40 |
+> | Isha | −0.61 | −0.03 | −1 | **0** | 20 → **41** |
+>
+> Exact agreement with the authority goes from 198 to 251 of 366 prayer-days: **54% → 69%**.
+>
+> **The remaining 1 minute is a floor, not a to-do.** No integer offset reaches zero worst-error in
+> either month, because the authority's table is not pure astronomy plus a constant — the residual
+> drifts within each month (Sunrise needs between −4 and −3; Maghrib between +3 and +4). Athan Pro
+> matches exactly because it reproduces the authority's own method. Closing the last minute means
+> reproducing IACAD's algorithm — their page credits the International Astronomical Center — or
+> shipping their table. Neither is done.
+>
+> **One limitation of the refit, stated because it is real.** The raw astronomy used for scoring came
+> from the Aladhan API at the same 18.2°/18.2° angles, not from this engine, because the work ran on
+> a Windows machine with no Swift toolchain. The two agree to within seconds and matched this engine
+> on all six prayers for 2026-07-21 — but **not always to the same minute**: on 2026-07-20 the
+> engine's Isha was 20:36 where Aladhan plus the old offsets gives 20:37. Rounding flips on some
+> days. That is why the three primary-source tests were rewritten to assert *within one minute of the
+> published source* rather than to hold the engine's own output, and why the refit's exact per-day
+> effect is confirmed only once macOS CI runs.
+
+**Original status (superseded): NOT VERIFIED.** Winter accuracy against an authoritative UAE source
+has not been established, and nothing in this document or in the test suite claims otherwise. This is
+the procedure for establishing it, plus the automated checks that can be made without it — which have
 been added and do pass.
 
 ---

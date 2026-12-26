@@ -33,6 +33,8 @@ private.
 | `athan_fajr.mp3` | Fajr adhan, processed (mosque ambience) | As delivered — MP3 320 kbps, 3m14s |
 | `athan_notification.wav` | Regular adhan, original clean | Trimmed to 18.2s — the clip's own second natural pause — with a 0.3s fade across the silence after it; mono 44.1 kHz 16-bit linear PCM |
 | `athan_notification_fajr.wav` | Fajr adhan, original clean | Same treatment |
+| `athan_alarm.caf` | Regular adhan, processed (mosque ambience) | Whole take, uncut — 2m48s. Downmixed to mono and encoded IMA4 at 44.1 kHz; 3.9 MB |
+| `athan_alarm_fajr.caf` | Fajr adhan, processed (mosque ambience) | Same treatment — 3m14s, 4.5 MB |
 
 The notification clips are cut from the **clean** versions rather than the processed ones: a cut
 through a 2–3 second reverb tail sounds truncated, and a notification has to read clearly at low
@@ -48,6 +50,32 @@ silence to within a single bit. `athan_notification_fajr.wav` is a second copy o
 adhan, so the notification at Fajr does *not* contain *aṣ-ṣalātu khayrun min an-nawm*. The
 in-app `athan_fajr.mp3` is a genuinely different recitation; only the notification clip is a
 duplicate. A real Fajr notification cut is still needed.
+
+### The alarm pair, and why the same recitation ships twice
+
+Added 25 November 2026, for the AlarmKit prayer-time alarm. The alarm facility does not read mp3, so
+the takes already bundled as `athan.mp3` and `athan_fajr.mp3` cannot be reused as they are. These
+are the same two processed masters, converted rather than re-edited:
+
+```
+ffmpeg -i "proccessed azan.wav" -ar 44100 -ac 1 -c:a adpcm_ima_qt athan_alarm.caf
+```
+
+Converted from the delivered 24-bit WAV masters, not from the bundled mp3s, so nothing is transcoded
+twice. Mono and IMA4 because the pair is bundled *in addition to* the mp3s: 8.4 MB for both, against
+roughly 32 MB had they been linear PCM.
+
+**Nothing is cut.** That is the point of them rather than an accident of conversion. An alarm holds
+until a person stops it and sounds its audio while it holds, so a clip here would repeat; the whole
+recitation means any repeat falls after the adhan has finished. The requirement is recorded in
+`AGENTS.md` under Athan playback, and `NiyyahTests/AlarmSoundAssetTests.swift` fails if either file
+is ever replaced with something clip-length.
+
+**These two are genuinely different recordings**, unlike the notification pair above — the first
+twenty seconds and the 60–90 second window both differ, and the lengths differ by 25 seconds. So the
+*alarm* at Fajr does carry *aṣ-ṣalātu khayrun min an-nawm*. The missing Fajr notification cut is
+still missing, and still wanted for the iOS 17–25 path, but it is no longer the only way anyone
+hears Fajr.
 
 The masters (all eight delivered files, raw and processed) are **not** in this repository. They are
 roughly 230 MB and belong in the owner's own archive, not in git history.
@@ -173,6 +201,107 @@ children.
 |---|---|---|---|
 | `AmiriQuran.ttf` | Amiri Project, release 1.003 (github.com/aliftype/amiri) | SIL Open Font License 1.1 (`OFL-AmiriQuran.txt`, bundled) | Uthmani script in the Quran reader |
 | `ScheherazadeNew-Regular.ttf` | SIL Global, release 4.500 (github.com/silnrsi/font-scheherazade) | SIL Open Font License 1.1 (`OFL-ScheherazadeNew.txt`, bundled) | IndoPak script in the Quran reader |
+| `DigitalKhattNewMadina.otf` | DigitalKhatt, release v1.0.0 (github.com/DigitalKhatt/madinafont) | SIL Open Font License 1.1 (`OFL-DigitalKhattNewMadina.txt`, bundled) — © 2020–2025 Amine Anane; © 2024–2025 Tarteel Inc. | mushaf reading mode |
+
+**On `DigitalKhattNewMadina.otf`, added 28 November 2026.** 2,592,120 bytes, sfnt tag `OTTO`, family
+name `DigitalKhatt New Madina`. Amine Anane's Metafont-derived variable font, cut to match the 1420H
+Madani Mushaf.
+
+It was chosen over the obvious alternative for one reason: **the alternative's rights are not
+stated.** A page-accurate mushaf is normally built from the King Fahd Complex page fonts — 604 fonts,
+one per printed page, each glyph a whole pre-shaped word — and those give exact print fidelity with
+no justification work at all. But every source for them is silent on copyright. The Quranic Universal
+Library's licence tab for QPC V2 reads, in those words, *"We don't have copyright information for
+this resource"*; the official KFGQPC mirror carries `NOASSERTION`; the community archive carries no
+licence at all. That is the position the athan audio was in before the commission was signed
+(§1), and it was not shipped from there either. The same applies to the page **layout** data, which
+QUL describes as an *"exact copy of KFGQPC V2 (1421H print) layout"* and also publishes without
+copyright information — so page-and-line fidelity stays blocked until someone asks KFGQPC directly.
+
+Two costs of that choice, both accepted knowingly. It is **2.5 MB** against Amiri Quran's 134 KB,
+because it carries a mushaf's calligraphy rather than a letterform set — still a fiftieth of the
+56–199 MB the page fonts measure. And DigitalKhatt's real contribution, stretching letters to justify
+a line the way a calligrapher does, lives in a **HarfBuzz fork** that CoreText cannot run, so the
+first pass justifies by whitespace and reads looser than print. The documented route to fixing that
+is to precompute the stretches at build time, as `quran-madina-html` does; the fork would then be a
+build tool, the way ffmpeg was for the athan.
+
+Verified before committing, the same way the other two were. The file's sfnt tag, size and `name`
+table were read directly, and its `cmap` was checked against **every scalar in the whole Uthmani
+edition** rather than against a sample: of the 70 distinct scalars the text uses, it covers all but
+three. `U+FEFF` opens Al-Fatiha 1:1 in the API payload and is already removed by
+`QuranService.cleaned`, so it never reaches a font. The other two are real gaps, each occurring
+exactly once in the Quran and both inside a word:
+
+| Scalar | Name | Ayah |
+|---|---|---|
+| `U+06EA` | ARABIC EMPTY CENTRE LOW STOP | Hud 11:41 |
+| `U+06EB` | ARABIC EMPTY CENTRE HIGH STOP | Yusuf 12:11 |
+
+Amiri Quran has both, so those two ayahs are set in Amiri Quran **in their entirety** rather than
+falling back per character — see `MushafFont` for why a mark from one face in the middle of another
+face's word was rejected. `MushafFontTests` re-derives this from the shipped font at runtime, so if
+DigitalKhatt adds the glyphs the test fails and says to delete the exception.
+
+Its copyright line declares **no Reserved Font Name**, unlike a typical OFL release. Worth recording:
+it means the build-time justification route, which necessarily produces a modified font, would not
+require renaming it.
+
+**The mushaf page and the IndoPak script, 1 December 2026.** Reported from a device with
+screenshots: in mushaf reading mode some marks overlapped, and words came apart mid-word — بِمَآ and
+وَبِالْاٰخِرَةِ visibly split in Al-Baqara. The reader was on the IndoPak script.
+
+Surveyed both editions in full against the shipped fonts rather than reasoning from the screenshots:
+
+| Text | DigitalKhatt lacks | Amiri Quran lacks | Scheherazade lacks | Waqf marks stacked on one base |
+|---|---|---|---|---|
+| Uthmani (69 scalars) | 2 scalars, 2 uses | none | — | 0 |
+| IndoPak (80 scalars) | **18 scalars, 15,140 uses** | 8 scalars, 195 uses | 1 scalar, 1 use | **108 places** |
+
+`U+0615` accounts for 3,542 of those uses and `U+06E4` for 2,723. A scalar the face lacks makes iOS
+fall back for that one character, and a fallback ends the shaping run — which is why whole words
+split rather than one mark looking wrong.
+
+The stacking is a second, independent gap. Checked the GPOS `mkmk` coverage of all seven waqf marks:
+Scheherazade New can place every one of them on top of another mark, DigitalKhatt can place only
+`U+06D7` on `U+06DC`, and Amiri Quran none at all. Amiri never needs to, because the Uthmani edition
+has **zero** stacked runs; IndoPak has 108, including the only three-mark stack in the Quran, at
+Al-Baqara 2:2 — the second ayah anyone opens.
+
+So the mushaf page now always renders the Uthmani text (`QuranScript.rendered`). DigitalKhatt is cut
+to the 1420H Madani Mushaf and that mushaf is Uthmani; asking it to set IndoPak was a category
+error, not a near miss. Ordinary reading is untouched — Scheherazade New covers IndoPak — and the
+toggle's footer tells an IndoPak reader that the page is Uthmani, because a script that changed
+silently would be indistinguishable from a bug.
+
+**The waqf marks, 30 November 2026.** A second positional defect in the same family as the one below,
+reported the same way — from a device, by someone reading: the pause marks *"aren't appearing centred
+in the line, instead they appear below the lines."*
+
+Two measurements explain it, and neither is a guess. The edition hands these marks over as **their
+own space-separated token** — Al-Baqara 2:2 arrives as nine tokens and two of them are nothing but a
+mark, a space on each side. Across the whole edition that happens **4,364 times in 2,640 of 6,236
+ayahs**, 42% of the Quran. And the fonts give those glyphs **no width at all**: read from `hmtx`,
+every one of `U+06D6`–`U+06DC` has an advance of zero in Amiri Quran, exactly like a fatha. Their
+height comes not from the outline but from GPOS mark-to-base anchoring, which lifts the mark onto the
+letter beneath it. With a space on each side there is no letter beneath, no anchor applies, and the
+glyph is drawn at the pen origin — on the baseline.
+
+The fix is to delete the space *before* the mark so it attaches to the preceding word
+(`WaqfMarks.joined`, applied in `QuranService` and `AyahWidgetContent`). Verified over all 6,236
+ayahs before shipping: 2,640 ayahs change, exactly 4,364 spaces are removed, and with every space
+stripped from both versions the scalar sequences are **identical in all of them**. No letter, vowel
+or pause sign is added, removed, reordered or respelled — only a word boundary moves.
+
+What is deliberately **not** joined, because the same measurement says so: `U+06DD` end of ayah
+(1279 units, 127.9% em), `U+06DE` start of rub el hizb (652), and `U+06E9` place of sajdah (671) are
+**spacing** glyphs. They are drawn to stand between words and render correctly where they are;
+attaching them would push a decorative symbol onto the text. The rule is not "join anything that
+looks like a mark" but "join the marks the font cannot place on their own". One wrinkle recorded for
+whoever reads this next: `U+06D9` is zero-width in Amiri Quran but a 291-unit spacing glyph in
+DigitalKhatt New Madina, so the correct set is font-dependent while the fix is text-level. It is
+joined anyway — a mark on the baseline is a content error, a mark set slightly close to its word is
+not.
 
 Added 14 November 2026, and **not** a styling choice. The reader previously used `Font.system`, so
 Quranic text was set in SF Arabic, Apple's UI typeface. Reported from a device: *"instead of zair it

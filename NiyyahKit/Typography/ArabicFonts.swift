@@ -25,4 +25,27 @@ public enum ArabicFonts {
     /// Chosen for its rights and its mark positioning, not for authenticity: it is not a South Asian
     /// mushaf face and a reader who learned from one will notice.
     public static let indopak = "Scheherazade New"
+
+    /// DigitalKhatt New Madina — the face for mushaf reading mode.
+    ///
+    /// Amine Anane's Metafont-derived variable font, cut to match the 1420H Madani Mushaf, licensed
+    /// SIL OFL 1.1 (© Amine Anane; © Tarteel Inc.). Chosen over the King Fahd Complex page fonts for
+    /// one reason above all others: **its rights are stated and theirs are not.** The QPC page fonts
+    /// would give exact print fidelity, but every source for them — the Quranic Universal Library,
+    /// the official KFGQPC mirror, the community archives — either says nothing about copyright or
+    /// says so in those words ("We don't have copyright information for this resource"). That is the
+    /// position the athan audio was in before the commission was signed, and it was not shipped from
+    /// there either.
+    ///
+    /// The trade is size and justification. 2.5 MB against Amiri Quran's 134 KB, because this font
+    /// carries a mushaf's calligraphy rather than a letterform set — still a fiftieth of the 56–199
+    /// MB the 604 page fonts would cost. And DigitalKhatt's real trick, stretching letters to justify
+    /// a line the way a calligrapher does, lives in a HarfBuzz fork that CoreText cannot run, so the
+    /// first pass justifies by whitespace and will read looser than print.
+    ///
+    /// **Two marks in the whole Quran are missing from it**, each used exactly once, and both inside
+    /// a word: `U+06EA` (empty centre low stop) in Hud 11:41, and `U+06EB` (empty centre high stop)
+    /// in Yusuf 12:11. Amiri Quran has both. See `MushafFont` for how those two ayahs are handled and
+    /// why per-character fallback was not the answer.
+    public static let madina = "DigitalKhatt New Madina"
 }

@@ -168,12 +168,34 @@ graceful-degradation path verified yet.
 |---|---|
 | Does the app still build and run with both audio files absent? | Yes — both consumers guard for it, and now so does the UI |
 | Would a user see a control that does nothing? | No — gated, with tests |
-| Is the athan credited anywhere in-app? | **No** — and it must not be until its source is known |
-| Is the licensing question resolved? | **No. This is a human decision** (§4) |
+| Is the athan credited anywhere in-app? | Yes — the reciter is named beside the control that plays him (`AthanVoice.reciterName`) |
+| Is the licensing question resolved? | **Yes, as of 2 November 2026.** See the correction below |
+
+### Correction, 25 November 2026 — §4 was answered three weeks ago
+
+The two rows above read **No** for most of this document's life, and sections 3 and 4 are written on
+that footing. They are out of date, and the staleness was doing real harm: it was the stated reason
+for not bundling the full recitation, twenty-three days after the question had been settled.
+
+The adhan was **commissioned**, and the rights were **assigned in writing** — Voice Recording Rights
+Assignment and Consent Agreement, signed by both parties 2 November 2026, fee paid, rights assigning
+on payment. Worldwide, exclusive, perpetual, irrevocable, royalty-free, transferable, sublicensable.
+Moral rights waived, including objection to edits, which is what permits the trimmed clips. The
+reciter is Sayed Walid Rahimi, commissioned via Upwork job #1027185225.
+
+The record is `docs/family-content-credits.md`, and `AthanVoice` has carried the same statement in a
+doc comment since the voice picker was built. Read that file, not sections 3 and 4 of this one, for
+the rights position. Those sections are kept because they are the audit that caused the commission;
+they describe a problem that has since been solved, not a problem that exists.
 
 ---
 
 ## 8. The full-athan question, and why v1 ships a short clip
+
+> **Superseded on 25 November 2026 by section 9.** What follows is accurate as the
+> record of a decision taken on 4 and 13 November, and the constraints it describes still
+> hold. The conclusion does not: AlarmKit is no longer a v1.1 deferral, and "keeps sounding
+> until dismissed" is no longer the goal. Read section 9 first.
 
 Raised on 4 November 2026: other athan apps play the full adhan without the app being open. If they
 can, why can't Rahmah?
@@ -229,3 +251,123 @@ real feature work, outside the v1 scope freeze, days before a first submission.
 
 It makes a clear v1.1 headline: the athan sounds through silent mode and keeps going until you stop
 it.
+
+---
+
+## 9. The requirement, as the owner stated it on 25 November 2026
+
+> *"I want the athan to be continuously played but not looped. Instead of the position of the
+> phone, standby or silent, app open or app closed, the athan should always play when its time for
+> the athan to play."*
+
+Recorded as a rule in `AGENTS.md` under **Athan playback**. Three things it asks for, and they are
+not the same thing:
+
+1. **In full.** The recitation reaches its own ending rather than being cut at a time limit.
+2. **Once.** Not looped. A fragment of the call to prayer repeating is explicitly not the answer --
+   it is a worse outcome than a short clip, not a better one.
+3. **Regardless of device state.** Locked, silent, Focus on, app closed. No exceptions.
+
+### What (1) and (3) cost, and what (2) now rules out
+
+Section 8 established that no notification sound delivers (1) or (3): the documented cap is *"less
+than 30 seconds"*, and a banner retracting on an unlocked phone stops the sound wherever it has got
+to. That is settled and unchanged.
+
+AlarmKit, built on branch `claude/full-adhan-alarm` (commit `0102827`), delivers (3). Apple's own
+words are that an alarm *"overrides both a device's focus and silent mode, if necessary"*, and the
+system schedules it, so it fires with the app not running.
+
+Requirement (2) is what is newly at risk, and it points straight at the open question rather than
+away from it. An AlarmKit alarm presents like a Clock alarm and holds until someone taps Stop. If it
+sounds its audio on a **loop** while it holds -- which is what a Clock alarm does -- then the build
+currently in CI hands it the 18.2-second clip and a person hears the opening of the adhan over and
+over. That satisfies (3) while violating (2) more offensively than today's behaviour does, because
+what repeats is scripture cut mid-phrase.
+
+So the device test has two questions, not one, and the second now matters more than the first:
+
+- **Does `AlertSound.named(_:)` accept a file longer than 30 seconds?** Apple documents no limit
+  here, unlike `UNNotificationSound`, but documents no absence of one either.
+- **Does the alarm loop its sound while the alert holds?**
+
+### The resolution each answer implies
+
+| Longer file accepted | Loops | What it means |
+|---|---|---|
+| Yes | Yes | The loop point falls after the adhan has finished, so it is heard once, whole. The requirement is met. |
+| Yes | No | Met, and more cleanly. |
+| No | Yes | **Blocked.** A 30-second ceiling plus a loop cannot produce (1) and (2) together. Say so; do not reach for background audio. |
+| No | No | Partial: silent mode and a closed app are solved, the full length is not. |
+
+The top two rows are the ones the build now aims at, and the file it carries is the whole recitation
+either way.
+
+### The format job is already solved, and it did not need a Mac
+
+The full take exists as mp3 (`Niyyah/Resources/Audio/athan.mp3`, `athan_fajr.mp3`) and as a 48 MB
+raw WAV under `Original Raw/`. The system sound facilities read Linear PCM, IMA4, uLaw and aLaw in
+`.caf`, `.aiff` or `.wav` -- not mp3. An earlier draft of this section said that meant `afconvert`
+on a Mac. It does not: ffmpeg writes the same IMA4-in-CAF container, and the conversion was verified
+on the Windows development machine.
+
+```
+ffmpeg -i "Original Raw/Azan Edited by Syed/Regular_Adhan_1_Original_Clean.wav"        -ar 22050 -ac 1 -c:a adpcm_ima_qt athan_full.caf
+```
+
+The result is **1.9 MB for the complete 2 minutes 48 seconds** -- `adpcm_ima_qt`, 22.05 kHz, mono,
+confirmed by ffprobe. Against the 1.6 MB the 18.2-second clip already occupies as a 44.1 kHz WAV,
+the whole adhan costs roughly 300 KB more. Bundle size is not the obstacle and never was.
+
+### Done, on 25 November 2026
+
+Both files are bundled and the alarm sounds them:
+
+| File | Length | Size |
+|---|---|---|
+| `athan_alarm.caf` | 2m48s | 3.9 MB |
+| `athan_alarm_fajr.caf` | 3m14s | 4.5 MB |
+
+Converted from the delivered 24-bit WAV masters rather than from the bundled mp3s, so nothing is
+transcoded twice. Mono IMA4 at 44.1 kHz, which is why both fit in 8.4 MB where linear PCM would have
+cost roughly 32 MB. `AthanAudio.alarmSoundFilename` resolves them and **has no fallback to the
+notification clip**, deliberately: a prayer with no full-length sound gets no alarm and keeps its
+ordinary notification, because today's seven-second cut is a better outcome than a fragment on a
+loop.
+
+I had recorded provenance as the blocker here, on the strength of section 7's "No. This is a human
+decision." That was wrong and the correction is above — the rights were assigned on 2 November. The
+owner's answer when asked was simply *"the athan was already given before, just use it."*
+
+**A side-effect worth naming.** The Fajr *notification* clip is a known byte-identical copy of the
+regular one, so for its whole life the notification at Fajr has not contained *aṣ-ṣalātu khayrun min
+an-nawm*. The two full takes are genuinely different recordings — verified by comparing the first
+twenty seconds and the 60-90 second window, and they differ in length by 25 seconds — so the Fajr
+**alarm** does carry it. On iOS 26 and later, Fajr finally sounds like Fajr. The missing Fajr
+notification cut is still wanted for older devices.
+
+### What is left to find out
+
+Only the device behaviour, and the stakes are now lower than they were. If an undocumented length
+cap exists in `AlertSound.named(_:)`, `schedule` throws, `replaceAll` reports that prayer as not
+accepted, and it keeps its notification -- the same degradation as a missing file, and no worse than
+the build before this one. What to check:
+
+- Does the alarm accept a 2m48s sound at all?
+- Does it play the recitation through, or loop it? Either satisfies the requirement now that the
+  file is the whole adhan, but which one it does should be written down here.
+- Does the alert's Stop button cut the audio immediately?
+
+### What stays rejected
+
+Background audio is unchanged from section 8: a battery cost incompatible with the app's whole
+proposition, and App Store guideline 2.5.4 exposure on a first submission. This requirement does not
+reopen it. Chained notifications are likewise still out -- audible gaps between segments are a loop
+by another name.
+
+### iOS 17 to 25
+
+AlarmKit is iOS 26 and later. On an older iPhone the notification path is all there is, so (1) and
+(3) are not deliverable there and the clip behaves as section 8 describes. The toggle in More is
+hidden rather than shown-and-broken on those devices. This is a gap in the requirement, stated
+rather than papered over.

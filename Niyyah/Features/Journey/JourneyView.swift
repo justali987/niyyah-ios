@@ -161,13 +161,18 @@ struct JourneyView: View {
         VStack(spacing: Spacing.lg) {
             NiyyahSection(title: "Tools") {
                 VStack(spacing: Spacing.sm) {
-                    NavigationLink(value: JourneyRoute.musalla) {
-                        seasonalRow(
-                            symbol: "mappin.and.ellipse",
-                            title: "Nearby prayer spaces",
-                            subtitle: "Mosques and musallas near you",
-                            tint: NiyyahColor.emerald
-                        )
+                    // Withheld from 1.0 — see `FeatureFlags.nearbyPrayerSpaces`. The whole row goes
+                    // rather than being disabled: there is nothing a reader could do to make the
+                    // finder work this version, so a greyed-out row would only raise the question.
+                    if FeatureFlags.nearbyPrayerSpaces {
+                        NavigationLink(value: JourneyRoute.musalla) {
+                            seasonalRow(
+                                symbol: "mappin.and.ellipse",
+                                title: "Nearby prayer spaces",
+                                subtitle: "Mosques and musallas near you",
+                                tint: NiyyahColor.emerald
+                            )
+                        }
                     }
                     NavigationLink(value: JourneyRoute.tasbih) {
                         seasonalRow(

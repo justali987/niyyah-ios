@@ -56,6 +56,13 @@ struct SurahDetail: Sendable {
     /// unreachable the reader falls back to Uthmani. Carried on the result so the screen can say so.
     /// Silently serving a different script than the one selected reads to the user as a broken toggle.
     let scriptShown: QuranScript
+
+    /// Whether to print the Basmala as its own line above the first ayah.
+    ///
+    /// Derived from the surah number rather than from the text, and carried here so the view does not
+    /// have to know the rule. False for Al-Fatiha, where the Basmala is ayah 1 and printing it again
+    /// would duplicate it, and false for At-Tawbah, which does not open with it. See `Basmala`.
+    var showsBasmala: Bool { Basmala.opensSurah(number) }
 }
 
 /// api.quran.com's `/quran/verses/indopak` payload. A separate shape from the Al Quran Cloud DTOs

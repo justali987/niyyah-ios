@@ -29,14 +29,17 @@ final class PreferencesTests: XCTestCase {
     }
 
     func testDubaiMethodCarriesUAEPublishedAdjustments() {
-        // The default "Dubai" preset: a fixed Sunrise −3 / Dhuhr +3 / Asr +1 / Maghrib +3 / Isha −1
-        // minute adjustment, no adjustment to Fajr. This is the best-fit integer per prayer across a
-        // full month (31 days) of real Dubai timings from Athan Pro's calendar — see
-        // `CalculationMethod.dubai`'s parameters() case comment and
-        // `PrayerEngineTests.testDubaiMethodFitsRealAthanProCalendarAcrossJuly2026` for the derivation.
-        // Asr and Isha were both refined from an earlier, smaller-sample fit (+2 and 0 respectively).
+        // The default "Dubai" preset: Sunrise −4 / Dhuhr +3 / Asr 0 / Maghrib +3 / Isha 0 minutes,
+        // no adjustment to Fajr.
+        //
+        // **Refitted 30 November 2026, and three of the five changed.** The earlier values
+        // (−3 / +3 / +1 / +3 / −1) were the best-fit integers across July 2026 alone. Fitting
+        // against both July and a real November month — 61 days, after IACAD's own published page
+        // was read on a winter date — moved Sunrise −3→−4, Asr +1→0 and Isha −1→0, and took exact
+        // agreement with the authority from 198 to 251 of 366 prayer-days. See
+        // `CalculationMethod.dubai` and `docs/WINTER-PRAYER-TIME-VALIDATION.md`.
         let adjustments = PrayerPreferences(method: .dubai).configuration.parameters.methodAdjustments
-        XCTAssertEqual(adjustments, [.sunrise: -3, .dhuhr: 3, .asr: 1, .maghrib: 3, .isha: -1])
+        XCTAssertEqual(adjustments, [.sunrise: -4, .dhuhr: 3, .asr: 0, .maghrib: 3, .isha: 0])
     }
 
     func testOtherMethodsCarryNoMethodAdjustmentsByDefault() {

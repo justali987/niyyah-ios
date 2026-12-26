@@ -358,3 +358,84 @@ jobs:
             -only-testing:NiyyahTests \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             CODE_SIGNING_ALLOWED=NO
+
+  tag-for-testflight:
+    # Sends `main` to TestFlight, and nothing else here does.
+    #
+    # **Why this is a job and not a schedule.** The owner asked on 28 November 2026 to see TestFlight
+    # updated "after every one hour if there are changes", and only while it stays free. The obvious
+    # reading — an hourly cron that checks whether `main` moved — is not free: GitHub bills per job
+    # rounded up to a whole minute, so 24 x 30 wake-ups cost about 720 minutes a month against a
+    # $12 included allowance, roughly half of it spent discovering that nothing had changed. The
+    # owner chose this instead.
+    #
+    # A push to `main` already starts this workflow, so the change is already known about and the
+    # macOS job above has already decided whether it works. Tagging from here costs one short ubuntu
+    # job per merge, spends nothing on idle hours, and reports sooner than hourly polling ever could.
+    #
+    # **And it tags only green commits**, which the hourly poll could not promise. `AGENTS.md` says
+    # that only a green macOS CI run on the exact commit counts as build evidence; `needs:` makes
+    # that literally true of every build that now reaches a tester. A commit whose tests fail is
+    # never sent, and a documentation-only push skips `build-and-test` and so skips this too.
+    needs: build-and-test
+    if: >-
+      github.event_name == 'push'
+      && github.ref == 'refs/heads/main'
+      && github.repository == 'justali987/niyyah-ios'
+    runs-on: ubuntu-latest
+    permissions:
+      # Pushing the tag is the entire job. Nothing else is needed.
+      contents: write
+    env:
+      # Codemagic's free allowance is 500 macOS minutes a month, shared with Relay, and a Niyyah
+      # build takes 4-10 of them. This caps automatic builds well below that so a busy month cannot
+      # spend the lot and leave Relay unable to build. Hand-cut tags still work when the cap is hit.
+      MONTHLY_TAG_CAP: "40"
+    steps:
+      - name: Check out with tags
+        uses: actions/checkout@v4
+        with:
+          # Tag history is the whole input to the decisions below; a shallow clone has none of it.
+          fetch-depth: 0
+
+      - name: Tag this commit for a Codemagic build
+        run: |
+          set -euo pipefail
+
+          head="$(git rev-parse HEAD)"
+          echo "main is green at $head"
+
+          # A re-run of this workflow would otherwise cut a second tag for a commit already built.
+          existing="$(git tag --points-at "$head" -l 'build-*' | head -n 1 || true)"
+          if [ -n "$existing" ]; then
+            echo "$head is already tagged $existing. Nothing to do."
+            exit 0
+          fi
+
+          month="$(date -u +%Y%m)"
+          used="$(git tag -l "build-${month}*" | wc -l | tr -d ' ')"
+          echo "Build tags so far this month: $used (cap ${MONTHLY_TAG_CAP})"
+          if [ "$used" -ge "${MONTHLY_TAG_CAP}" ]; then
+            echo "::warning::Monthly build cap reached ($used >= ${MONTHLY_TAG_CAP}). Not tagging, to"
+            echo "::warning::protect the 500 free macOS minutes shared with Relay."
+            exit 0
+          fi
+
+          tag="build-$(date -u +%Y%m%d-%H%M)"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "Tag $tag already exists. Leaving it alone."
+            exit 0
+          fi
+
+          # Lightweight, like every build tag cut by hand, so no committer identity is needed and the
+          # tag means exactly "this commit passed CI and was sent to build".
+          git tag "$tag" "$head"
+          git push origin "$tag"
+          echo "Pushed $tag. Codemagic watches build-* and takes it from here."
+          {
+            echo "### Sent to TestFlight"
+            echo ""
+            echo "- tag: \`$tag\`"
+            echo "- commit: \`$head\`"
+            echo "- build tags this month: $((used + 1)) of ${MONTHLY_TAG_CAP}"
+          } >> "$GITHUB_STEP_SUMMARY"

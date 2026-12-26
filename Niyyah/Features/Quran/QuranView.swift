@@ -57,9 +57,32 @@ struct QuranView: View {
                         Text(surah.englishName)
                             .font(NiyyahFont.cardTitle)
                             .foregroundStyle(NiyyahColor.textPrimary)
+                            // Pinned to one line so the row's height cannot depend on a name's
+                            // length. The widest measured is 109pt in a 145pt column, so this
+                            // never bites today — it is here so that it cannot start to.
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.9)
                         Text("\(surah.englishNameTranslation) · \(surah.numberOfAyahs) ayahs")
                             .font(NiyyahFont.caption)
                             .foregroundStyle(NiyyahColor.textSecondary)
+                            // **Two lines, always, whether or not the second is used.**
+                            //
+                            // Measured on a device: this column is about 145pt wide, and the
+                            // subtitle wraps whenever the translated name is long. "The Women
+                            // · 176 ayahs" needs ~148pt and misses by three; "The Family of
+                            // Imraan · 200 ayahs" needs ~208pt and misses by sixty. So roughly
+                            // half the rows wrapped and half did not, and the list alternated
+                            // between 75.7pt and 96.7pt tall in no order a reader could predict.
+                            // That unevenness was the whole of what looked wrong — measured
+                            // against the same screenshot, the English edge sat at 196.7pt and
+                            // the Arabic at 65.0pt in every single row.
+                            //
+                            // Sixty points cannot be reclaimed by narrowing the Arabic column, so
+                            // the choice was to change the height or the content. Reserving the
+                            // space keeps every word: nothing is truncated, nothing is scaled
+                            // down to fit, and no row is taller than its neighbour. The cost is
+                            // about one and a half surahs of what fits on screen, paid evenly.
+                            .lineLimit(2, reservesSpace: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, .leftToRight)

@@ -1,5 +1,8 @@
 import SwiftUI
 import AVFoundation
+// For UIColor, which the mushaf page's attributed string needs. SwiftUI's Color cannot be an
+// NSAttributedString attribute.
+import UIKit
 
 /// The mushaf as one swipeable volume. The tapped surah opens, and swiping moves between all 114 —
 /// right-to-left, the direction a printed mushaf turns.
@@ -226,8 +229,25 @@ private struct SurahPage: View {
         }
     }
 
-    /// Changing either the surah or the script invalidates what's on screen.
-    private var reloadKey: String { "\(surahNumber)-\(prefs.script.rawValue)" }
+    /// Whether this reader is actually showing a mushaf page.
+    ///
+    /// The stored preference ANDed with `FeatureFlags.mushafPage`, and every site that used to
+    /// read `prefs.mushafMode` now reads this instead. The AND is not belt-and-braces: mushaf mode
+    /// shipped to internal TestFlight and was switched on there, so a build that only hid the
+    /// toggle would strand those testers on the page the flag exists to withhold, with no control
+    /// left to escape it. The preference is deliberately left *stored* rather than reset, so
+    /// turning the flag back on restores what each reader had chosen.
+    private var mushafMode: Bool { FeatureFlags.mushafPage && prefs.mushafMode }
+
+    /// Which script this page should actually fetch and set. See `QuranScript.rendered` for why a
+    /// mushaf page overrides the reader's choice.
+    private var requestedScript: QuranScript {
+        QuranScript.rendered(preferred: prefs.script, mushafMode: mushafMode)
+    }
+
+    /// Changing the surah, the script, or whether this is a mushaf page invalidates what's on
+    /// screen — mushaf mode fetches a different edition, not merely a different layout.
+    private var reloadKey: String { "\(surahNumber)-\(requestedScript.rawValue)" }
 
     /// Names whichever sources are actually on screen — the translator drops out when the
     /// translation is hidden, because crediting something the reader cannot see is just noise.
@@ -251,6 +271,31 @@ private struct SurahPage: View {
                         Text(detail.englishNameTranslation)
                             .font(NiyyahFont.callout)
                             .foregroundStyle(NiyyahColor.textSecondary)
+
+                        // The Basmala belongs here, above the first ayah, the way a mushaf prints
+                        // it — not inside ayah 1, which is where the Uthmani edition puts it and
+                        // where this reader used to show it. `showsBasmala` is false for Al-Fatiha,
+                        // where it is already ayah 1, and for At-Tawbah, which does not open with
+                        // it. See `Basmala`.
+                        //
+                        // Spelled and rendered in the script actually shown, from
+                        // `detail.scriptShown` rather than `prefs.script`, so both the orthography
+                        // and the face match the ayahs beneath it — including when IndoPak was asked
+                        // for and its source was unreachable. At the same size as an ayah, because
+                        // it is scripture being read rather than a heading.
+                        if detail.showsBasmala {
+                            Text(detail.scriptShown.basmala)
+                                .font(QuranFont.arabic(
+                                    detail.scriptShown,
+                                    size: QuranPreferences.arabicSize(for: scale)
+                                ))
+                                .foregroundStyle(NiyyahColor.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .environment(\.layoutDirection, .rightToLeft)
+                                .padding(.top, Spacing.sm)
+                                .accessibilityLabel("Bismillah ir-Rahman ir-Raheem")
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
@@ -259,7 +304,11 @@ private struct SurahPage: View {
                 // The IndoPak source can be unreachable, in which case a complete Uthmani surah is
                 // shown instead. Saying so matters: silently rendering a different script than the one
                 // selected is indistinguishable from a toggle that does nothing.
-                if detail.scriptShown != prefs.script {
+                // Compared against `requestedScript`, not `prefs.script`: in mushaf mode the Uthmani
+                // text is what was asked for, so showing it is success. Comparing against the
+                // reader's stored preference would warn that the IndoPak text had failed to load
+                // every single time the mushaf page worked exactly as designed.
+                if detail.scriptShown != requestedScript {
                     HStack(alignment: .top, spacing: Spacing.xs) {
                         Image(systemName: "exclamationmark.triangle")
                             .font(.system(size: 13))
@@ -274,7 +323,40 @@ private struct SurahPage: View {
                     .listRowBackground(Color.clear)
                 }
 
-                ForEach(detail.ayahs) { ayah in
+                // Mushaf mode: the whole surah as one flowing, justified page, ayahs separated by
+                // the end-of-ayah rosette rather than by a row boundary. One List row, because the
+                // point of the mode is that there are no row boundaries to stop the eye.
+                //
+                // Playback and the per-ayah report control are absent here, and that is a
+                // consequence rather than a choice: both hang off a row, and there are no rows. A
+                // reader who wants either turns the mode off, which is why it is a toggle.
+                // One List row per block, and that is the performance fix rather than a style
+                // choice. A List is lazy, so only the blocks on screen are laid out; a single row
+                // holding the whole surah meant TextKit laying out all 56,708 characters of
+                // Al-Baqara, justified and right-to-left, before anything could appear. Blocks make
+                // that fifteen small layouts spread across scrolling instead of one enormous one.
+                if mushafMode {
+                    ForEach(
+                        MushafText.blocks(
+                            surah: detail.number,
+                            ayahs: detail.ayahs.map {
+                                MushafAyah(ayah: $0.id, arabic: $0.arabic)
+                            }
+                        )
+                    ) { block in
+                        JustifiedArabicText(
+                            attributed: MushafPageRenderer.block(
+                                block.runs,
+                                size: QuranPreferences.arabicSize(for: scale),
+                                lineSpacing: QuranPreferences.arabicLineSpacing(for: scale),
+                                color: UIColor(NiyyahColor.textPrimary)
+                            )
+                        )
+                        .listRowBackground(NiyyahColor.surface)
+                    }
+                }
+
+                ForEach(mushafMode ? [] : detail.ayahs) { ayah in
                     Button {
                         toggle(ayah)
                     } label: {
@@ -405,7 +487,7 @@ private struct SurahPage: View {
         isReloading = true
         defer { isReloading = false }
         do {
-            detail = try await QuranService.shared.surahDetail(number: surahNumber, script: prefs.script)
+            detail = try await QuranService.shared.surahDetail(number: surahNumber, script: requestedScript)
         } catch {
             errorMessage = String(localized: "Couldn't load this surah. Check your connection and try again.")
         }
@@ -461,9 +543,35 @@ private struct QuranDisplayOptionsSheet: View {
     /// a slider, which would do it dozens of times per drag. Committed once the drag ends.
     @State private var draftScale: Double = 1.0
 
+    /// What the mushaf toggle says it does, and what it costs.
+    ///
+    /// **A static function rather than an expression in the body, for a reason worth recording.**
+    /// Written inline as three literals plus a ternary adding two more, it compiled locally and
+    /// then failed on CI with *"the compiler is unable to type-check this expression in reasonable
+    /// time"* — pointing at `body`, not at the line, because the whole view is one expression as
+    /// far as the type-checker is concerned. Every `+` between string literals in a `Text` is an
+    /// overload-resolution problem (`String`, `LocalizedStringKey`, and the rest), and they
+    /// multiply. Pulled out, annotated `String`, the ambiguity is gone.
+    ///
+    /// Said in full to an IndoPak reader because their script changes on this page and nowhere
+    /// else. A substitution they were not told about is indistinguishable from a bug.
+    private static func mushafFooter(for script: QuranScript) -> String {
+        // One literal each, not concatenated: `String.LocalizationValue` has no `+`, and a key
+        // assembled from pieces would not match anything in a strings file either.
+        let base = String(localized: "Runs the ayahs together as one justified page, the way a printed mushaf sets them, in the Madani hand. Translation and ayah playback are not available while it is on.")
+        guard script == .indopak else { return base }
+        let note = String(localized: "The page is set in the Uthmani script, which is the one the Madani hand was drawn for. Your reading stays IndoPak everywhere else.")
+        return base + " " + note
+    }
+
     var body: some View {
         @Bindable var settings = model.settings
         let prefs = settings.quranPreferences
+        // Same gate as `SurahPage.mushafMode`, repeated because this sheet is a separate view with
+        // no access to that one's properties. It reads the stored preference ANDed with the flag so
+        // the translation row below is not greyed out on behalf of a mode nothing is showing —
+        // which is what a reader with mushaf mode left on from TestFlight would otherwise see.
+        let mushafMode = FeatureFlags.mushafPage && prefs.mushafMode
 
         NavigationStack {
             List {
@@ -504,8 +612,29 @@ private struct QuranDisplayOptionsSheet: View {
                 Section {
                     Toggle("Show translation", isOn: $settings.quranPreferences.showTranslation)
                         .tint(NiyyahColor.accent)
+                        .disabled(mushafMode)
                 } footer: {
-                    Text("Turn this off to read the Arabic alone.")
+                    // Disabled rather than hidden in mushaf mode, and the footer says why. A control
+                    // that vanishes reads as a bug; one that is greyed out with a reason reads as a
+                    // consequence of something the reader chose.
+                    Text(mushafMode
+                         ? "Mushaf page has no room for a translation beside the text."
+                         : "Turn this off to read the Arabic alone.")
+                }
+
+                // Withheld from 1.0 — see `FeatureFlags.mushafPage`. The whole section goes rather
+                // than the toggle being disabled: a greyed-out switch is how you say "not right
+                // now", and this is "not this version". There is nothing a reader could do to make
+                // it available, so offering it greyed out would only prompt the question.
+                if FeatureFlags.mushafPage {
+                    Section {
+                        Toggle("Mushaf page", isOn: $settings.quranPreferences.mushafMode)
+                            .tint(NiyyahColor.accent)
+                    } footer: {
+                        // Says what it costs as well as what it gives. Someone who turns this on and
+                        // finds the play buttons gone should have been told first.
+                        Text(Self.mushafFooter(for: prefs.script))
+                    }
                 }
 
                 Section {
